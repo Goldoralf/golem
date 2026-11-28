@@ -18,6 +18,16 @@ export async function api(path, opts) {
   const ct = r.headers.get('content-type') || '';
   return ct.includes('json') ? r.json() : r.text();
 }
+// LA LATENCE SOUS LINUX (2026-11-28) : d'où vient le chiffre (state.latency_source, bridge/monitors.latency_from_hw).
+// Mesurée au câble, estimée d'une mesure à un autre buffer, ou les tampons seuls — un minimum, la carte en ajoute.
+export const LATENCY_WHY = {
+  measured: 'round-trip latency, measured with a loopback cable',
+  estimated: 'round-trip latency, estimated from a loopback measurement at another buffer',
+  buffers: 'buffers only — the sound card adds a few ms; measure it with tools/check-roundtrip.py',
+};
+export const latencyLabel = st => st.latency_ms == null ? '— ms'
+  : (st.latency_source === 'buffers' ? '≥ ' : st.latency_source === 'estimated' ? '~' : '') + st.latency_ms + ' ms';
+
 export const post = (path, body) =>
   api(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 export const del = (path) => api(path, { method: 'DELETE' });

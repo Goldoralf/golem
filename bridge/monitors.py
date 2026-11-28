@@ -331,11 +331,61 @@ _AUDIO_START = time.strftime("%Y-%m-%d %H:%M:%S")   # baseline xruns = démarrag
 _DESKTOP_XRUN = {"stamp": None, "clock": 0, "count": 0}
 
 
+# d'où vient state.latency_ms sous Linux ("measured" | "estimated" | "buffers"), et ce que la carte a vraiment ouvert
+_LAT = {"source": None, "period": None, "nper": None}
+
+
+def _alsa_hw(path):
+    """{period, buffer, rate} d'un /proc/asound/<carte>/pcm0?/sub0/hw_params, None si fermé."""
+    txt = open(path).read()
+    got = {k: re.search(rf"{k}:\s*(\d+)", txt) for k in ("period_size", "buffer_size", "rate")}
+    if not all(got.values()):
+        return None
+    return {"period": int(got["period_size"].group(1)), "buffer": int(got["buffer_size"].group(1)),
+            "rate": int(got["rate"].group(1))}
+
+
+def latency_from_hw(play, cap, profile):
+    """(ms, source) de l'aller-retour d'un moteur SYNCHRONE (REAPER, Golem Engine) sur ces hw_params.
+
+    MESURÉ AU CÂBLE (tools/check-roundtrip.py, Volt 276, 2026-11-28) : aller-retour = le tampon de LECTURE entier
+    (période × nombre de périodes) + ce que la carte ajoute (USB, convertisseurs : 3 à 5 ms, et pas constant). L'ancien
+    calcul (période de lecture + période de capture) disait 2,7 ms à 64×3 ; le câble a dit 9,2 ms.
+    · `profile` = config/cards/<carte>.json `roundtrip` ({rate, frames: {"64x3": 442, …}}) ;
+    · le réglage exact y est : "measured" ; un autre réglage mesuré sur cette carte : sa part « carte » la plus proche,
+      "estimated" ; rien de mesuré : le tampon + une période de capture, "buffers" — un MINIMUM, la carte en ajoute."""
+    rate = play["rate"]
+    nper = max(1, round(play["buffer"] / play["period"]))
+    frames = ((profile or {}).get("frames") or {}) if (profile or {}).get("rate") == rate else {}
+    key = f"{play['period']}x{nper}"
+    if isinstance(frames.get(key), int):
+        return round(frames[key] / rate * 1000, 1), "measured"
+    extras = []
+    for k, f in frames.items():
+        with contextlib.suppress(ValueError, TypeError):
+            per, n = (int(v) for v in k.split("x"))
+            extras.append((abs(per - play["period"]), -(f - per * n)))
+    if extras:
+        # à égale distance, la part de carte la plus GRANDE : elle grandit quand la période rapetisse (Volt 276 : 3,3 ms
+        # à 192, 4,6 ms à 96, 5,2 ms à 64), et une estimation basse avait dit 7,2 ms pour 8,6 mesurés (96×2)
+        extra = -min(extras)[1]
+        return round((play["buffer"] + extra) / rate * 1000, 1), "estimated"
+    return round((play["buffer"] + cap["period"]) / rate * 1000, 1), "buffers"
+
+
+def latency_table(sizes, rate=48000):
+    """{taille: [ms, source]} pour les pastilles de buffer (Linux) : chaque taille au nombre de périodes ouvert
+    aujourd'hui (3 sans lecture), avec la mesure au câble de la carte quand elle existe."""
+    from . import cards
+    nper = _LAT["nper"] or 3
+    profile = (cards.known(C.alsa_card()) or {}).get("roundtrip")
+    return {sz: list(latency_from_hw({"period": sz, "buffer": sz * nper, "rate": rate}, {"period": sz}, profile))
+            for sz in sizes}
+
+
 def _read_latency_ms():
-    """Latence round-trip (ms) = (period_p + period_c)/rate — une lame in + une lame out, = ce
-    qu'affiche Reaper (~10 ms pour block 256 @48k). Valeur de CONFIG (statique, ne fluctue pas ;
-    c'est xruns l'indicateur temps réel). period_size, PAS buffer_size (le ring complet = 3 périodes
-    sur-compte ×3). None si Reaper ne tient pas la carte ('closed')."""
+    """Latence aller-retour (ms) — voir latency_from_hw. Valeur de CONFIG (statique, ne fluctue pas ; c'est xruns
+    l'indicateur temps réel). None si le moteur ne tient pas la carte ('closed')."""
     if sys.platform in ("win32", "darwin"):
         # le Golem Engine : la latence que SON pilote déclare (cards.engine_card) — la télémétrie de REAPER est vide
         # ou périmée quand REAPER ne tourne pas
@@ -346,16 +396,19 @@ def _read_latency_ms():
         from . import desktop_audio
         return desktop_audio.latency_ms()[0]
     try:
-        total_period, rate = 0, 0
-        for path in glob.glob(f"/proc/asound/{C.alsa_card()}/pcm0[pc]/sub0/hw_params"):
-            txt = open(path).read()
-            mp = re.search(r"period_size:\s*(\d+)", txt)
-            mr = re.search(r"rate:\s*(\d+)", txt)
-            if not (mp and mr):
-                return None                      # 'closed' -> Reaper ne tient pas la carte
-            total_period += int(mp.group(1)); rate = int(mr.group(1))
-        if rate and total_period:
-            return round(total_period / rate * 1000, 1)
+        card = C.alsa_card()
+        hw = {}
+        for d in ("p", "c"):
+            path = f"/proc/asound/{card}/pcm0{d}/sub0/hw_params"
+            if not os.path.exists(path):
+                return None
+            hw[d] = _alsa_hw(path)
+            if hw[d] is None:
+                return None                      # 'closed' -> le moteur ne tient pas la carte
+        from . import cards
+        ms, _LAT["source"] = latency_from_hw(hw["p"], hw["c"], (cards.known(card) or {}).get("roundtrip"))
+        _LAT["period"], _LAT["nper"] = hw["p"]["period"], max(1, round(hw["p"]["buffer"] / hw["p"]["period"]))
+        return ms
     except Exception as _e:
         _swallowed(_e)
     return None
@@ -904,6 +957,10 @@ async def _monitor_audio():
                 _diag_event("chip", chip=f"IN {key[2:]} CLIP", on=False)
         if lat != state.latency_ms:
             state.latency_ms = lat; changed = True
+        linux = sys.platform not in ("win32", "darwin") and lat is not None
+        src, per = (_LAT["source"], _LAT["period"]) if linux else (None, None)
+        if (src, per) != (getattr(state, "latency_source", None), getattr(state, "latency_period", None)):
+            state.latency_source, state.latency_period = src, per; changed = True
         if sys.platform in ("win32", "darwin"):
             from . import desktop_audio
             actual = await loop.run_in_executor(None, desktop_audio._public_actual)

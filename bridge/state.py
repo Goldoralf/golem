@@ -76,6 +76,8 @@ class RigState:
         # le brouillon et remplacerait le son de scène en plein set). Partagé entre tous les écrans.
         self.live_lock = False
         self.latency_ms = None       # latence audio round-trip (ms) lue des hw_params ALSA — None si Reaper pas sur la carte
+        self.latency_period = None   # Linux : la période de lecture vraiment ouverte (hw_params) — fin d'un changement de buffer
+        self.latency_source = None   # Linux : "measured" (câble) | "estimated" | "buffers" (minimum) — monitors.latency_from_hw
         self.audio_metrics = {}      # source, fréquence et buffer réellement ouverts (desktop)
         self.xruns = 0               # dropouts (xrun/overrun USB) loggués par le noyau depuis le démarrage du bridge
         # ce que l'ÉCRAN montre : les dropouts RÉCENTS (monitors.XRUN_RECENT_S), pas le cumul. Un
@@ -228,6 +230,8 @@ class RigState:
             "pedals": self.pedals,
             "live_lock": self.live_lock,
             "latency_ms": self.latency_ms,
+            "latency_source": self.latency_source,
+            "latency_period": self.latency_period,
             "audio_metrics": self.audio_metrics,
             "xruns": self.xruns,
             "xruns_recent": self.xruns_recent,

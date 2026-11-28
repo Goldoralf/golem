@@ -5,7 +5,7 @@
 //  · Concert (`timeline`) : lisible à deux mètres ; c'est le pied qui joue ; STOP se tient appuyé.
 // Les widgets vivent dans des EMPLACEMENTS FIXES (live-widgets-model.mjs) ; un widget sans données s'efface et rend sa
 // place à la page. Le moteur (bridge/arrangement.py) publie le plan (`parts`), la section, la mise en attente, la boucle.
-import { html, useState, useEffect, useRef, useAsync, post, cls, esc, setTopSlot, setTopAction } from './lib.js';
+import { html, useState, useEffect, useRef, useAsync, post, cls, esc, setTopSlot, setTopAction, LATENCY_WHY, latencyLabel } from './lib.js';
 import { useLiveTools } from './live-tools.js';
 import { usePerfRec, Instruments, sceneColor, mmss } from './live-stageboard.js';
 import { widgetsOf, countInBars, setLate, fmtClock } from './live-widgets-model.mjs';
@@ -422,7 +422,7 @@ export function StagePage({ rig, page }) {
       <span class="tb-sl-ic">▤</span><span class="tb-sl-nm">${esc((S.active && S.active.name) || 'Setlist')}</span>
       <em>${S.curIdx >= 0 ? (S.curIdx + 1) + '/' + S.songs.length : S.songs.length}</em></div>`);
     setTopAction(html`<div class="live-info">
-      <span class="live-inf" title=${st.audio_metrics && st.audio_metrics.platform ? 'input + output latency reported by the audio device' : 'round-trip latency from ALSA'}>${st.latency_ms != null ? st.latency_ms + ' ms' : '— ms'}</span>
+      <span class="live-inf" title=${st.audio_metrics && st.audio_metrics.platform ? 'input + output latency reported by the audio device' : (LATENCY_WHY[st.latency_source] || 'round-trip latency from ALSA')}>${latencyLabel(st)}</span>
       ${st.xruns_recent ? html`<span class="live-inf warn" title="audio dropouts in the last 10 min">⚠ ${st.xruns_recent}</span>` : ''}
     </div>
     <div class="live-acts">${tools.buttons}</div>`);

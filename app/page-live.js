@@ -8,7 +8,7 @@
 // (live-stageboard.js). Le mode Show montrait jusqu'ici le miroir du pédalier, ce qui n'était pas
 // un mode Show — c'est ce qui rendait l'emplacement d'usine inutile. L'aiguillage est UNE donnée
 // lue en tête de composant, pas un `if mode ==` disséminé.
-import { html, useState, useEffect, useRef, useAsync, post, cls, esc, longPress, setTopAction, go, LIVE_PALETTE as PALETTE } from './lib.js';
+import { html, useState, useEffect, useRef, useAsync, post, cls, esc, longPress, setTopAction, go, LIVE_PALETTE as PALETTE, LATENCY_WHY, latencyLabel } from './lib.js';
 import { Icon } from './icons.js';
 // (la bande de GESTES — • tap, •• double, ▬ appui long — est RETIRÉE de /live, 2026-10-09 : « des petits pictos
 // blancs dont on avait dit qu'on les enlevait ». La légende en phrases reste dans le Designer ▸ MIDI assign.)
@@ -617,7 +617,7 @@ function PedalboardLive({ rig, presets }) {
             le top menu gagne la place de la lampe et du nombre */''}
       ${/* la latence, sans préfixe (2026-10-11 : « enlève juste le DEV ») : « 8.9 ms » partout, l'infobulle dit d'où
             vient le chiffre — mesure ALSA sur le rack, estimation de l'OS ailleurs ; le ⚡ du CPU boost reste */''}
-      <span class="live-inf" title=${(st.audio_metrics && st.audio_metrics.platform ? (st.audio_metrics.source === 'reaper' ? 'input + output device latency reported by REAPER; physical loopback not measured' : st.audio_metrics.source === 'driver' ? 'input + output latency reported by the audio driver; physical loopback not measured' : 'nominal input + output buffer estimate') : 'round-trip latency from ALSA') + (st.cpu_boost ? ' · ⚡ CPU boost on (Gig / Show)' : '')}>${st.latency_ms != null ? st.latency_ms + ' ms' : '— ms'}${st.cpu_boost ? html` <b class="boost-ic" title="CPU boost on — follows the mode (Gig / Show)">⚡</b>` : ''}</span>
+      <span class="live-inf" title=${(st.audio_metrics && st.audio_metrics.platform ? (st.audio_metrics.source === 'reaper' ? 'input + output device latency reported by REAPER; physical loopback not measured' : st.audio_metrics.source === 'driver' ? 'input + output latency reported by the audio driver; physical loopback not measured' : 'nominal input + output buffer estimate') : (LATENCY_WHY[st.latency_source] || 'round-trip latency from ALSA')) + (st.cpu_boost ? ' · ⚡ CPU boost on (Gig / Show)' : '')}>${latencyLabel(st)}${st.cpu_boost ? html` <b class="boost-ic" title="CPU boost on — follows the mode (Gig / Show)">⚡</b>` : ''}</span>
       ${/* UNE PUCE D'ALERTE MÈNE À SA LIGNE DE HEALTH (docs/assistant.md §3, mockups/health-fix.html) : le fait, son
             incident et son « Fix… » s'y trouvent. Jamais dans un mode verrouillé (Gig, Show) : un doigt qui frôle la
             barre ne doit pas faire quitter /live sur scène — la puce reste une information, son infobulle aussi. */''}

@@ -242,6 +242,8 @@ def system():
         "audio_srate": int(actual["SRATE"]) if actual and str(actual.get("SRATE", "")).isdigit() else None,
         "audio_latency_ms": desktop_audio.latency_ms(actual)[0] if desktop else None,
         "audio_latency_source": desktop_audio.latency_ms(actual)[1] if desktop else None,
+        # Linux : la latence de chaque pastille de buffer, mesurée au câble ou estimée (monitors.latency_table)
+        "audio_latency_by_size": None if desktop else _latency_by_size(),
         # le pilote garde la main sur le buffer (sa latence ne suit pas la taille demandée) : à dire, avec le geste
         "audio_driver_override": desktop_audio.driver_override(actual) if desktop else None,
         "serial": _serial.plate(),                       # le numéro à vie (docs/connect.md §4.5)
@@ -311,6 +313,14 @@ async def reaper_license_set(body: dict):
     from . import boot_progress
     boot_progress.refresh_reaper_license()
     return {"ok": True, "restart_needed": True}
+
+
+def _latency_by_size():
+    from . import monitors, engine
+    try:
+        return monitors.latency_table(sorted(set(AUDIO_BSIZES) | set(getattr(engine.get(), "BUFFERS", ()))))
+    except Exception:
+        return None
 
 
 def _bsize_choices(desktop):

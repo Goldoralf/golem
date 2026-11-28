@@ -193,6 +193,7 @@ when they exit normally.
 | `check-restore.py` | bridge + golem.fm vault (`--local` without) | **yes — writes real files and remote data**: creates/deletes a witness preset, builds backups, pushes and deletes in the vault; cleans both sides |
 | `check-alive.py` | bridge + REAPER | no — reads liveness files and track chunks |
 | `check-routing.py` | bridge + REAPER | no — reads chunks |
+| `check-roundtrip.py` | the card **free** (`golem stop` first), a cable from an output to an input of the card | **yes — plays clicks** on that output; writes `config/cards/<card>.json` `roundtrip` (local state; `--no-save`). DIRECT MONITOR off ([`low-latency-linux.md`](low-latency-linux.md) §4) |
 | `check-silence.py` | bridge + REAPER, you playing (`--no-wait` without) | no — read-only; writes `presets/.silence-*.json` (local state) |
 | `check-params.py` | bridge + REAPER | **yes — audible**: sweeps every mapped knob min/mid/max; restores; refuses during a take |
 | `check-jitter.py` | bridge + REAPER | **yes — makes noise** on the monitors unless `--silent` |

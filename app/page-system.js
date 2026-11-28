@@ -8,7 +8,7 @@ import { HealthPage } from './page-health.js';
 import { CpuCoresPanel } from './page-cpu-cores.js';
 import { DisplayPanel } from './page-display.js';   // les animations de l'écran (2026-11-25)
 import { healthDot } from './health-model.mjs';
-import { html, useAsync, useState, useEffect, useRef, post, del, cls, esc, go, shellTabletSheet, setTopAction } from './lib.js';
+import { html, useAsync, useState, useEffect, useRef, post, del, cls, esc, go, shellTabletSheet, setTopAction, LATENCY_WHY, latencyLabel } from './lib.js';
 import { Icon, ModeIcon } from './icons.js';
 import { RecPanel } from './designer-sheets.js';
 import { FootListButton, FootListPicker } from './foot-list-picker.js';   // la liste au pied d'un mode (2026-10-15)
@@ -674,11 +674,11 @@ function DashboardPanel({ rig, admin, acts }) {
   // fin de relance = la latence MESURÉE (hw_params ALSA) correspond à la théorique du nouveau buffer.
   useEffect(() => {
     if (!applying || desktopAudio) return;
-    const theo = 2 * applying / audioRate * 1000;
-    if (running && lat != null && Math.abs(lat - theo) < 0.7) { setApplying(null); reload(); }
+    // la période que la carte a VRAIMENT ouverte (hw_params) ; la latence ne vaut plus 2 × buffer (2026-11-28)
+    if (running && s.latency_period === applying) { setApplying(null); reload(); }
     const t = setTimeout(() => { setApplying(null); reload(); }, 45000);   // filet : ne jamais rester bloqué
     return () => clearTimeout(t);
-  }, [applying, running, lat, desktopAudio, audioRate]);
+  }, [applying, running, s.latency_period, desktopAudio]);
   useEffect(() => {
     if (!applying || !desktopAudio) return;
     const t = setInterval(async () => {
@@ -745,7 +745,7 @@ function DashboardPanel({ rig, admin, acts }) {
         <div class="dash-buf">
           <div class="dash-buf-head">
             <b>Audio buffer</b>
-            <span class="muted">${desktopAudio ? 'device latency' : 'round-trip = 2 × buffer @ 48 kHz'} — ${desktopAudio ? (latencySource === 'reaper' ? 'REAPER reports' : latencySource === 'driver' ? 'the driver reports' : 'nominal estimate') : 'measured live'}: ${lat != null ? html`<b>${lat} ms</b>` : '—'}${desktopAudio ? '' : ` · xruns ${xr}`}</span>
+            <span class="muted" title=${desktopAudio ? null : LATENCY_WHY[s.latency_source] || null}>${desktopAudio ? 'device latency' : 'round-trip'} — ${desktopAudio ? (latencySource === 'reaper' ? 'REAPER reports' : latencySource === 'driver' ? 'the driver reports' : 'nominal estimate') : s.latency_source === 'measured' ? 'measured with a cable' : s.latency_source === 'estimated' ? 'estimated' : 'buffers only'}: ${lat != null ? html`<b>${desktopAudio ? lat + ' ms' : latencyLabel({ ...s, latency_ms: lat })}</b>` : '—'}${desktopAudio ? '' : ` · xruns ${xr}`}</span>
           </div>
           <div class="dash-buf-chips">
             ${sizes.map(sz => { const off = !!(okSizes && !okSizes.includes(sz) && sz !== bsize);
@@ -753,7 +753,8 @@ function DashboardPanel({ rig, admin, acts }) {
               class=${cls('buf-chip ro-inert', sz === bsize && 'on', applying === sz && 'busy', off && 'buf-off')}
               disabled=${!!applying || !audioReady || off} onClick=${() => setBuf(sz)}
               title=${off ? `${(data && data.audio_driver) || 'Your audio driver'} does not offer ${sz} samples` : BUF_HINT[sz] || ''}>
-              <b>${sz}</b><span>${(2 * sz / audioRate * 1000).toFixed(1)} ms</span>
+              <b>${sz}</b><span>${(() => { const m = !desktopAudio && data && data.audio_latency_by_size && data.audio_latency_by_size[sz];
+                return m ? latencyLabel({ latency_ms: m[0], latency_source: m[1] }) : (2 * sz / audioRate * 1000).toFixed(1) + ' ms'; })()}</span>
             </button>`; })}
           </div>
           <div class="dash-buf-hint">

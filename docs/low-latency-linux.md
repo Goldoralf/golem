@@ -1,8 +1,9 @@
 # Lower latency on Linux — what golem sets, what the system needs
 
-> **Status: CODED, not proven** (2026-11-28). Asked by the maintainer: "the lowest latency possible". Two settings golem
-> applies itself are coded and running; their gain is **not measured yet** (§3). The system settings (§2) have a script,
-> applied on the dev laptop and waiting for a reboot. A dedicated OS for the flight-case rack is out of scope here.
+> **Status: CODED, measured on the dev laptop** (2026-11-28). Asked by the maintainer: "the lowest latency possible".
+> §1 and §2 are applied and **gave no measured gain** (§3). The round trip was then measured with a loopback cable (§4):
+> the screen said 2.7 ms where the cable said 9.2 ms; the rack now runs **96 × 2 periods = 8.6 ms**, measured. A
+> dedicated OS for the flight-case rack is out of scope here.
 
 ## 1. What golem sets itself (`bridge/cpu_tuning.py`)
 
@@ -44,10 +45,50 @@ threads, ≤ 80, so the spikes are the system's, not the audio work), rig runnin
 **No gain measured** from §1 on this machine: its spikes come from elsewhere (interrupts, non-preemptible kernel paths),
 which is what §2 targets. The engine's DSP load stayed 51–77 % with the threads pinned (not a controlled comparison).
 
-## 4. Next
+After the reboot with `threadirqs preempt=full` and rtirq: same `cyclictest`, spikes 55–**334 µs** — no gain. With
+`cyclictest` holding `/dev/cpu_dma_latency` at 0 the spikes stay above 200 µs on most cores: not C-states. Likely
+firmware (SMI) or the GPU, not proven (`hwlatdetect` needs root). Under the 667 µs of a 32-sample period anyway.
 
-1. After the reboot: `--status`, then the same `cyclictest`.
-2. Buffer 64 then 32, two periods instead of three, xruns while playing.
-3. A loopback round-trip measurement (`tools/check-roundtrip.py`, to write): the number on screen counts two periods,
-   not the converters, the USB driver's margin or a third period.
-4. If §2 pays: the installer step, Health, the uninstaller — and keep or drop §1 on what is measured.
+## 4. Round trip, measured with a cable (`tools/check-roundtrip.py`)
+
+The number that compares with a hardware unit's "3 ms": jack in → jack out. A cable from the card's output 2 to its
+input 2, the card opened in raw ALSA the way REAPER and the Golem Engine run it (capture and playback linked, one period
+read then one written per cycle). `jack_iodelay` does not fit: JACK2's default asynchronous mode adds a period neither
+engine adds, and in synchronous mode (`-S`) its client did not run.
+
+Volt 276 (USB, `snd_usb_audio lowlatency=Y`), 48 kHz, 10 clicks per setting, all on the same frame:
+
+| Buffer × periods | Round trip | Of which the playback buffer | Of which the card (USB + converters) |
+|---|---|---|---|
+| 256 × 3 | 19.33 ms | 16.00 | 3.33 |
+| 256 × 2 | 14.00 ms | 10.67 | 3.33 |
+| 192 × 3 | 15.46 ms | 12.00 | 3.46 |
+| 192 × 2 | 11.33 ms | 8.00 | 3.33 |
+| 128 × 3 | 11.19 ms | 8.00 | 3.19 |
+| 128 × 2 | 9.42 ms | 5.33 | 4.08 |
+| 96 × 3 | 10.48 ms | 6.00 | 4.48 |
+| **96 × 2** | **8.58 ms** | 4.00 | 4.58 |
+| 64 × 3 | 9.21 ms | 4.00 | 5.21 |
+| 64 × 2, 32 × 3 | xrun | | |
+
+- **Round trip = the whole playback buffer + the card.** The old screen figure (two periods) left out the third period
+  and the card: 2.7 ms shown for 9.2 ms measured at 64 × 3.
+- **One period fewer is worth as much as a buffer halved**: 64 × 3 ≈ 128 × 2.
+- **The card's share grows as the period shrinks** (3.3 ms at 192, 5.2 ms at 64): going below 96 buys little.
+- **The card's share cannot be tuned from Linux**: `snd_usb_audio` has no latency knob left besides `lowlatency`, already
+  on. It is the interface's converters, USB packets and firmware; another interface is the only lever.
+
+Played on the rack (Eight-String Nu, Golem Engine): 96 × 2 and 64 × 3 hold (0 xrun in 2 min 30, DSP ~50 %); 64 × 2 and
+32 × 3 fall apart (50–100 xruns a second). The engine's period count is `periods` in `config/golem-engine.json` (read at
+start, default 3: the iTwo needs it).
+
+**What the screen shows now** (`monitors.latency_from_hw`): the playback buffer actually opened (`hw_params`) + the
+card's measured share, from `config/cards/<card>.json` `roundtrip` (local, written by the tool). "9.2 ms" = this exact
+setting was measured; "~8.6 ms" = estimated from the nearest measured setting (the larger share on a tie); "≥ 5.3 ms" =
+nothing measured on this card, buffers only.
+
+## 5. Next
+
+1. Health: a stream that runs with xruns all the time stays "ok" (64 × 2 above) — only the ⚠ on /live shows it.
+2. If another interface is tried: the same tool, the same table.
+3. The installer step for §2 is not worth it on this evidence; keep or drop §1 likewise.

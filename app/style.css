@@ -8296,6 +8296,9 @@ button.linkish{white-space:nowrap}
    défile — un panneau qui défilait seul, sous la carte, se lisait mal. Cela remplace « la page ne scrolle jamais » de .sc-detail. */
 .system.pg-fit > .sc-page{gap:8px; padding-top:6px; overflow-y:auto}
 .system.pg-fit > .sc-page .sc-detail{min-height:80px; flex:none; overflow:visible}
+/* sans prise choisie, la fiche n'est qu'une ligne d'aide : 80 px pour une phrase faisaient défiler l'onglet dans la
+   fenêtre du rack, quelques pixels sous 600 (2026-11-28) */
+.system.pg-fit > .sc-page .sc-detail.empty{min-height:0; padding:9px 16px}
 /* une prise ouverte : la face arrière se compacte, la fiche tient sous elle sans que l'onglet défile (2026-11-28) */
 .sc-board2.sc-compact{gap:6px}
 .sc-board2.sc-compact .sc-group{gap:3px}
@@ -9074,3 +9077,55 @@ button.mode-live{background:transparent; cursor:pointer}
 .cc-strip span{font-size:11px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
 .cc-strip b{font-size:14px; white-space:nowrap}
 .cc-core .bar{height:32px}
+
+/* ── l'écran guidé « Measure latency » (app/latency-check.js) : un panneau fixe, jamais de défilement ── */
+.lc-scrim{position:fixed; inset:0; z-index:1000; background:#000c; display:flex; align-items:center; justify-content:center; padding:20px}
+.lc-panel{width:min(860px,100%); height:min(520px, calc(100vh - 40px)); display:flex; flex-direction:column; gap:10px;
+  background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:16px 22px; overflow:hidden}
+.lc-head{display:flex; align-items:baseline; gap:12px}
+.lc-head b{font-size:18px}
+.lc-steps{margin-left:auto; display:flex; gap:6px}
+.lc-step{font-size:12px; padding:4px 10px; border-radius:999px; border:1px solid var(--line); color:var(--muted)}
+.lc-step.on{border-color:var(--accent); color:var(--text)}
+.lc-body{flex:1; min-height:0; display:flex; flex-direction:column; gap:10px; overflow:hidden}
+.lc-body p{margin:0}
+.lc-cols{display:grid; grid-template-columns:1fr 1fr; gap:22px; flex:1; min-height:0}
+.lc-col h4{margin:0 0 8px; font-size:14px; color:var(--muted); text-transform:uppercase; letter-spacing:.04em}
+.lc-col p{margin:0 0 10px}
+.lc-pick{display:flex; flex-direction:column; gap:6px; margin-bottom:10px}
+.lc-pick>span{font-size:12px; color:var(--muted)}
+.lc-nums{display:flex; flex-wrap:wrap; gap:6px}
+.lc-num{min-width:40px; height:40px; border-radius:8px; border:1px solid var(--line); background:var(--panel2); color:var(--text); font-weight:600}
+.lc-num.on{border-color:var(--accent); background:color-mix(in srgb, var(--accent) 25%, var(--panel2))}
+.lc-list{margin:0; padding-left:18px; display:flex; flex-direction:column; gap:6px}
+.lc-note{font-size:13px; color:var(--muted)}
+.lc-wait{flex:1; display:flex; align-items:center; justify-content:center; font-size:17px}
+.lc-meters{display:flex; gap:6px; flex-wrap:wrap}
+.lc-meter{width:44px; display:flex; flex-direction:column; align-items:center; gap:3px; padding:6px 0; border-radius:8px;
+  border:1px solid var(--line); background:var(--panel2); color:var(--text)}
+.lc-meter.on{border-color:var(--accent)}
+.lc-meter small{font-size:11px; color:var(--muted)}
+.lc-bar{width:10px; height:90px; border-radius:3px; background:#0006; display:flex; align-items:flex-end; overflow:hidden}
+.lc-bar i{display:block; width:100%; background:#3fbf6f}
+.lc-v{margin:0; font-size:14px}
+.lc-v.ok{color:#3fbf6f}
+.lc-v.warn{color:#e0a640}
+.lc-v.bad{color:#e05a5a}
+.lc-prog{height:10px; border-radius:5px; background:#0006; overflow:hidden}
+.lc-prog i{display:block; height:100%; background:var(--accent); transition:width .4s}
+.lc-tbl{border-collapse:collapse; width:100%; font-size:14px}
+.lc-tbl th{text-align:left; font-weight:500; color:var(--muted); padding:4px 8px; border-bottom:1px solid var(--line)}
+.lc-tbl td{padding:4px 8px; border-bottom:1px solid #ffffff10}
+.lc-tbl tr.lc-x td{color:var(--muted)}
+.lc-acts{display:flex; justify-content:flex-end; gap:10px}
+.lc-acts button{min-height:44px; padding:0 18px}
+
+/* Gear ▸ Soundcard, la ligne de tête (2026-11-28) : les boutons (Measure latency…, Configure…, Restart for MIDI), la
+   pastille du mode et « N more known » partagent UNE forme — pastille de 28 px, centrée sur la ligne. Alignés sur la
+   ligne de base, avec trois hauteurs (29/24/26 px) et deux formes, ils tombaient en escalier. */
+.sc-head{align-items:center}
+.sc-head .mini,.sc-head .sc-mode-chip,.sc-head .sc-known-chip{display:inline-flex; align-items:center; gap:5px; box-sizing:border-box;
+  height:28px; min-height:28px; padding:0 12px; border-radius:999px; border:1px solid var(--line); background:var(--panel2);
+  font-size:12px; font-weight:700; line-height:1}
+.sc-head .mini{color:var(--text)}
+.sc-head .mini:hover:not(:disabled){border-color:var(--accent)}

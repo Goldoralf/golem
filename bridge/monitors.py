@@ -207,9 +207,9 @@ async def _engine_crash_restart():
     """Le Golem Engine est tombé SANS arrêt annoncé (un plantage, docs/ardour-plan.md §7c) : relancé une seconde plus tard,
     au plus 3 fois en 10 min — le moniteur remonte ensuite le patch, comme après un Restart. Un arrêt voulu (bascule,
     Restart, réglage) pose son intention avant (diag.intent) et n'arrive jamais ici. REAPER : rien (son chemin d'avant)."""
-    from . import engine
+    from . import engine, latency_check
     eng = engine.get()
-    if eng.id == "reaper":
+    if eng.id == "reaper" or latency_check.active():          # arrêté EXPRÈS pour mesurer la latence au câble
         return
     now = time.time()
     _CRASH_RESTARTS[:] = [t for t in _CRASH_RESTARTS if now - t < CRASH_WINDOW_S]
@@ -662,6 +662,10 @@ def _stream_stuck():
 
 def _audio_recover(alive, why):
     """Rend le nouvel état `state.audio` et déclenche au plus UNE récupération par épisode."""
+    from . import latency_check
+    if latency_check.active():                       # la mesure au câble tient la carte, le moteur est arrêté EXPRÈS
+        return {"ok": False, "why": "measuring the latency — the sound card is in use by the measurement",
+                "fix": "waiting — the sound comes back when the measurement ends"}
     if alive:
         if _AUDIO_FIX["tried"]:
             log_audio.info("✓ le thread audio est reparti")

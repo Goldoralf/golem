@@ -6,6 +6,7 @@
 import { html, useAsync, useState, useEffect, cls, esc, post, go } from './lib.js';
 import { Icon } from './icons.js';
 import { DesktopAudioPage } from './page-desktop-audio.js';
+import { LatencyCheck } from './latency-check.js';
 import { setupRows, chipLabel } from './card-setups-model.mjs';
 
 // « hw:V276 », « V276 », « ALSA V276 » : la même carte — on compare l'identifiant nu, sans préfixe ni casse
@@ -58,6 +59,7 @@ export function SoundcardPage({ rig }) {
   const { data: band } = useAsync(() => fetch('/api/band').then(r => r.json()).catch(() => ({ people: [] })), []);
   const [sel, setSel] = useState(null);
   const [audioOpen, setAudioOpen] = useState(false);
+  const [latOpen, setLatOpen] = useState(false);          // l'écran guidé « Measure latency » (Linux)
   const [restarting, setRestarting] = useState(false);
   // appareils CONNUS du rack (docs/gear-registry.md addendum 2026-09-23) : ceux qui ne sont pas branchés
   // sont dits sur un port vide — ils ne disparaissent plus
@@ -360,6 +362,8 @@ export function SoundcardPage({ rig }) {
         <b>${sc && sc.card && sc.card.present ? (sc.card.name || sc.card.alsa) : 'soundcard not detected'}</b>
         <span class="muted">${sc && sc.card ? `${sc.card.backend || 'ALSA'} ${sc.card.alsa}` : ''}${desktop && sc.card.inputs != null ? ` · ${nIn} enabled in / ${nOut} enabled out` : ''}${sc && sc.bsize ? ` · ${sc.bsize} smp` : ''}${lat != null ? ` · ${lat} ms${desktop ? (sc.engine === 'ardour' ? ' Golem Engine' : ' REAPER') : ''}` : ''}</span>
         ${desktop ? html`<button class="mini" onClick=${() => setAudioOpen(true)}>Configure ${sc.card.backend || 'audio'}…</button>` : ''}
+        ${!desktop && sc && sc.card && sc.card.present ? html`<button class="mini" onClick=${() => setLatOpen(true)}
+          title="the real round trip, with a jack cable from an output to an input of the card">Measure latency…</button>` : ''}
         ${desktop && (midi.restart_needed || restarting) ? html`<button class="mini sc-restart" disabled=${restarting} onClick=${restartEngine}
           title="REAPER opens and releases MIDI ports only when it starts: the pedalboard port must be released, a bound keyboard opened">
           ${restarting ? '⏳ restarting…' : '⟳ Restart for MIDI'}</button>` : ''}
@@ -489,6 +493,7 @@ export function SoundcardPage({ rig }) {
             <button disabled=${syncBusy} onClick=${() => syncDo('/api/card-setups/later', {}, 'kept this computer’s setup — compare any time from the ⇄ chip')}>Keep it</button></div>
           <p class="sc-sync-note">Your presets bind to input <b>names</b> (“Guitar 1”), not numbers: they play on whichever input you choose here.</p>
         </div></div>`; })() : ''}
+      ${latOpen ? html`<${LatencyCheck} onClose=${() => { setLatOpen(false); reload(); }} />` : ''}
       ${audioOpen ? html`<div class="sc-audio-overlay" onClick=${() => setAudioOpen(false)}>
         <div class="sc-audio-dialog" onClick=${e => e.stopPropagation()}>
           <button class="mini sc-audio-close" onClick=${() => setAudioOpen(false)}>Close</button>

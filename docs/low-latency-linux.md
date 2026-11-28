@@ -82,6 +82,14 @@ Played on the rack (Eight-String Nu, Golem Engine): 96 × 2 and 64 × 3 hold (0 
 32 × 3 fall apart (50–100 xruns a second). The engine's period count is `periods` in `config/golem-engine.json` (read at
 start, default 3: the iTwo needs it).
 
+**Measuring it from the screen**: Settings ▸ Gear ▸ Soundcard ▸ **Measure latency…** (Linux; admin). A guided
+session (`bridge/latency_check.py`, routes `/api/latency-check…`): the cable and the card's settings, then a test tone
+to find the looped input and set its gain, then the measurement, then the table. The session **stops the engine** for
+about a minute — refused during a take — and **always restarts it**: Done, Cancel, an error, leaving the screen, or five
+minutes without a gesture. While it runs, the monitor neither restarts the engine nor reopens the card (Health says
+"measuring the latency"). The measurement itself is `bridge/roundtrip.py`, shared with `tools/check-roundtrip.py`; it
+opens the card at the channel count it imposes (2 on a Volt, 18 on an XR18).
+
 **What the screen shows now** (`monitors.latency_from_hw`): the playback buffer actually opened (`hw_params`) + the
 card's measured share, from `config/cards/<card>.json` `roundtrip` (local, written by the tool). "9.2 ms" = this exact
 setting was measured; "~8.6 ms" = estimated from the nearest measured setting (the larger share on a tie); "≥ 5.3 ms" =

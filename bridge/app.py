@@ -29,7 +29,7 @@ from . import drums as drums_mod
 from . import standards as standards_mod
 from . import arrangement as arrangement_mod
 from . import machine as machine_mod
-from . import routes_content, routes_dev, routes_system, routes_t3k, routes_backing, routes_network, routes_modes, routes_inputmap, routes_patches, routes_blocks, routes_kit_import, routes_standards, routes_diag, routes_connect, routes_desktop_audio, routes_separation, routes_health, routes_cpu
+from . import routes_content, routes_dev, routes_system, routes_t3k, routes_backing, routes_network, routes_modes, routes_inputmap, routes_patches, routes_blocks, routes_kit_import, routes_standards, routes_diag, routes_connect, routes_desktop_audio, routes_separation, routes_health, routes_cpu, routes_latency
 from . import mcp
 from . import recall as recall_mod   # le moteur de recall (extrait d'ici — audit 2026-08-12 P2)
 from .state import state
@@ -103,6 +103,7 @@ async def _auth_guard(request, call_next):
 app.include_router(routes_content.router)
 app.include_router(routes_dev.router)
 app.include_router(routes_system.router)
+app.include_router(routes_latency.router)
 app.include_router(routes_desktop_audio.router)
 app.include_router(routes_t3k.router)
 app.include_router(mcp.router)          # /mcp : la vue LECTURE du rack (docs/rack-mcp.md)

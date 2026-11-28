@@ -131,6 +131,9 @@ ADMIN_WRITES = ("/api/mode/update", "/api/mode/new", "/api/mode/reset", "/api/re
 ADMIN_WRITES_PEDALS = ("/api/pedals/",)
 ADMIN_WRITE_PREFIX = ("/api/devices/",)              # vérification du karaoké : remplace le preset joué
 ADMIN_PREFIX = ("/api/network/", "/api/auth/devices", "/api/backup", "/api/cards/",
+                # écran « Measure latency » (2026-11-28) : la séance ARRÊTE le moteur et joue des sons de test sur une
+                # sortie de la carte — un geste d'admin, même la lecture (elle dit la carte et les mesures)
+                "/api/latency-check",
                 # docs/separation.md : ajouter un moteur « programme », c'est faire EXÉCUTER un fichier choisi
                 "/api/separation",
                 # audit 2026-11-04 (H1) : restaurer une sauvegarde réécrit presets/, library/ (effects.json), config/ et

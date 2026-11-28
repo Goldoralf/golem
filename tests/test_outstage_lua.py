@@ -60,6 +60,15 @@ def _track(lab, name):
     return lab.L.eval('(function(n) for _, t in ipairs(FAKE.tracks) do if t.name == n then return t end end end)')(name)
 
 
+def _src(lab):
+    """La source mixer de la lane du banc (« in<N> ») : l'entrée que le compilateur lui a donnée. Elle vient de la carte
+    d'entrées LOCALE (config/inputmaps) — l'entrée 2 sur le rack de dev, l'entrée 1 en CI : un « in2 » écrit en dur
+    passait ici et cassait la CI (2026-11-28)."""
+    import re
+    txt = (lab.root / "reaper/FXChains/ci-engine.rig.json").read_text()
+    return "in" + re.search(r'"input":\s*(\d+)', txt).group(1)
+
+
 def _sends(t):
     return [t.sends[i] for i in range(1, len(t.sends) + 1)]
 
@@ -82,7 +91,7 @@ def _service(lab, name):
 def test_le_rappel_fait_passer_les_sources_par_le_bus_arme(tmp_path, stage):
     lab = _lab(tmp_path)
     lab.compile(PATCH)
-    mixer.set_levels({"in2": {"db": -6}})          # la lane du banc est sur l'entrée 2
+    mixer.set_levels({_src(lab): {"db": -6}})
     _write_stage(lab, stage)
     lab.run(action="rig_recall", preset="ci-engine", scene="A")
     bus = _track(lab, "golem Out 1-2")
@@ -127,7 +136,7 @@ def test_mixer_apply_pose_le_trim_sur_le_send_vers_le_bus(tmp_path, stage):
     lab.compile(PATCH)
     _write_stage(lab, stage)
     lab.run(action="rig_recall", preset="ci-engine", scene="A")
-    mixer.set_levels({"in2": {"db": -3, "mute": True}})
+    mixer.set_levels({_src(lab): {"db": -3, "mute": True}})
     cmd = stage[-1]
     lab.run(**cmd)
     merge = next(t for t in lab.F.tracks.values() if t.name.endswith("#merge"))
@@ -240,7 +249,7 @@ def test_un_geste_de_mixer_ne_charge_jamais_de_plugin(tmp_path, stage):
     lab = _lab(tmp_path)
     lab.compile(PATCH)
     lab.run(action="rig_recall", preset="ci-engine", scene="A")      # un bridge d'avant : pas d'étage
-    mixer.set_levels({"in2": {"db": -3}})
+    mixer.set_levels({_src(lab): {"db": -3}})
     lab.run(**stage[-1])
     assert lab.calls("TrackFX_AddByName") == 0 and lab.calls("InsertTrackAtIndex") == 0, lab.log()
     assert _track(lab, "golem Out 1-2") is None

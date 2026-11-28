@@ -274,7 +274,7 @@ All under `/api/cpu/`, read-only except `calibrate`. Percentages are of ONE core
 - **First calibration time, estimated:** about 75 targets × ~10 s (rebuild, 3 s settle, 2 s clone settle, six renders
   of an 11 s DI) ≈ **12–15 min**. To be confirmed by the first run.
 
-## 12. The CPU cores page (System ▸ System ▸ CPU cores)
+## 12. The CPU cores page (Settings ▸ System ▸ CPU cores)
 
 > **Status: CODED** (mockup `mockups/cpu-cores.html` approved by the maintainer on 2026-11-18).
 

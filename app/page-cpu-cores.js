@@ -88,7 +88,7 @@ export function CpuCoresPanel({ rig }) {
           ? html`<div><span title="the CPU time of all the engine's threads, in cores: 1.0 = one core fully busy">golem's sound</span><b>${(d.engine_total / 100).toFixed(1)} cores</b></div>`
           : html`<div><span>Engine load</span><b class=${'cc-' + lvl(a.dsp_load)}>${a.dsp_load != null ? fmt(a.dsp_load) : '—'}</b></div>`}
         <div><span>Dropouts since start</span><b class=${a.xruns ? 'cc-warn' : 'cc-ok'}>${a.xruns != null ? a.xruns : '—'}</b>
-        </div><div><span>Buffer</span><b>${a.buffer ? a.buffer + ' smp' + (a.cycle_ms ? ' · ' + a.cycle_ms + ' ms' : '') : '—'}</b>
+        </div><div><span title="one cycle: the time the engine has to compute each block of samples. The latency you hear is longer: two cycles, plus the converters and the USB driver">Buffer · time per cycle</span><b>${a.buffer ? a.buffer + ' smp' + (a.cycle_ms ? ' · ' + a.cycle_ms + ' ms' : '') : '—'}</b>
       </div></div>
       <div class="cc-card">
         <div class="cc-hd"><b>${d.cores.length} cores</b><small>${esc(d.cpu || '')}${d.cores.some(c => c.kind) ? ' · P = performance, E = efficiency' : ''}</small>

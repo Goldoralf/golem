@@ -86,6 +86,7 @@ to contribute), [`../CLAUDE.md`](../CLAUDE.md) (the briefing for AI coding agent
 | [input-map.md](input-map.md) | PARTLY CODED | Physical connectors → named instruments, per card |
 | [mixer.md](mixer.md) | PARTLY CODED | Output trims and mutes per source |
 | [output-stage.md](output-stage.md) | CODED on both engines (2026-11-28), not measured on the rig | A rack per destination under the /live mixer: room EQ, comp, always-on limiter, reverb and delay on sends, factory and own presets, never per song |
+| [low-latency-linux.md](low-latency-linux.md) | CODED, not proven | Lower latency on Linux: cores kept awake and audio threads pinned by golem, boot options (threadirqs, preempt=full, rtirq) by a script; what was measured |
 | [returns.md](returns.md) | PARTLY CODED | Card maps seen from golem.fm, monitor returns |
 | [calibration.md](calibration.md) | PARTLY CODED | Learning controllers, pedals, pedalboard and drums without code |
 | [guitars.md](guitars.md) | SUPERSEDED by transcription.md | Guitar profiles, neck maps and the "map my guitar" screen (System ▸ Gear ▸ Guitars) |

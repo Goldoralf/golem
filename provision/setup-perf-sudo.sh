@@ -28,4 +28,16 @@ sudo visudo -cf "$TMP"
 echo "→ installation dans /etc/sudoers.d/golem-perf…"
 sudo install -m 0440 "$TMP" /etc/sudoers.d/golem-perf
 receipt_add /etc/sudoers.d/golem-perf file system --owner root
-echo "✓ OK — bouton ⚡ Enable performance actif (utilisateur $USER_NAME, script $SBIN)."
+# LES CŒURS ÉVEILLÉS (bridge/cpu_tuning.py, 2026-11-28) : le bridge garde /dev/cpu_dma_latency ouvert pendant que golem
+# joue — aucun cœur ne s'endort dans un état qui met une milliseconde à se réveiller. Le fichier est à root (0600) : une
+# règle udev l'ouvre au groupe audio (celui des limites temps réel), et on l'applique tout de suite.
+RULE=/etc/udev/rules.d/60-golem-cpu-dma-latency.rules
+echo "→ règle udev $RULE (cœurs éveillés : /dev/cpu_dma_latency au groupe audio)…"
+echo 'KERNEL=="cpu_dma_latency", GROUP="audio", MODE="0660"' | sudo tee "$RULE" >/dev/null
+receipt_add "$RULE" file system --owner root
+if [ -e /dev/cpu_dma_latency ]; then
+  sudo chgrp audio /dev/cpu_dma_latency && sudo chmod 0660 /dev/cpu_dma_latency
+fi
+id -nG "$USER_NAME" | tr ' ' '\n' | grep -qx audio \
+  || echo "⚠ $USER_NAME n'est pas dans le groupe audio : les cœurs éveillés ne seront pas tenus (sudo usermod -aG audio $USER_NAME)"
+echo "✓ OK — bouton ⚡ Enable performance actif (utilisateur $USER_NAME, script $SBIN), cœurs éveillés possibles."

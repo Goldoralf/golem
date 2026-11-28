@@ -134,6 +134,8 @@ def _pas_de_boost_cpu_de_la_machine(monkeypatch):
     # avec un plan d'alimentation factice), et Health lit un état fixe plutôt que le gouverneur du poste.
     from bridge import routes_system
     monkeypatch.setattr(routes_system, "apply_perf_for_mode", lambda mode, why="": None)
+    # ni les cœurs de la machine ni les fils du moteur qui tourne (bridge/cpu_tuning.py)
+    monkeypatch.setattr(routes_system, "cpu_tuning_tick", lambda mode: None)
     monkeypatch.setattr(routes_system, "perf_guard_tick", lambda mode, now=None: False)
     monkeypatch.setattr(routes_system, "perf_status", lambda mode=None: {
         "governor": "performance", "on": True, "wanted": True, "reason": "golem is running", "auto": True,

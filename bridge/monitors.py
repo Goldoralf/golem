@@ -846,6 +846,10 @@ async def _monitor_audio():
         with contextlib.suppress(Exception):
             from . import routes_system as _rs
             await loop.run_in_executor(None, _rs.perf_guard_tick, state.mode)
+        # les cœurs éveillés et les fils audio du moteur sur les bons cœurs (bridge/cpu_tuning.py), avec le même mode
+        with contextlib.suppress(Exception):
+            from . import routes_system as _rs
+            await loop.run_in_executor(None, _rs.cpu_tuning_tick, state.mode)
         gov = await loop.run_in_executor(None, _read_governor)
         boost = None if gov is None else (gov == "performance")
         if boost != state.cpu_boost:

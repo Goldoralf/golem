@@ -2030,11 +2030,24 @@ def wants_boost(mode):
 
 
 def perf_status(mode=None):
-    """Ce que l'écran et Health disent du mode performance : le gouverneur, ce que golem veut et pourquoi."""
+    """Ce que l'écran et Health disent du mode performance : le gouverneur, ce que golem veut et pourquoi, et les deux
+    réglages qui le suivent (bridge/cpu_tuning.py : cœurs éveillés, fils audio du moteur épinglés)."""
     want, reason = wants_boost(mode)
     gov = _cpu_governor()
+    from . import cpu_tuning
     return {"governor": gov, "on": gov == "performance" if gov is not None else None, "wanted": want, "reason": reason,
-            "auto": perf_auto(), "on_battery": on_battery(), "available": gov is not None}
+            "auto": perf_auto(), "on_battery": on_battery(), "available": gov is not None, "cpu": cpu_tuning.status()}
+
+
+def cpu_tuning_tick(mode):
+    """Un tour (appelé par monitors) : cœurs éveillés et fils audio épinglés tant que golem veut le mode performance."""
+    from . import cpu_tuning, engine
+    want, _ = wants_boost(mode)
+    try:
+        pid = engine.get().pid()
+    except Exception:
+        pid = None
+    return cpu_tuning.tick(want, pid)
 
 
 def apply_perf_for_mode(mode, why=""):

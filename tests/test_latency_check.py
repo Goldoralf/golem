@@ -145,3 +145,21 @@ def test_row_lisible():
     assert r == {"size": "96x2", "period": 96, "periods": 2, "frames": 412, "ms": 8.58, "buffer_ms": 4.0,
                  "card_ms": 4.58, "clicks": 10, "clean": True}
     assert RT.parse_sizes("64x2, 128x3") == [(64, 2), (128, 3)]
+
+
+def test_le_surveillant_d_une_seance_close_ne_garde_pas_la_suivante(lab, monkeypatch):
+    # 2026-11-28, au rack : Cancel puis une nouvelle séance — le surveillant de la première, encore en vie, a lu l'état
+    # vidé par la relance et dit « séance oubliée » à tort. Chaque surveillant ne garde que SA séance.
+    import threading
+    real_sleep = time.sleep
+    monkeypatch.setattr(LC.time, "sleep", lambda s: real_sleep(min(s, 0.3)))   # le surveillant dort 0,3 s
+    before = set(threading.enumerate())                        # les surveillants des tests d'avant dorment encore
+    LC.start()
+    assert wait(lambda: LC._S["phase"] == "ready")
+    LC.finish()
+    assert wait(lambda: not LC.active())
+    LC.start()                                                 # avant que le premier surveillant se réveille
+    assert wait(lambda: LC._S["phase"] == "ready")
+    real_sleep(0.9)
+    alive = [t for t in threading.enumerate() if t.name == "latency-watchdog" and t.is_alive() and t not in before]
+    assert len(alive) == 1 and LC.active()

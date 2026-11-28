@@ -25,6 +25,7 @@ log = get("audio")
 IDLE_S = 300.0                 # une séance sans geste depuis 5 min se referme seule : le moteur repart
 _LOCK = threading.Lock()
 _S = {"phase": "idle"}         # idle | stopping | ready | level | measuring | done | restarting | error
+_SEQ = [0]                     # le numéro de séance : chaque surveillant ne garde QUE la sienne
 
 
 def active():
@@ -83,12 +84,13 @@ def start():
         card = C.alsa_card()
         rec = cards.known(card) or {}
         _S.clear()
-        _S.update(phase="stopping", card=card, card_name=rec.get("name") or card,
+        _SEQ[0] += 1
+        _S.update(_id=_SEQ[0], phase="stopping", card=card, card_name=rec.get("name") or card,
                   inputs=rec.get("inputs"), outputs=rec.get("outputs"), levels=None, results=[], progress=None,
                   error=None, saved=False)
         _touch()
     threading.Thread(target=_stop_engine, name="latency-stop", daemon=True).start()
-    threading.Thread(target=_watchdog, name="latency-watchdog", daemon=True).start()
+    threading.Thread(target=_watchdog, args=(_S["_id"],), name="latency-watchdog", daemon=True).start()
     return status()
 
 
@@ -195,17 +197,26 @@ def _restart_engine():
         log.info("latence : séance fermée, moteur relancé")
     except Exception as e:
         log.error(f"latence : relance du moteur impossible ({e}) — Settings ▸ System ▸ Restart")
-    keep = {k: _S.get(k) for k in ("results", "saved", "card", "card_name", "error")}
-    _S.clear()
-    _S.update(phase="idle", last=keep)
+    with _LOCK:
+        keep = {k: _S.get(k) for k in ("results", "saved", "card", "card_name", "error")}
+        _S.clear()
+        _S.update(phase="idle", last=keep)
 
 
-def _watchdog():
-    while active():
+def _watchdog(sid):
+    """Referme SA séance oubliée. Le surveillant d'une séance close s'arrête, même si une autre s'ouvre entre deux
+    réveils (2026-11-28 : celui de la séance d'avant, encore en vie, a lu l'état vidé par la relance et dit « séance
+    oubliée » à tort)."""
+    while True:
         time.sleep(5)
-        if _S.get("phase") in ("measuring", "level", "restarting", "stopping"):
+        with _LOCK:
+            mine = _S.get("_id") == sid and active()
+            phase, touched = _S.get("phase"), _S.get("_touched", time.time())
+        if not mine:
+            return
+        if phase in ("measuring", "level", "restarting", "stopping"):
             continue
-        if time.time() - _S.get("_touched", 0) > IDLE_S:
+        if time.time() - touched > IDLE_S:
             log.warning("latence : séance oubliée — fermée, moteur relancé")
             finish()
             return

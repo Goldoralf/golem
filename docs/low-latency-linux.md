@@ -89,6 +89,8 @@ nothing measured on this card, buffers only.
 
 ## 5. Next
 
-1. Health: a stream that runs with xruns all the time stays "ok" (64 × 2 above) — only the ⚠ on /live shows it.
-2. If another interface is tried: the same tool, the same table.
-3. The installer step for §2 is not worth it on this evidence; keep or drop §1 likewise.
+1. If another interface is tried: the same tool, the same table.
+2. The installer step for §2 is not worth it on this evidence; keep or drop §1 likewise.
+
+Health during the 64 × 2 run: "Sound card" stayed green (the stream ran), "Dropouts" went red and opened the
+"Audio dropouts" incident 8 s after the first xruns, with a larger buffer as the fix — as designed.

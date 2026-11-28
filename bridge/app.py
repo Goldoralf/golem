@@ -765,6 +765,12 @@ async def _startup():
     _loop = asyncio.get_running_loop()
     from . import reach as reach_mod                 # http://golem.local : mDNS + renvoi du port 80
     reach_mod.start()
+    # l'étage de sortie (docs/output-stage.md) : le fichier que golem_rig relit au premier build — limiteur compris
+    try:
+        from . import mixer as _mixer_boot
+        _mixer_boot.write_stage()
+    except Exception as e:
+        log_boot.warning(f"étage de sortie non écrit au démarrage : {e}")
     # LA BACKING APPARTIENT À LA CHANSON (docs/song-backing.md §5) : l'ancien `backing.songs` des presets recopié sur
     # leurs chansons et leurs lignes — idempotent, rien d'effacé, hors de la boucle (il lit toutes les setlists)
     def _migrate_backing():

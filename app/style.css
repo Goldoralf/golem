@@ -2332,6 +2332,99 @@ html.tiles-still .lpad .lcy-it{animation:none}
 .lmx-mute.on{background:rgba(255,180,166,.16); border-color:rgba(255,180,166,.45); color:#ffb4a6}
 .lmx-foot .muted{font-size:11.5px; margin:0}
 .live-act.on-mixer{color:#3d9be9}
+/* ── LE RACK DE SORTIE (docs/output-stage.md, maquette B) : sous les tranches, à la place du panneau de texte ── */
+.lmx{position:relative}
+.lmx-seg{display:flex; border:1px solid var(--line); border-radius:9px; overflow:hidden; margin-left:6px; flex:none}
+.lmx-seg button{padding:6px 11px; font-size:12px; font-weight:700; color:var(--muted); background:transparent;
+                border:0; border-right:1px solid var(--line); white-space:nowrap}
+.lmx-seg button:last-child{border-right:0}
+.lmx-seg button.on{background:#232a35; color:var(--text)}
+.lmx-seg button.on.aux{background:rgba(176,108,240,.18); color:#d9b8ff}
+.lmx-warn{font-size:11px; font-weight:700; color:#ff9f43; background:#1c1610; border:1px solid #5a3d1a;
+          border-radius:8px; padding:4px 9px; white-space:nowrap}
+.lmx-sends .lmx-fill{background:linear-gradient(180deg,#b06cf0,#7b3fc4)}
+.lmx-sends .lmx-knob{background:#e6d4ff; border-color:#b48ae6}
+.lmx-sendtag{font-size:9px; font-weight:800; letter-spacing:.06em; color:#cfa8ff; min-height:11px}
+.lmx-dry{align-self:center; font-size:10px; color:var(--muted); text-align:center; line-height:1.25}
+.lmx-sendval{justify-content:center; cursor:default}
+.lmx-sendlbl{display:grid; place-items:center; cursor:default; color:#cfa8ff; border-color:rgba(176,108,240,.35)}
+.lrk-bar{flex:none; height:66px; display:flex; align-items:stretch; gap:6px; background:#0b0d10;
+         border:1px solid var(--line); border-radius:12px; padding:7px}
+.lrk-lbl{width:58px; flex:none; display:flex; flex-direction:column; justify-content:center; align-items:center; gap:4px;
+         border:0; border-right:1px solid var(--line); background:transparent; color:inherit; padding:0 4px 0 0; margin-right:2px}
+.lrk-lbl b{font:800 9.5px var(--ui, system-ui); letter-spacing:.12em; color:var(--muted); text-align:center; line-height:1.2}
+.lrk-leds{display:flex; gap:2px}
+.lrk-leds u{width:7px; height:9px; border-radius:2px; background:#1d232b}
+.lrk-leds u.g{background:#2ecc71} .lrk-leds u.y{background:#ffd23f} .lrk-leds u.r{background:#ff4d4d}
+.lrk-u{position:relative; flex:1; min-width:0; display:grid; grid-template-columns:auto 1fr; grid-template-rows:auto auto;
+       column-gap:8px; row-gap:2px; align-content:center; padding:0 8px 0 18px; border-radius:5px; cursor:pointer;
+       background:linear-gradient(180deg,#232830,#191d23); border:1px solid #2e353f; box-shadow:inset 0 1px 0 #3a424d}
+.lrk-u::before,.lrk-u::after{content:""; position:absolute; left:5px; width:6px; height:6px; border-radius:50%;
+       background:#0d0f12; box-shadow:inset 0 0 0 1.5px #4a525e}
+.lrk-u::before{top:8px} .lrk-u::after{bottom:8px}
+.lrk-pwr{grid-row:1 / span 2; align-self:center; width:26px; height:26px; flex:none; border-radius:50%; padding:0;
+         border:1.5px solid #4a525e; display:grid; place-items:center; background:#12161b}
+.lrk-pwr::after{content:""; width:8px; height:8px; border-radius:50%; background:#3a2020}
+.lrk-u.on .lrk-pwr::after{background:#ff5a3c; box-shadow:0 0 8px #ff5a3c}
+.lrk-u.lock .lrk-pwr{border-style:dashed}
+.lrk-u.aux.on .lrk-pwr::after{background:#b06cf0; box-shadow:0 0 8px #b06cf0}
+.lrk-nm b{display:block; font:900 9.5px var(--ui, system-ui); letter-spacing:.12em; color:#c9d1db; white-space:nowrap}
+.lrk-lcd{min-width:0; height:24px; border-radius:4px; background:#0a1a12; border:1px solid #13301f; color:#7dffb0;
+         font:700 10.5px ui-monospace,Menlo,Consolas,monospace; display:flex; align-items:center; justify-content:space-between;
+         padding:0 6px; white-space:nowrap; overflow:hidden}
+.lrk-lcd em{font-style:normal; opacity:.75; font-weight:600; margin-left:6px}
+.lrk-u.aux .lrk-lcd{background:#150d20; border-color:#2c1a44; color:#d2a8ff}
+.lrk-u:not(.on) .lrk-lcd{background:#0f1216; border-color:#1f252d; color:#4e5865}
+.lrk-u.sel{outline:2px solid #3d9be9; outline-offset:1px}
+.lrk-u.aux.sel{outline-color:#b06cf0}
+.lrk-vsep{width:1px; background:var(--line); margin:4px 2px; flex:none}
+.lrk-mini{width:80px; flex:none; display:flex; flex-direction:column; gap:3px}
+.lrk-mini button{flex:1; border:1px solid var(--line); border-radius:6px; font:800 9.5px var(--ui, system-ui);
+                 letter-spacing:.06em; color:var(--muted); background:#12161b; padding:0}
+.lrk-mini button.on{color:#ffd23f; border-color:#6b5a1a; background:#1d1a0d}
+.lrk-mini button.lrk-muteall.on{color:#ffb4a6; border-color:rgba(255,180,166,.5); background:rgba(255,180,166,.14)}
+/* la FICHE : un tiroir au-dessus de la barre, dans la couleur de l'unité */
+.lrk-sheet{position:absolute; left:22px; right:22px; bottom:90px; height:250px; z-index:5; display:flex; gap:14px;
+           background:var(--panel); border:1px solid var(--dcol,#3d9be9); border-radius:12px;
+           box-shadow:0 -10px 30px #000a; padding:12px 14px}
+.lrk-col{display:flex; flex-direction:column; gap:6px; min-width:0}
+.lrk-main{flex:0 0 590px} .lrk-side{flex:1}
+.lrk-row{display:flex; align-items:center; gap:8px; min-width:0}
+.lrk-row>label{width:52px; color:var(--muted); font-size:11px; flex:none}
+.lrk-title b{font-size:13px; letter-spacing:.06em; white-space:nowrap}
+.lrk-mod{font-size:10.5px; font-weight:700; color:#ff9f43}
+.lrk-chips{display:flex; gap:5px; flex-wrap:nowrap; overflow:hidden; min-width:0; align-items:center}
+.lrk-chip{border:1px solid var(--line); border-radius:7px; padding:4px 8px; font-size:11px; font-weight:700;
+          background:#12161b; color:var(--text); white-space:nowrap}
+.lrk-chip.on{border-color:var(--dcol,#3d9be9); background:color-mix(in srgb,var(--dcol,#3d9be9) 16%,transparent); color:#fff}
+.lrk-chip.lrk-save{border-style:dashed; color:var(--muted)}
+.lrk-chip.lrk-mine{font-style:italic}
+.lrk-chip.lrk-danger{color:#ffb4a6; border-color:rgba(255,180,166,.45)}
+.lrk-chip.lrk-lock{cursor:default}
+.lrk-chip:disabled{opacity:.4}
+.lrk-input{width:170px; background:#0f1318; border:1px solid var(--dcol,#3d9be9); border-radius:7px; color:var(--text);
+           padding:5px 8px; font-size:12px}
+.lrk-grid{display:grid; grid-template-columns:1fr 1fr; gap:5px 18px; margin-top:0}
+.lrk-c{display:flex; align-items:center; gap:8px; min-width:0; min-height:25px}
+.lrk-c.wide{grid-column:1 / -1}
+.lrk-chips.lrk-wrap{flex-wrap:wrap; row-gap:4px}
+.lrk-cl{width:62px; color:var(--muted); font-size:11px; flex:none}
+.lrk-val{width:52px; text-align:right; font:800 11px ui-monospace,Menlo,Consolas,monospace; flex:none; white-space:nowrap}
+.lrk-sl{position:relative; flex:1; min-width:60px; height:26px; cursor:pointer; touch-action:none}
+.lrk-sl::before{content:""; position:absolute; left:0; right:0; top:10px; height:6px; border-radius:4px; background:#1d232b}
+.lrk-sl b{position:absolute; top:4px; width:16px; height:18px; border-radius:4px; background:#e9edf2; box-shadow:0 1px 3px #0008}
+.lrk-sl .lrk-z{position:absolute; top:6px; width:2px; height:14px; background:#566070}
+.lrk-sl.off{pointer-events:none; opacity:.4}
+.lrk-sl.auto b{background:#566070}
+.lrk-chip.lrk-auto{padding:4px 6px}
+.lrk-gr{flex:1; height:10px; border-radius:5px; background:#12161b; border:1px solid #2a313b; position:relative; overflow:hidden}
+.lrk-gr b{position:absolute; right:0; top:0; bottom:0; background:linear-gradient(270deg,#ffd23f,#ff9f43)}
+.lrk-curve{flex:1; width:100%; min-height:0; border:1px solid var(--line); border-radius:8px; background:#0f1318}
+.lrk-auxgo{flex:1; display:flex; flex-direction:column; justify-content:center}
+.lrk-btn{border:1px solid var(--line); background:var(--panel2); color:var(--text); border-radius:9px; padding:7px 14px;
+         font-weight:700; font-size:12.5px; white-space:nowrap; flex:none}
+.lrk-btn.lrk-aux{border-color:#5b3b86; background:rgba(176,108,240,.14); color:#d9b8ff; padding:10px 14px}
+.lrk-note{flex:1; font-size:10.5px; color:var(--muted); line-height:1.3}
 /* .sub-tabs / .sub-tabs .sys-tab : charte + full-bleed définis en tête avec .lib-subtabs. */
 /* onglets d'INPUT du Designer (Input 1 | Input 2 + Bank + BPM à droite) : même charte, mais la barre
    NE wrappe PAS -> BPM/Bank restent sur la ligne des onglets, à leur taille (pas des .sys-tab, non

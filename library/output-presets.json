@@ -1,0 +1,38 @@
+{
+ "_comment": "Factory presets of the output stage (docs/output-stage.md §7). A preset is the values of a unit's controls, never its on/off, the sends or another unit's return. Values are starting points: they are fixed by ear on the rig before shipping (§7). Delay times are note values or the fixed Slap / Doubler times, never a tempo.",
+ "v": 1,
+ "eq": [
+  {"id": "flat", "name": "Flat", "v": {"low_cut": "off", "tilt": 0, "boom": 0}},
+  {"id": "small-room", "name": "Small room", "v": {"low_cut": "80", "tilt": -1, "boom": -2}},
+  {"id": "boomy-room", "name": "Boomy room", "v": {"low_cut": "120", "tilt": 0, "boom": -6}},
+  {"id": "headphones", "name": "Headphones", "v": {"low_cut": "off", "tilt": -1, "boom": 0}},
+  {"id": "bright-speakers", "name": "Bright speakers", "v": {"low_cut": "60", "tilt": -2.5, "boom": 0}},
+  {"id": "dark-speakers", "name": "Dark speakers", "v": {"low_cut": "60", "tilt": 2.5, "boom": -1}}
+ ],
+ "comp": [
+  {"id": "gentle-glue", "name": "Gentle glue", "v": {"amount": 2, "speed": "slow", "makeup": "auto"}},
+  {"id": "duo-backing", "name": "Duo on backing", "v": {"amount": 3, "speed": "medium", "makeup": "auto"}},
+  {"id": "acoustic-set", "name": "Acoustic set", "v": {"amount": 4, "speed": "fast", "makeup": "auto"}}
+ ],
+ "lim": [
+  {"id": "standard", "name": "Standard −1 dB", "v": {"ceiling": -1}},
+  {"id": "cautious", "name": "Cautious −3 dB", "v": {"ceiling": -3}},
+  {"id": "quiet-room", "name": "Quiet room −6 dB", "v": {"ceiling": -6}}
+ ],
+ "reverb": [
+  {"id": "ambience", "name": "Ambience", "v": {"character": "ambience", "decay": 0.6, "predelay": 0, "tone": 55, "return": -10}},
+  {"id": "room", "name": "Room", "v": {"character": "room", "decay": 1.2, "predelay": 20, "tone": 45, "return": -8}},
+  {"id": "studio", "name": "Studio", "v": {"character": "studio", "decay": 1.0, "predelay": 15, "tone": 50, "return": -10}},
+  {"id": "hall", "name": "Hall", "v": {"character": "hall", "decay": 2.4, "predelay": 30, "tone": 40, "return": -10}},
+  {"id": "plate", "name": "Plate", "v": {"character": "plate", "decay": 1.8, "predelay": 10, "tone": 60, "return": -10}},
+  {"id": "spring", "name": "Spring", "v": {"character": "spring", "decay": 1.6, "predelay": 0, "tone": 50, "return": -12}}
+ ],
+ "delay": [
+  {"id": "slap", "name": "Slap", "v": {"time": "slap", "repeats": 10, "tone": 45, "pingpong": false, "duck": 0, "tape": false, "return": -14}},
+  {"id": "doubler", "name": "Doubler", "v": {"time": "doubler", "repeats": 0, "tone": 60, "pingpong": false, "duck": 0, "tape": false, "return": -12}},
+  {"id": "quarter", "name": "Quarter", "v": {"time": "1/4", "repeats": 30, "tone": 40, "pingpong": false, "duck": 6, "tape": false, "return": -16}},
+  {"id": "dotted-eighth", "name": "Dotted eighth", "v": {"time": "1/8.", "repeats": 35, "tone": 45, "pingpong": false, "duck": 6, "tape": false, "return": -16}},
+  {"id": "ping-pong", "name": "Ping-pong", "v": {"time": "1/8", "repeats": 35, "tone": 50, "pingpong": true, "duck": 6, "tape": false, "return": -16}},
+  {"id": "tape-echo", "name": "Tape echo", "v": {"time": "1/4", "repeats": 40, "tone": 30, "pingpong": false, "duck": 0, "tape": true, "return": -15}}
+ ]
+}

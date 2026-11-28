@@ -62,6 +62,12 @@ end
 
 local ROOT  = repo_root()
 local runtime = dofile(ROOT .. "/reaper/Scripts/golem_paths.lua")
+-- la SORTIE d'une lane : un send matériel, ou un send vers le bus de l'étage de sortie (docs/output-stage.md)
+local OUTSTAGE = nil
+do
+  local ok, m = pcall(dofile, ROOT .. "/reaper/Scripts/golem_outstage.lua")
+  if ok and type(m) == "table" then OUTSTAGE = m end
+end
 local OUT   = ROOT .. "/presets/.preview.json"
 local CHAIN = "Sandbox #Input 1"       -- piste de la chaîne principale (guitare/basse) live
 local CLONE = "GoleM:preview"          -- piste clone jetable (préfixe auto-purgé par sweep_legacy)
@@ -299,7 +305,7 @@ local function prepare(cmd)
     reaper.SetMediaTrackInfo_Value(cl, "I_RECARM", 0)   -- jamais l'entrée live dans un clone
     reaper.SetMediaTrackInfo_Value(cl, "I_RECMON", 0)
     map[tostring(tr)] = cl
-    clones[k] = { src = tr, cl = cl, hw = reaper.GetTrackNumSends(tr, 1) > 0 }
+    clones[k] = { src = tr, cl = cl, hw = OUTSTAGE and OUTSTAGE.is_output(tr) or reaper.GetTrackNumSends(tr, 1) > 0 }
   end
   -- les sends INTERNES à la lane (racine -> branches), recréés entre clones ; l'index d'un send est
   -- la valeur RETOURNÉE par CreateTrackSend (CLAUDE.md, piège « catégorie 0 »)

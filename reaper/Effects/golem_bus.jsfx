@@ -1,0 +1,80 @@
+desc:GoleM Output bus meter (bus) -- mono and gain-reduction telemetry, zero latency
+// SPDX-License-Identifier: MIT
+// Copyright (C) 2026 Raphaël Mucchielli, Grégory Beurier and contributors
+// Ce JSFX est sous MIT, PAS sous la GPL du depot : un effet doit pouvoir voyager seul.
+//
+// L'ETAGE DE SORTIE (docs/output-stage.md) : deux instances sur le bus d'une destination, encadrant le LIMITEUR.
+//   Role 0 « pre »  : JUSTE AVANT le limiteur (apres l'EQ de salle et le comp : leur action n'est pas de la reduction
+//                     du limiteur). Le Mono momentane (L+R)/2 — avant le limiteur, car L+R ajoute du niveau —
+//                     et la crete d'entree du bloc, posee en gmem pour l'instance « post ».
+//   Role 1 « post » : DERNIER FX, apres le limiteur. Reduction de gain mesuree = crete pre / crete post, par bloc ;
+//                     sur 10 s (dix tranches d'une seconde) : la reduction maximale et la part du temps au-dela de
+//                     1 dB. golem_watch lit ces cases et ecrit presets/.bus.json ; le bridge decide l'alerte.
+// Il ne touche jamais le son en role 1, et en role 0 seulement si Mono est tenu. Aucune anticipation (pdc 0).
+//
+// gmem (espace golem_bus), 16 cases par destination (slider2) :
+//   base+0 crete pre (lineaire)   base+1 reduction du bloc (dB)   base+2 reduction max 10 s (dB)
+//   base+3 part > 1 dB sur 10 s   base+4 battement (blocs)
+
+slider1:role=0<0,1,1{Pre (mono, input peak),Post (gain reduction)}>Role
+slider2:dest=0<0,7,1>Destination index
+slider3:mono=0<0,1,1{Off,On}>Mono (momentary)
+
+options:gmem=golem_bus
+
+@init
+pdc_delay = 0;
+pdc_bot_ch = 0;
+pdc_top_ch = 0;
+gb_base = dest * 16;
+// dix tranches d'une seconde : [0..9] = blocs comptes, [10..19] = blocs > 1 dB, [20..29] = max de la tranche
+gb_mem = 0;
+memset(gb_mem, 0, 30);
+gb_slot = 0;
+gb_n = 0;
+
+@slider
+gb_base = dest * 16;
+
+@block
+gb_base = dest * 16;
+role < 0.5 ? (
+  gb_pk = 0;
+) : (
+  gb_po = 0;
+  gb_n = 0;       // un bloc plus court que samplesblock ne décale jamais la publication des suivants
+);
+
+@sample
+role < 0.5 ? (
+  mono >= 0.5 && num_ch >= 2 ? (
+    gb_m = (spl0 + spl1) * 0.5;
+    spl0 = gb_m;
+    spl1 = gb_m;
+  );
+  gb_pk = max(gb_pk, max(abs(spl0), abs(spl1)));
+  gmem[gb_base] = gb_pk;
+) : (
+  gb_po = max(gb_po, max(abs(spl0), abs(spl1)));
+  // le dernier echantillon du bloc publie : la crete pre est complete, la post aussi
+  gb_n += 1;
+  gb_n >= samplesblock ? (
+    gb_n = 0;
+    gb_pre = gmem[gb_base];
+    gb_gr = (gb_pre > 0.0001 && gb_po > 0.0000001 && gb_pre > gb_po) ? 20 * log10(gb_pre / gb_po) : 0;
+    gmem[gb_base + 1] = gb_gr;
+    gb_sec = floor(time_precise() % 10);
+    gb_sec != gb_slot ? (
+      gb_slot = gb_sec;
+      gb_mem[gb_slot] = 0; gb_mem[10 + gb_slot] = 0; gb_mem[20 + gb_slot] = 0;
+    );
+    gb_mem[gb_slot] += 1;
+    gb_gr > 1 ? gb_mem[10 + gb_slot] += 1;
+    gb_mem[20 + gb_slot] = max(gb_mem[20 + gb_slot], gb_gr);
+    gb_t = 0; gb_b = 0; gb_x = 0; gb_i = 0;
+    loop(10, gb_t += gb_mem[gb_i]; gb_b += gb_mem[10 + gb_i]; gb_x = max(gb_x, gb_mem[20 + gb_i]); gb_i += 1;);
+    gmem[gb_base + 2] = gb_x;
+    gmem[gb_base + 3] = gb_t > 0 ? gb_b / gb_t : 0;
+    gmem[gb_base + 4] += 1;
+  );
+);

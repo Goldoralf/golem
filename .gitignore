@@ -68,6 +68,7 @@ config/soundcard.json
 config/soundcard.json.migrated
 config/devices.json
 config/mixer.json
+config/output-presets.json
 
 # presets Vital : seul le pack factory/ (seed) est versionné ; les packs uploadés
 # par l'utilisateur (store vital.audio…) sont du contenu lourd, hors git (cf. NAM/IR).

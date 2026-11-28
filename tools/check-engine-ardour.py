@@ -32,7 +32,7 @@ def main():
     ap.add_argument("--keep", action="store_true", help="garder la racine jetable")
     ap.add_argument("--only", help="ne jouer que ces sections, séparées par des virgules (rig, rec, click, clock, drums, "
                                    "standard, tuner, backing, preview, sample, looper, host, riff, trial, miditake, "
-                                   "capture, keys) — le démarrage (relance, ping, inventaire, transport) tourne toujours ; "
+                                   "capture, keys, outstage) — le démarrage (relance, ping, inventaire, transport) tourne toujours ; "
                                    "« start » : le démarrage seul")
     ap.add_argument("--device", help="une VRAIE carte (2026-11-20) : son nom, tel que golem la règle (Windows : le pilote "
                                      "ASIO de Settings ▸ Audio, joué par PortAudio/ASIO ; Linux : ALSA). Sans elle : la "
@@ -77,6 +77,17 @@ def main():
         os.symlink(src, dst)
     from bridge import monitors
     monitors._WATCH_LOG = os.path.join(C.PRESETS_DIR, ".watch.log")
+    # L'ÉTAGE DE SORTIE (docs/output-stage.md) : ses fichiers dans la racine jetable — jamais le .output-stage.json ni les
+    # presets à soi du rack — et AUCUNE destination tant que la section « outstage » ne la pose pas (le patch de la carte
+    # du rack n'a rien à faire ici : les autres sections relient la carte directement, comme avant)
+    from bridge import outstage
+    outstage.FACTORY_FILE = os.path.join(ROOT, "library", "output-presets.json")    # importé APRÈS le C.ROOT jetable
+    outstage.MANIFEST = os.path.join(ROOT, "library", "catalog", "golem-fx-plugins.json")
+    outstage.DERIVED_FILE = os.path.join(C.PRESETS_DIR, ".output-stage.json")
+    outstage.BUS_TELEMETRY = os.path.join(C.PRESETS_DIR, ".bus.json")
+    outstage.MINE_FILE = os.path.join(work, "config", "output-presets.json")
+    outstage.destinations = lambda: [dict(d) for d in BENCH_DESTS]
+    outstage.is_console = lambda card=None: False
     from bridge.engine import ardour as A
     A.SESSION_DIR, A.RUN_LOG, A.BACKEND, A.DEVICE = os.path.join(work, "session"), os.path.join(work, "engine.log"), \
         "None (Dummy)", "Sine Wave 1K, 1/3 Oct"   # la carte factice qui JOUE un sinus FIXE sur ses entrées (1 kHz et ses
@@ -177,7 +188,8 @@ def main():
                     ("drums", drums_bench), ("standard", standard_bench), ("tuner", tuner_bench),
                     ("backing", backing_bench), ("preview", preview_bench), ("sample", sample_bench),
                     ("looper", looper_bench), ("host", host_bench), ("riff", riff_bench), ("trial", None),
-                    ("miditake", miditake_bench), ("capture", capture_bench), ("keys", keys_bench)]
+                    ("miditake", miditake_bench), ("capture", capture_bench), ("keys", keys_bench),
+                    ("outstage", outstage_bench)]
         only = {s.strip() for s in (a.only or "").split(",") if s.strip()}
         unknown = only - {n for n, _ in sections} - {"start"}
         if unknown:
@@ -417,9 +429,12 @@ def rig_bench(eng, check, wait, acked):
     check("mixer : mute de la tranche", m.get("mute") is True)
     m = mix({"in1": {"db": -60.0, "mute": False}})
     check("mixer : -60 dB vaut silence", m.get("mute") is True, f"fader {m.get('gain_db')}")
+    # le trim monte jusqu'à +10 dB depuis le 2026-11-28 (le clic doit pouvoir être vraiment plus fort) — pas au-delà
     m = mix({"in1": {"db": 6.0, "mute": False}})
-    check("mixer : jamais de gain (un +6 dB demandé reste à 0)", abs(m.get("gain_db") or 0) < 0.05 and m.get("mute") is False,
+    check("mixer : un +6 dB demandé est posé", abs((m.get("gain_db") or 0) - 6) < 0.05 and m.get("mute") is False,
           f"fader {m.get('gain_db')}")
+    m = mix({"in1": {"db": 14.0, "mute": False}})
+    check("mixer : jamais au-delà de +10 dB", abs((m.get("gain_db") or 0) - 10) < 0.05, f"fader {m.get('gain_db')}")
     with open(mixer.MIXER_FILE, "w", encoding="utf-8") as f:
         json.dump({"levels": {"in1": {"db": -9.0, "mute": False}}}, f)
     put("A")
@@ -449,6 +464,194 @@ def rig_bench(eng, check, wait, acked):
           json.dumps(pk.get("GoleM:bench#merge")))
     s = eng.send({"action": "midi_reinit"})
     check("claviers rouverts : commande accusée (aucune lane MIDI dans ce rig)", bool(wait(lambda: acked(s), 5)))
+
+
+# ── L'ÉTAGE DE SORTIE (docs/output-stage.md §12) : bus par paire, inserts, limiteur, AUX, envois post-fader ───────────
+BENCH_DESTS = []
+OS_KEY = "bench:1-2"
+
+
+def outstage_bench(eng, check, wait, acked):
+    from bridge import config as C
+    from bridge import mixer, outstage
+    from bridge.engine import ardour_plan
+    rig_file = ardour_plan.rig_path(BENCH_ID)
+    os.makedirs(os.path.dirname(rig_file), exist_ok=True)
+    mixer.MIXER_FILE = os.path.join(C.ROOT, "config", "mixer.json")
+    os.makedirs(os.path.dirname(mixer.MIXER_FILE), exist_ok=True)
+    with open(mixer.MIXER_FILE, "w", encoding="utf-8") as f:
+        json.dump({"levels": {"in1": {"db": 0.0, "mute": False}}}, f)
+    mixer._cache["mtime"] = None
+    if not all(os.path.isfile(f) for f in (NAM, NAM2, IR)):
+        check("fichiers NAM/IR du banc présents", False, "assets/.cache sans les captures du banc")
+        return
+    with open(rig_file, "w", encoding="utf-8") as f:
+        json.dump(bench_rig("A"), f)
+
+    def read(name):
+        try:
+            return json.load(open(os.path.join(C.PRESETS_DIR, name)))
+        except (OSError, ValueError):
+            return None
+
+    def dump():
+        p = os.path.join(C.PRESETS_DIR, ".engine-dump.json")
+        if os.path.exists(p):
+            os.remove(p)
+        s = eng.send({"action": "dump"})
+        return wait(lambda: acked(s) and read(".engine-dump.json"), 5) or {}
+
+    def recall():
+        s = eng.send({"action": "rig_recall", "preset": BENCH_ID, "scene": "A"})
+        lm = wait(lambda: acked(s) and (read(".livemap.json") or {}).get("preset") == BENCH_ID and read(".livemap.json"), 40)
+        time.sleep(0.3)
+        return lm
+
+    def push():
+        mixer.push()
+        commands.flush(3)
+        time.sleep(0.3)
+
+    from bridge import commands
+    BENCH_DESTS[:] = [{"pair": "1-2", "key": OS_KEY, "label": "OUT 1-2", "role": "", "console": False}]
+    check("rappel avec l'étage de sortie", bool(recall()))
+    d = dump()
+    st = d.get("outstage") or {}
+    rt = st.get("routes") or {}
+    bus = rt.get("golem:out:1-2") or {}
+    names = [p.get("name") for p in bus.get("plugins") or []]
+    check("le bus de la paire 1-2 existe, plugins dans l'ordre (EQ, comp, mesure, limiteur, mesure)",
+          names == ["GoleM FX EQ", "GoleM FX Comp", "golem Bus", "GoleM FX Limiter", "golem Bus"], str(names))
+    on = {p.get("name"): p.get("enabled") for p in bus.get("plugins") or []}
+    check("limiteur actif, EQ de salle et comp éteints (défauts)",
+          on.get("GoleM FX Limiter") is True and on.get("GoleM FX EQ") is False and on.get("GoleM FX Comp") is False, str(on))
+    check("le bus sort sur les ports 1 et 2 de la carte",
+          sorted(c.rsplit("_", 1)[-1] for c in bus.get("output") or []) == ["1", "2"], str(bus.get("output")))
+    merge = {x["name"]: x for x in d.get("tracks") or []}.get("GoleM:bench#merge") or {}
+    check("la lane ne va plus à la carte : elle entre dans le bus",
+          bool(merge.get("output")) and all("golem-out-1-2/audio_in" in c for c in merge.get("output") or []),
+          str(merge.get("output")))
+    check("le bus reçoit la lane ET le métronome (un service du démarrage, repris)",
+          any("GoleM" in c and "bench" in c for c in bus.get("input") or []) and any("click" in c for c in bus.get("input") or []),
+          str(bus.get("input"))[:240])
+    for unit in ("reverb", "delay"):
+        a = rt.get(f"golem:aux:{unit}:1-2") or {}
+        check(f"retour {unit} : existe, muet (éteint), entre dans le bus",
+              a.get("mute") is True and len(a.get("plugins") or []) == 1
+              and bool(a.get("output")) and all("golem-out-1-2/audio_in" in c for c in a.get("output") or []),
+              f"mute {a.get('mute')} plugins {a.get('plugins')} sortie {a.get('output')}")
+    snd = st.get("sends") or {}
+    lane = snd.get("in1") or {}
+    check("la lane envoie aux deux retours (post-fader), aux niveaux par défaut",
+          abs(lane.get("golem:aux:reverb:1-2", 99) + 12) < 0.1 and abs(lane.get("golem:aux:delay:1-2", 99) + 18) < 0.1, str(lane))
+    check("le métronome n'envoie JAMAIS vers un retour", not (snd.get("click") or {}), str(snd.get("click")))
+
+    # la mesure du limiteur : golem Bus avant et après lui ; le sinus de la carte factice poussé dedans
+    time.sleep(1.0)
+    tele = (read(".bus.json") or {}).get("dests") or {}
+    t12 = tele.get("1-2") or {}
+    check("la mesure du limiteur est publiée, sans réduction sous le plafond (presets/.bus.json)",
+          "1-2" in tele and t12.get("gr_max", 9) < 0.1 and t12.get("pre_db", -120) > -60, json.dumps(tele))
+    # le sinus factice sort vers -23 dBFS des captures du banc : aucun preset (plafond -1, -3, -6) ne le touche. Le plafond
+    # au plus bas du plugin (-24 dBFS, normalisé 0), posé directement dans la charge, et le trim à +10 dB, éprouvent la MESURE
+    with open(mixer.MIXER_FILE, "w", encoding="utf-8") as f:
+        json.dump({"levels": {"in1": {"db": 10.0, "mute": False}}}, f)
+    mixer._cache["mtime"] = None
+    pl = {**outstage.payload(), "levels": mixer.applied_levels()}
+    for u in pl["dests"][0]["inserts"]:
+        if u["unit"] == "lim":
+            u["params"]["Threshold"] = 0.0
+    pl["rec_limiter"]["params"]["Threshold"] = 0.0                        # la prise aussi, plafond -24 dBFS
+    s = eng.send({"action": "mixer_apply", "levels": pl["levels"], "outstage": pl})
+    wait(lambda: acked(s), 3)
+    time.sleep(1.5)
+    tele = (read(".bus.json") or {}).get("dests") or {}
+    t12 = tele.get("1-2") or {}
+    check("le limiteur travaille : réduction mesurée (crête avant - crête après)",
+          t12.get("gr_max", 0) > 0.5 and t12.get("post_db", 0) < -23.5, json.dumps(tele))
+    lane_db = t12.get("pre_db", -150)                                     # la crête de la lane à +10 dB, avant tout limiteur
+
+    # LE LIMITEUR DE LA PRISE (§9) : une piste d'Ardour enregistre son ENTRÉE — le limiteur est un bus intercalé devant
+    rt = (dump().get("outstage") or {}).get("routes") or {}
+    rl = rt.get("golem:limit:rec") or {}
+    check("le bus du limiteur de la prise existe (gfx-limiter actif), ne sort pas vers la carte",
+          [p.get("name") for p in rl.get("plugins") or []] == ["GoleM FX Limiter"]
+          and all(p.get("enabled") for p in rl.get("plugins") or [])
+          and not any("playback" in c for c in rl.get("output") or []), json.dumps(rl)[:240])
+
+    def perf():
+        return read(".perf.json") or {}
+
+    def take(seconds):
+        with open(os.path.join(C.PRESETS_DIR, ".perfsrc.json"), "w", encoding="utf-8") as f:
+            json.dump({"in1": True, "in2": True, "usb": False, "mode": "mix", "mix": True}, f)
+        s = eng.send({"action": "perf_rec", "on": True})
+        ok = wait(lambda: acked(s) and perf().get("recording") is True, 8)
+        time.sleep(seconds)
+        rl = ((dump().get("outstage") or {}).get("routes") or {}).get("golem:limit:rec") or {}
+        s = eng.send({"action": "perf_rec", "on": False})
+        done = wait(lambda: acked(s) and perf().get("recording") is False, 20)
+        return bool(ok and done), perf(), rl
+
+    ok, st, rl = take(2.0)
+    check("pendant la prise : la lane entre dans le limiteur de la prise, qui nourrit la piste du mix",
+          any("bench" in c for c in rl.get("input") or []) and any("golem-rec" in c for c in rl.get("output") or []),
+          f"entrées {rl.get('input')} sorties {rl.get('output')}")
+    f = os.path.join(C.ROOT, st.get("file") or "missing")
+    ch, secs, peak = wav_info(f) if ok and os.path.isfile(f) else (0, 0, -150)
+    check(f"prise du mix limitée : la crête du FICHIER au plafond (-24 dBFS) alors que la lane sort à {lane_db:.1f}",
+          ok and -24.5 < peak <= -23.5 and lane_db > -23.5, f"{st.get('file')} : {ch} canaux, {secs:.1f} s, crête {peak:.1f} dBFS")
+    push()                                                                # les plafonds de la charge normale reviennent
+    time.sleep(0.5)
+    ok, st, _ = take(1.5)
+    f = os.path.join(C.ROOT, st.get("file") or "missing")
+    ch, secs, peak = wav_info(f) if ok and os.path.isfile(f) else (0, 0, -150)
+    check("plafond normal (-1 dBFS) : la prise garde le niveau de la lane, rien n'est touché",
+          ok and abs(peak - lane_db) < 1.0, f"crête {peak:.1f} dBFS, lane {lane_db:.1f}")
+
+    # allumer la réverbe : un geste de mixer — aucune route créée, aucun plugin chargé
+    outstage.set_unit(OS_KEY, "reverb", on=True, preset="hall")
+    outstage.set_unit(OS_KEY, "eq", on=True, preset="boomy-room")
+    outstage.set_send("in1", "reverb", -6)
+    push()
+    d = dump()
+    rt = (d.get("outstage") or {}).get("routes") or {}
+    rv = rt.get("golem:aux:reverb:1-2") or {}
+    check("réverbe allumée : retour ouvert à -10 dB (preset Hall), plugin actif",
+          rv.get("mute") is False and abs((rv.get("gain_db") or 0) + 10) < 0.1
+          and all(p.get("enabled") for p in rv.get("plugins") or []), json.dumps(rv)[:200])
+    on = {p.get("name"): p.get("enabled") for p in (rt.get("golem:out:1-2") or {}).get("plugins") or []}
+    check("EQ de salle allumée à chaud", on.get("GoleM FX EQ") is True, str(on))
+    lane = ((d.get("outstage") or {}).get("sends") or {}).get("in1") or {}
+    check("l'envoi de la lane suit (-6 dB)", abs(lane.get("golem:aux:reverb:1-2", 99) + 6) < 0.1, str(lane))
+    outstage.set_live(dim=True)
+    push()
+    b = ((dump().get("outstage") or {}).get("routes") or {}).get("golem:out:1-2") or {}
+    check("Dim : le fader du bus à -20 dB", abs((b.get("gain_db") or 0) + 20) < 0.1, str(b.get("gain_db")))
+    outstage.set_live(dim=False)
+    push()
+
+    # un rappel de plus : rien de doublé
+    recall()
+    d = dump()
+    rt = (d.get("outstage") or {}).get("routes") or {}
+    check("second rappel : les mêmes routes de l'étage, rien de doublé",
+          sorted(rt) == ["golem:aux:delay:1-2", "golem:aux:reverb:1-2", "golem:limit:rec", "golem:out:1-2"]
+          and len((rt.get("golem:out:1-2") or {}).get("plugins") or []) == 5, str(sorted(rt)))
+    lane = ((d.get("outstage") or {}).get("sends") or {}).get("in1") or {}
+    check("second rappel : un envoi par retour, réglages gardés",
+          len(lane) == 2 and abs(lane.get("golem:aux:reverb:1-2", 99) + 6) < 0.1, str(lane))
+
+    # la paire retirée du patch : tout revient à la carte
+    BENCH_DESTS[:] = []
+    recall()
+    d = dump()
+    rt = (d.get("outstage") or {}).get("routes") or {}
+    merge = {x["name"]: x for x in d.get("tracks") or []}.get("GoleM:bench#merge") or {}
+    # le limiteur de la PRISE reste : il ne dépend d'aucune sortie
+    check("paire retirée : plus de bus ni de retour, la lane retrouve les sorties 1 et 2 ; le limiteur de la prise reste",
+          sorted(rt) == ["golem:limit:rec"] and sorted(c.rsplit("_", 1)[-1] for c in merge.get("output") or []) == ["1", "2"],
+          f"{sorted(rt)} {merge.get('output')}")
 
 
 # ── lot 3 : la PRISE (docs/ardour-plan.md §7d) — la carte factice joue un sinus sur ses entrées : on l'enregistre ─────

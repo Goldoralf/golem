@@ -585,6 +585,12 @@ class ArdourEngine(EngineAdapter):
             plan["bpm"] = _bpm(cmd)
             from .. import mixer
             plan["mixer"] = mixer.applied_levels()     # les trims du rig, reposés à chaque rappel (docs/mixer.md) ; tout coupé si l'accordeur est armé
+            # l'ÉTAGE DE SORTIE (docs/output-stage.md) : le moteur le construit pendant ce rappel (bus, inserts, AUX)
+            from .. import outstage
+            try:
+                plan["outstage"] = outstage.payload()
+            except Exception as e:                       # un rack illisible ne bloque jamais un rappel
+                log.warning(f"ardour : étage de sortie non calculé ({e})")
             write_presets(plan)
             write_captures(plan)
             write_host_states(plan)

@@ -93,6 +93,8 @@ local function repo_root()
 end
 local runtime = dofile(repo_root() .. "/reaper/Scripts/golem_paths.lua")
 local project = dofile(repo_root() .. "/reaper/Scripts/golem_project.lua")
+-- l'ÉTAGE DE SORTIE (docs/output-stage.md) : bus par destination, inserts, retours AUX, recâblage des sources
+local outstage = dofile(repo_root() .. "/reaper/Scripts/golem_outstage.lua")
 
 local function read_file(p) local f = io.open(p, "r"); if not f then return nil end local s = f:read("*a"); f:close(); return s end
 
@@ -2383,11 +2385,9 @@ local function sandbox_name(input) return SANDBOX_PREFIX .. tostring(input) end
 -- Les niveaux vivent dans config/mixer.json (état du rig) : relus à CHAQUE matérialisation pour
 -- reposer les trims sur les sends que route_monitor vient de purger/recréer, et appliqués à
 -- chaud par l'action mixer_apply (aucun rebuild — même famille que stomp).
-local MIXER_SERVICE_TRACKS = { backing = "Backing Track", sample = "Sample", drums = "Drums",
-                               looper = "Looper", click = "Click",
-                               -- le STANDARD, une tranche par partie (pistes de golem_chordseq.lua, bridge/mixer.py)
-                               ["std-keys"] = "Standard Keys", ["std-bass"] = "Standard Bass",
-                               ["std-drums"] = "Standard Drums", ["std-guitar"] = "Standard Guitar" }
+-- (le STANDARD a une tranche par partie : pistes de golem_chordseq.lua, bridge/mixer.py) — un seul tableau, celui
+-- de l'étage de sortie, qui doit reconnaître les mêmes sources
+local MIXER_SERVICE_TRACKS = outstage.SERVICE_TRACKS
 local MIXER_REC_TRACK = "Recording"          -- la piste du perf-rec (golem_perfrec.lua)
 
 local function read_mixer(root)
@@ -2431,24 +2431,11 @@ end
 -- porte « le mix complet avec les bons niveaux » ; les DI, eux, restent bruts).
 -- ⚠ le receive PerfRec est post-fader DE PISTE : sans cette recopie, le trim du send matériel
 -- n'atteindrait jamais l'enregistrement.
+-- ÉTAGE DE SORTIE (2026-11-28) : une source qui passe par le bus de sa paire porte son trim sur le send VERS LE BUS
+-- (golem_outstage.apply_trim) — même sens, autre objet ; une sortie mono garde son send matériel.
+-- rec-follow : la destination du send vient de `send_dest` (natif, SWS en repli)
 local function mixer_apply_track(tr, lv)
-  if not tr or not lv then return end
-  local vol = nil
-  if lv.db ~= nil then vol = (lv.db > -60) and dblin(lv.db) or 0 end
-  for si = 0, reaper.GetTrackNumSends(tr, 1) - 1 do
-    if vol ~= nil then reaper.SetTrackSendInfo_Value(tr, 1, si, "D_VOL", vol) end
-    if lv.mute ~= nil then reaper.SetTrackSendInfo_Value(tr, 1, si, "B_MUTE", lv.mute and 1 or 0) end
-  end
-  -- rec-follow : la destination du send vient de `send_dest` (natif, SWS en repli)
-  do
-    for si = 0, reaper.GetTrackNumSends(tr, 0) - 1 do
-      local dest = send_dest(tr, si)
-      if dest and track_name(dest) == MIXER_REC_TRACK then
-        if vol ~= nil then reaper.SetTrackSendInfo_Value(tr, 0, si, "D_VOL", vol) end
-        if lv.mute ~= nil then reaper.SetTrackSendInfo_Value(tr, 0, si, "B_MUTE", lv.mute and 1 or 0) end
-      end
-    end
-  end
+  outstage.apply_trim(tr, lv, nil, nil, send_dest)
 end
 
 -- les pistes d'une source : lanes par préfixe sandbox (root OU sous-piste porteuse du send),
@@ -2469,7 +2456,7 @@ local function mixer_tracks_for(src)
       local nm = track_name(tr)
       local sep = nm:sub(#prefix + 1, #prefix + 1)
       if (nm == prefix or ((sep == "/" or sep == "#") and nm:sub(1, #prefix) == prefix))
-          and reaper.GetTrackNumSends(tr, 1) > 0 then
+          and outstage.is_output(tr) then                -- un send matériel, ou un send vers le bus de sa paire
         out[#out + 1] = tr
       end
     end
@@ -2491,9 +2478,10 @@ local function mixer_dump(root)
     local nm = track_name(tr)
     local src = mixer_src_of(nm)
     for s, service in pairs(MIXER_SERVICE_TRACKS) do if nm == service then src = s end end
-    if src and reaper.GetTrackNumSends(tr, 1) > 0 then
-      local hwv = reaper.GetTrackSendInfo_Value(tr, 1, 0, "D_VOL")
-      local hwm = reaper.GetTrackSendInfo_Value(tr, 1, 0, "B_MUTE")
+    if src and outstage.is_output(tr) then
+      -- « hw » = la SORTIE de la piste : le send vers le bus de l'étage s'il existe (le trim y vit), sinon le matériel
+      local hwv, hwm = outstage.out_level(tr)
+      local _, busd = outstage.bus_send(tr)
       local rec = "null"
       do
         for si = 0, reaper.GetTrackNumSends(tr, 0) - 1 do
@@ -2505,8 +2493,8 @@ local function mixer_dump(root)
           end
         end
       end
-      rows[#rows + 1] = string.format('{"src":"%s","track":"%s","hw_db":%.1f,"hw_mute":%d,"rec":%s}',
-        src, nm, lin2db(hwv), hwm, rec)
+      rows[#rows + 1] = string.format('{"src":"%s","track":"%s","hw_db":%.1f,"hw_mute":%d,"rec":%s,"bus":%s}',
+        src, nm, lin2db(hwv), hwm, rec, busd and ('"' .. track_name(busd) .. '"') or "null")
     end
   end
   local f = io.open(root .. "/presets/.mixerdump.json", "w")
@@ -2532,6 +2520,9 @@ local function handle_mixer(root, cmd)
     end
   end
   log("mixer : " .. n .. " piste(s) ajustée(s)")
+  -- l'étage de sortie (bus, inserts, AUX, envois) : posé À CHAUD, aucune chirurgie sur une piste de lane
+  -- (build = false : des valeurs seulement — aucun plugin chargé, aucune piste créée ou effacée pendant qu'on joue)
+  if type(cmd.outstage) == "table" then outstage.apply(cmd.outstage, cmd.levels, log, send_dest, false) end
 end
 
 -- Balaie SEULEMENT les pistes legacy "GoleM:*" (résidu de l'ANCIEN modèle, jamais en cours de
@@ -4071,6 +4062,14 @@ local function materialize(root, plan, mono_on)
 
   ensure_looper(plan, created)                           -- piste looper (créée/préservée/supprimée selon le plan)
 
+  -- L'ÉTAGE DE SORTIE (docs/output-stage.md) : les sends matériels que route_monitor vient de recréer passent par le
+  -- bus de leur paire (limiteur toujours actif), les envois AUX et le limiteur de Recording sont reposés. Sans
+  -- presets/.output-stage.json (un bridge d'avant), rien ne change : les sources vont droit à la carte.
+  -- AVANT la carte vivante : il peut créer ou effacer SES pistes, et la carte retient des numéros de piste (la pédale EXP
+  -- et les potards les visent). C'est le seul appel qui instancie des plugins (build = true) — pendant le gel du rebuild.
+  -- Les trims des services, posés plus bas, passent ensuite par le send vers le bus.
+  local stage_now = outstage.read(root)
+  if stage_now then outstage.apply(stage_now, stage_now.levels or mixer_lv, log, send_dest, true) end
   write_livemap(root, plan, created, effects)            -- bloc -> piste/fx/param (pédale EXP temps réel)
   flush_late_params(effects)                              -- Surge XT & co : les paramètres, une fois le type posé
 
@@ -4079,8 +4078,10 @@ local function materialize(root, plan, mono_on)
   -- trims mixer des pistes de SERVICE (Click, Sample, Drums, Looper, Backing Track) : leurs
   -- sends persistent dans le projet, mais un niveau posé AVANT que la piste n'existe n'avait
   -- jamais été appliqué — la matérialisation est le moment où on rattrape.
+  -- (les niveaux APPLIQUÉS de l'étage s'il est là — l'accordeur armé y est muet —, les mêmes que ses envois AUX)
+  local svc_lv = (stage_now and stage_now.levels) or mixer_lv
   for src, nm in pairs(MIXER_SERVICE_TRACKS) do
-    local lv = mixer_lv[src]
+    local lv = svc_lv[src]
     if lv then
       local tr = find_track(nm)
       if tr then mixer_apply_track(tr, lv) end

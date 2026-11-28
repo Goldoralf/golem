@@ -26,7 +26,8 @@ CE QU'IL VÉRIFIE (au chunk, la seule autorité)
 4. Le send DI (« Recording:DI … ») est en PRE-FX (mode 1) — vérifiable SEULEMENT pendant une
    prise multi+DI : ces pistes sont éphémères. Hors prise, le script le dit et n'invente rien.
 5. Les sorties hardware : chaque piste que mixer_dump connaît a bien un HWOUT, sur un canal
-   qui EXISTE sur la carte (outputs_count de config/io.json).
+   qui EXISTE sur la carte (outputs_count de config/io.json) — ou, si elle passe par le bus de l'étage
+   de sortie (docs/output-stage.md), c'est ce bus qui porte le HWOUT.
 
 FORMAT DU CHUNK (mesuré sur le rack, presets/.chunk.log du 2026-08)
     AUXRECV <src> <mode> <vol> <pan> <mute> <mono> <phase> <srcchan> <dstchan> <panlaw:U> <midi> <auto> ''
@@ -336,8 +337,16 @@ def main():
         check(len(rows) > 0, f"mixer_dump voit des pistes sorties ({len(rows)})",
               ", ".join(f"{r['src']}→{r['hw_db']:g} dB" + (" MUTE" if r.get("hw_mute") else "")
                         for r in rows))
+        # L'ÉTAGE DE SORTIE (docs/output-stage.md) : une source qui passe par le bus de sa paire n'a plus de HWOUT —
+        # c'est son BUS (« golem Out a-b ») qui doit en porter un, sur un canal qui existe ; vérifié une fois par bus
+        buses = set()
         for r in rows:
-            check_hwouts(r["track"], outputs_count, hw_counts or {})
+            if r.get("bus"):
+                buses.add(r["bus"])
+            else:
+                check_hwouts(r["track"], outputs_count, hw_counts or {})
+        for b in sorted(buses):
+            check_hwouts(b, outputs_count, hw_counts or {})
 
     print("\n" + "=" * 64)
     if fails:

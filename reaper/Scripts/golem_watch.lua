@@ -48,6 +48,15 @@ reaper.SetExtState("golem", "watch_gen", GEN, false)     -- la dernière lancée
 
 local function read(p) local f = io.open(p, "r"); if not f then return nil end local s = f:read("*a"); f:close(); return s end
 
+-- L'ÉTAGE DE SORTIE (docs/output-stage.md) : une piste de service neuve (le clic qu'on vient de demander) recrée son
+-- send matériel droit à la carte — le tick la reprend par le bus, et publie la mesure du limiteur (presets/.bus.json).
+-- Chargé une fois ; un module manquant (installation d'avant) laisse le veilleur intact.
+local OUTSTAGE = nil
+do
+  local ok, m = pcall(dofile, ROOT .. "/reaper/Scripts/golem_outstage.lua")
+  if ok and type(m) == "table" then OUTSTAGE = m else log("étage de sortie indisponible : " .. tostring(m)) end
+end
+
 local ACK = ROOT .. "/presets/.command-ack.json"
 local function ack(cur)
   -- ACK de consommation (audit 2026-08-12) : write_command côté bridge ATTEND cet accusé
@@ -170,6 +179,11 @@ local function tick()
       out_unmute_at = reaper.time_precise() + OUT_HOLD
       if verify_retry < 1 then verify_retry = verify_retry + 1; verify_at = reaper.time_precise() + VERIFY_DELAY end
     end
+  end
+  -- jamais pendant le SETTLE d'un rebuild : les plugins chargent, on ne recâble rien
+  if OUTSTAGE and (settle_until < 0 or now0 >= settle_until) then
+    local ok_os, err_os = pcall(OUTSTAGE.tick, ROOT, log)
+    if not ok_os then log("étage de sortie (tick) : " .. tostring(err_os)) end
   end
   local cur = read(CMD)
   if cur and cur ~= last then

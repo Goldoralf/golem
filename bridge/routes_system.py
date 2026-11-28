@@ -1518,6 +1518,88 @@ async def mixer_set(body: dict):
     return {"ok": True, "source": src, **cur}
 
 
+# ── étage de sortie : le rack sous les tranches (contrat docs/output-stage.md) ──
+def _os_err(e, code=400):
+    return JSONResponse({"error": str(e).strip("'\"")}, status_code=code)
+
+
+@router.post("/api/mixer/rack")
+async def mixer_rack_set(body: dict):
+    """Une unité du rack d'une destination : {key, unit, on?, preset?, values?: {control: value}}.
+    Persiste (config/mixer.json « racks », par carte et paire) et pousse à chaud (mixer_apply)."""
+    from . import outstage
+    try:
+        st = outstage.set_unit(str(body.get("key") or ""), str(body.get("unit") or ""), on=body.get("on"),
+                               preset=body.get("preset"), values=body.get("values"))
+    except KeyError as e:
+        return _os_err(e, 404)
+    except (TypeError, ValueError) as e:
+        return _os_err(e)
+    return {"ok": True, "unit": st}
+
+
+@router.post("/api/mixer/send")
+async def mixer_send_set(body: dict):
+    """L'envoi d'une source vers un AUX : {source, aux: reverb|delay, db} (−60 = rien). Le clic n'en a jamais."""
+    from . import outstage
+    try:
+        sends = outstage.set_send(str(body.get("source") or ""), str(body.get("aux") or ""), body.get("db"))
+    except KeyError as e:
+        return _os_err(e, 404)
+    except (TypeError, ValueError) as e:
+        return _os_err(e)
+    return {"ok": True, "source": body.get("source"), "sends": sends}
+
+
+@router.post("/api/mixer/presets")
+async def mixer_preset_save(body: dict):
+    """« ＋ Save as… » : {unit, name, values} -> un preset à toi (config/output-presets.json, local)."""
+    from . import outstage
+    try:
+        p = outstage.save_preset(str(body.get("unit") or ""), body.get("name"), body.get("values") or {})
+    except (KeyError, TypeError, ValueError) as e:
+        return _os_err(e)
+    return {"ok": True, "preset": p}
+
+
+@router.put("/api/mixer/presets")
+async def mixer_preset_rename(body: dict):
+    from . import outstage
+    try:
+        p = outstage.rename_preset(str(body.get("unit") or ""), str(body.get("id") or ""), body.get("name"))
+    except KeyError as e:
+        return _os_err(e, 404)
+    except (TypeError, ValueError) as e:
+        return _os_err(e)
+    return {"ok": True, "preset": p}
+
+
+@router.delete("/api/mixer/presets")
+async def mixer_preset_delete(unit: str, id: str):
+    from . import outstage
+    try:
+        outstage.delete_preset(unit, id)
+    except KeyError as e:
+        return _os_err(e, 404)
+    return {"ok": True}
+
+
+@router.post("/api/mixer/live")
+async def mixer_live_set(body: dict):
+    """Dim −20, Mono, Mute all : momentanés, JAMAIS écrits (docs/output-stage.md §11)."""
+    from . import mixer, outstage
+    live = outstage.set_live(dim=body.get("dim"), mono=body.get("mono"), mute_all=body.get("mute_all"))
+    mixer.push()
+    return {"ok": True, "live": live}
+
+
+@router.get("/api/mixer/meter")
+async def mixer_meter():
+    """La réduction de gain du limiteur, par paire (golem_bus.jsfx -> presets/.bus.json) et l'alerte du §3."""
+    from . import outstage
+    return {"telemetry": outstage.telemetry()}
+
+
 # ── pédalier : quel appareil, et comment on le charge ────────────────────────
 # Contrat docs/pedalboards.md. L'écran ne connaît AUCUN modèle : il lit ce que le descripteur
 # de l'appareil actif déclare, et déclenche « charge » sans savoir quelle recette tourne.

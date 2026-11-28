@@ -969,6 +969,11 @@ def emit_sandbox_preset(preset, scene, action="rig_recall"):
             # gardait celui du preset d'avant (96, 120…). Invisible tant que tous les patches étaient à 120 ; audible
             # dès qu'un patch porte un groove. Le bridge a le document exact, brouillon du Designer compris.
             cmd["bpm"], cmd["bpm_from"] = preset["bpm"], "preset"
+        if action == "rig_recall":
+            # l'étage de sortie que ce build posera (docs/output-stage.md) : la carte a pu changer depuis le dernier geste
+            with contextlib.suppress(Exception):
+                from . import mixer as _mixer
+                _mixer.write_stage()
         write_command(cmd)
         if action == "rig_recall" and (state.tuner or {}).get("on"):
             # un rebuild REAPER relit config/mixer.json : l'accordeur armé doit rester silencieux (2026-11-28)

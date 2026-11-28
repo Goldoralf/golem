@@ -28,6 +28,10 @@ desc:GoleM Safety limiter (safety) -- zero latency, ceiling -1 dBFS
 
 slider1:ceil_db=-1<-12,0,0.1>Ceiling (dB)
 slider2:rel_ms=15<1,500,1>Release (ms)
+// 2026-11-28 : repli du limiteur de l'ETAGE DE SORTIE (bus, piste Recording) quand gfx-limiter manque. La-bas le fondu
+// de rebuild couperait clic, backing et prise a chaque rappel : 1 = ne suit jamais golem_out. Ajoute EN DERNIER : les
+// index de Ceiling et Release ne bougent pas.
+slider3:nofade=0<0,1,1{Follows the rebuild fade,Never fades (output bus)}>Rebuild fade
 
 options:gmem=golem_out
 
@@ -38,14 +42,14 @@ pdc_bot_ch = 0;
 pdc_top_ch = 0;
 sf_g = 1;
 // le fondu part de l'etat du drapeau : une instance nee pendant la coupure reste muette
-fo_t = gmem[0] >= 0.5 ? 0 : 1;
+fo_t = (gmem[0] >= 0.5 && nofade < 0.5) ? 0 : 1;
 fo_g = fo_t;
 fo_dn = 1 / (0.020 * srate);
 fo_up = 1 / (0.120 * srate);
 fo_n = 0;
 
 @block
-fo_t = gmem[0] >= 0.5 ? 0 : 1;
+fo_t = (gmem[0] >= 0.5 && nofade < 0.5) ? 0 : 1;
 // garde-fou propre au JSFX : si golem_watch meurt pendant la coupure, la lane rouvre seule apres 5 s
 fo_t == 0 ? fo_n += samplesblock : fo_n = 0;
 fo_n > 5 * srate ? fo_t = 1;

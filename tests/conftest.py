@@ -30,7 +30,8 @@ os.environ.setdefault("GOLEM_ENGINE", "reaper")
 # qui tourne à côté republie .perfsrc.json à chaque rappel, à l'identique.)
 _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 _GUARDED = ("presets/.perfsrc.json", "config/recorder.json", "config/compo.json", "config/click.json",
-            "config/io.json", "config/string-calib.json", "config/vst-knobs.json", "config/vst-trials.json")
+            "config/io.json", "config/string-calib.json", "config/vst-knobs.json", "config/vst-trials.json",
+            "presets/.output-stage.json", "config/output-presets.json")
 
 
 def _snapshot():
@@ -80,6 +81,19 @@ def _pas_les_configs_des_blocs_singletons(monkeypatch, tmp_path_factory):
     d = tmp_path_factory.mktemp("singletons")
     for k, name in (("RECORDER_CFG", "recorder.json"), ("CLICK_CFG", "click.json"), ("COMPO_CFG", "compo.json")):
         monkeypatch.setattr(store, k, str(d / name))
+
+
+@pytest.fixture(autouse=True)
+def _pas_l_etage_de_sortie_du_rack(monkeypatch, tmp_path_factory):
+    """L'étage de sortie (docs/output-stage.md) : chaque mixer.push() réécrit presets/.output-stage.json, que golem_rig
+    relit à chaque build, et les presets à soi vivent dans config/output-presets.json. Un test ne touche ni l'un ni
+    l'autre, ni la télémétrie du limiteur ; le Dim, le Mono et le Mute all repartent relâchés."""
+    from bridge import outstage
+    d = tmp_path_factory.mktemp("outstage")
+    monkeypatch.setattr(outstage, "DERIVED_FILE", str(d / ".output-stage.json"))
+    monkeypatch.setattr(outstage, "MINE_FILE", str(d / "output-presets.json"))
+    monkeypatch.setattr(outstage, "BUS_TELEMETRY", str(d / ".bus.json"))
+    monkeypatch.setattr(outstage, "LIVE", {"dim": False, "mono": False, "mute_all": False})
 
 
 @pytest.fixture(autouse=True)

@@ -78,13 +78,18 @@ def levels():
     return dict(_load().get("levels") or {})
 
 
-def _save(lv):
+def _save_all(data):
+    """Écrit le fichier ENTIER (niveaux, envois, racks de l'étage de sortie — docs/output-stage.md §8)."""
     try:
         from . import store
-        store._write_json_atomic(MIXER_FILE, {"levels": lv}, indent=1, newline=True)
+        store._write_json_atomic(MIXER_FILE, data, indent=1, newline=True)
         _cache["mtime"] = None
     except Exception as e:
         log.warning("mixer.json non écrit : %s" % (e,))
+
+
+def _save(lv):
+    _save_all({**_load(), "levels": lv})
 
 
 def set_level(source, db=None, mute=None):
@@ -107,7 +112,7 @@ def set_levels(changes):
     lv = levels()
     out = {}
     for source, ch in changes.items():
-        cur = dict(lv.get(source) or {})
+        cur = dict(lv.get(source) or {})          # garde ses envois (sends) : seuls db et mute bougent ici
         if ch.get("db") is not None:
             cur["db"] = round(max(DB_MIN, min(DB_MAX, float(ch["db"]))), 1)
         if ch.get("mute") is not None:
@@ -129,16 +134,50 @@ ALL_SOURCES = tuple("in%d" % n for n in range(1, 9)) + ("in101",) + tuple(SERVIC
 
 
 def applied_levels():
-    """Ce qui part vers le moteur : les niveaux enregistrés, tout coupé tant que l'accordeur est armé."""
+    """Ce qui part vers le moteur : les niveaux enregistrés, tout coupé tant que l'accordeur est armé — ou que
+    « Mute all » du rack est tenu (docs/output-stage.md §11 : la même coupure, réutilisée)."""
+    from . import outstage
     lv = levels()
-    silent = bool((state.tuner or {}).get("on"))
-    return {sid: {**(lv.get(sid) or {}), "mute": True if silent else bool((lv.get(sid) or {}).get("mute"))}
-            for sid in dict.fromkeys(ALL_SOURCES + tuple(lv))}
+    silent = bool((state.tuner or {}).get("on")) or outstage.LIVE["mute_all"]
+    # Dim sur une table (classe 3) : pas de bus où baisser, on baisse chaque trim ; ailleurs le bus le porte
+    dim = outstage.DIM_DB if outstage.LIVE["dim"] and outstage.is_console() else 0.0
+    out = {}
+    for sid in dict.fromkeys(ALL_SOURCES + tuple(lv)):
+        cur = {k: v for k, v in (lv.get(sid) or {}).items() if k != "sends"}
+        if dim and cur.get("db", 0.0) > DB_MIN:
+            cur["db"] = max(DB_MIN, cur.get("db", 0.0) + dim)
+        cur["mute"] = True if silent else bool(cur.get("mute"))
+        out[sid] = cur
+    return out
+
+
+def write_stage():
+    """Écrit presets/.output-stage.json SANS commande : golem_rig le relit à chaque build. Appelé au démarrage du bridge
+    et avant chaque rappel — sans lui, un rack où personne n'a encore touché au mixer n'aurait pas de limiteur."""
+    from . import outstage
+    try:
+        outstage.write_derived({**outstage.payload(), "levels": applied_levels()})
+    except Exception as e:
+        log.warning("étage de sortie non écrit : %s" % (e,))
 
 
 def push():
-    """Émet l'application à chaud (action mixer_apply, routée vers golem_rig — sans rebuild)."""
-    commands.write_command({"action": "mixer_apply", "levels": applied_levels()})
+    """Émet l'application à chaud (action mixer_apply, routée vers golem_rig — sans rebuild). Elle porte aussi l'étage
+    de sortie (bus, inserts, AUX, envois), que golem_rig relit dans presets/.output-stage.json à chaque build."""
+    from . import outstage
+    applied = applied_levels()
+    try:
+        stage = outstage.payload()
+        # le fichier porte aussi les niveaux appliqués : le tick de golem_watch, qui reprend une piste de service
+        # neuve, y pose son trim sans attendre le prochain geste
+        outstage.write_derived({**stage, "levels": applied})
+    except Exception as e:                              # un rack illisible ne doit jamais bloquer les trims
+        log.warning("étage de sortie non calculé : %s" % (e,))
+        stage = None
+    cmd = {"action": "mixer_apply", "levels": applied}
+    if stage is not None:
+        cmd["outstage"] = stage
+    commands.write_command(cmd)
 
 
 def _service_blocks_of(preset):
@@ -222,5 +261,13 @@ def summary():
     dests.append({"id": "rec", "label": "Rec mix", "role": "follows the main mix",
                   "virtual": True})
 
+    # L'ÉTAGE DE SORTIE (docs/output-stage.md) : le rack de chaque paire, et les envois de chaque source vers les AUX
+    from . import outstage
+    try:
+        stage = outstage.summary()
+        sends = {s["id"]: outstage.sends_of(s["id"]) for s in sources if s.get("kind") != "loop"}
+    except Exception as e:
+        log.warning("étage de sortie illisible : %s" % (e,))
+        stage, sends = None, {}
     return {"sources": sources, "levels": lv, "destinations": dests,
-            "db_min": DB_MIN, "db_max": DB_MAX}
+            "db_min": DB_MIN, "db_max": DB_MAX, "rack": stage, "sends": sends}

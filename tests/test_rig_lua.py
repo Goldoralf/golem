@@ -60,7 +60,7 @@ class Lab:
         self.root, self.res, self.rt = tmp / "root", tmp / "res", tmp / "rt"
         for d in (self.root / "reaper/Scripts", self.root / "reaper/FXChains", self.root / "presets", self.root / "library/catalog", self.res, self.rt):
             d.mkdir(parents=True, exist_ok=True)
-        for f in ("golem_rig.lua", "golem_paths.lua", "golem_project.lua"):
+        for f in ("golem_rig.lua", "golem_paths.lua", "golem_project.lua", "golem_outstage.lua"):
             shutil.copy2(ROOT / "reaper/Scripts" / f, self.root / "reaper/Scripts" / f)
         for f in ("effects.json", "effects-windows.json", "effects-macos.json"):
             shutil.copy2(ROOT / "library/catalog" / f, self.root / "library/catalog" / f)

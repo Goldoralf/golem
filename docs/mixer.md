@@ -10,7 +10,7 @@ each other, whatever the card, without the user needing to know which card they 
 | Level | Where in REAPER | Owner |
 |---|---|---|
 | Scene level | track `D_VOL` (`scene.level`, `golem_rig`) | the **preset** |
-| Mixer trim | **`D_VOL` / `B_MUTE` of the track's hardware send** | the **rig** (`config/mixer.json`) |
+| Mixer trim | **`D_VOL` / `B_MUTE` of the track's output send** — its send to the output bus of its pair since 2026-11-28 ([output-stage.md](output-stage.md)), its hardware send without one | the **rig** (`config/mixer.json`) |
 | Volume block (EXP pedal) | an FX on the guitar path, upstream | a playing control |
 
 Rules that must not move:
@@ -26,6 +26,8 @@ Rules that must not move:
   armed, `mixer.applied_levels()` sends every source muted, without touching `config/mixer.json`; disarmed, the saved
   levels come back. The mute is always explicit (golem_rig leaves a source without `mute` untouched). A rebuild while
   tuning (REAPER rereads `config/mixer.json`) is followed by a fresh push. The tuner listens upstream of every send.
+- **What happens after the sum** (a limiter and a room EQ per destination) is the contract of
+  [output-stage.md](output-stage.md) (CODED on both engines; under REAPER the trim now sits on the source → bus send).
 - **The Volume block stays a playing control**, upstream; the mixer acts downstream on the send.
   Never two authorities on the same stage.
 - **Recording DIs stay raw**: they do not go through the mixer.
@@ -74,17 +76,19 @@ Every change persists, then `mixer.push()` writes the command `{"action": "mixer
 In `golem_rig.lua`:
 
 - `mixer_tracks_for(src)`: `in<n>` → every track named `Sandbox #Input <n>` or a sub-track
-  (`…/<branch>` **or** `…#merge`) that has a hardware send — on a split path it is the `#merge`
+  (`…/<branch>` **or** `…#merge`) that is an *output* (a hardware send, or a send to the output bus) — on a split path it is the `#merge`
   track that carries the send. Services → fixed track names (`Backing Track`, `Sample`, `Drums`,
   `Looper`, `Click`). A missing track is not an error: the value applies at the next materialisation.
-- `mixer_apply_track(tr, lv)`: sets `D_VOL` / `B_MUTE` on every hardware send of the track, **and**
+- `mixer_apply_track(tr, lv)` (`golem_outstage.apply_trim`): sets `D_VOL` / `B_MUTE` on the track's send to its
+  output bus and on every hardware send left, **and**
   on its send to the `Recording` track (rec-follow). The PerfRec receive is post track fader, so
   without that copy the trim would never reach the take. The send destination is read natively
   (`P_DESTTRACK`), SWS `BR_GetMediaTrackSendInfo_Track` as fallback.
 - After a rebuild, `route_monitor()` purges and recreates hardware sends; materialisation re-reads
-  `config/mixer.json` (`read_mixer`) and re-applies the trims.
+  `config/mixer.json` (`read_mixer`) and re-applies the trims, then the output stage takes every stereo hardware send
+  back through its bus (`golem_outstage.apply`).
 - **Probe**: action `mixer_dump` writes `presets/.mixerdump.json` (`{sends: [{src, track, hw_db,
-  hw_mute, rec}]}`) — the real state of the sends; a log says what was intended, the probe says
+  hw_mute, rec, bus}]}`; `hw_*` is the track's output send, `bus` the output bus it goes through, or null) — the real state of the sends; a log says what was intended, the probe says
   what REAPER holds. Read-only; used by `tools/check-routing.py`.
 
 ## 4. Screen

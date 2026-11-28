@@ -64,6 +64,22 @@ end
 
 local ROOT    = repo_root()
 local runtime = dofile(ROOT .. "/reaper/Scripts/golem_paths.lua")
+-- L'ÉTAGE DE SORTIE (docs/output-stage.md) : une source n'a plus forcément de send matériel — elle peut sortir par le
+-- bus de sa paire. « Source » = une SORTIE (golem_outstage.is_output), sauf le bus lui-même : la prise ne contient ni
+-- l'EQ de salle ni le comp (§9). Les retours AUX (réverbe, delay) sont des sorties : ils SONT dans la prise.
+local OUTSTAGE = nil
+do
+  local ok, m = pcall(dofile, ROOT .. "/reaper/Scripts/golem_outstage.lua")
+  if ok and type(m) == "table" then OUTSTAGE = m end
+end
+local function is_out(tr, nm)
+  if OUTSTAGE then return OUTSTAGE.is_output(tr) and not OUTSTAGE.is_bus_name(nm or "") end
+  return reaper.GetTrackNumSends(tr, 1) > 0
+end
+local function out_level(tr)
+  if OUTSTAGE then return OUTSTAGE.out_level(tr) end
+  return reaper.GetTrackSendInfo_Value(tr, 1, 0, "D_VOL"), reaper.GetTrackSendInfo_Value(tr, 1, 0, "B_MUTE")
+end
 LOGP          = ROOT .. "/presets/.perf.log"
 local STATUS  = ROOT .. "/presets/.perf.json"
 local REC_DIR = ROOT .. "/recordings"
@@ -250,7 +266,7 @@ local function scan(perfrec)
       end
       -- la signature doit décrire EXACTEMENT l'ensemble que rebuild_receives va monter
       -- (sinon le click qui apparaît/disparaît déclenche un remontage inutile en pleine prise)
-      if reaper.GetTrackNumSends(tr, 1) > 0 and src_allowed(nm) then
+      if is_out(tr, nm) and src_allowed(nm) then
         sig[#sig + 1] = nm
       end
     end
@@ -264,8 +280,8 @@ local function rebuild_receives(perfrec)
   local n = 0
   for i = 0, reaper.CountTracks(0) - 1 do
     local tr = reaper.GetTrack(0, i)
-    if tr ~= perfrec and reaper.GetTrackNumSends(tr, 1) > 0 then
-      local _, nm = reaper.GetSetMediaTrackInfo_String(tr, "P_NAME", "", false)
+    local _, nm = reaper.GetSetMediaTrackInfo_String(tr, "P_NAME", "", false)
+    if tr ~= perfrec and is_out(tr, nm) then
       if src_allowed(nm) then                                             -- coches IN 1/IN 2/USB du bloc Rec
         -- ⚠ index corrigé 2026-07-27 (cf. add_receive) : le « quirk cat 0 » n'existe pas —
         -- send_index_selftest() prouve que la catégorie 0 indexe les sends de PISTE seuls.
@@ -283,10 +299,9 @@ local function rebuild_receives(perfrec)
         -- couvre que le fader de PISTE — le trim du mixer, lui, vit sur le D_VOL du send
         -- MATÉRIEL et n'atteindrait jamais la prise sans cette recopie. On hérite aussi du
         -- mute : une source coupée aux enceintes ne réapparaît pas en douce dans la prise.
-        reaper.SetTrackSendInfo_Value(tr, 0, s, "D_VOL",
-          reaper.GetTrackSendInfo_Value(tr, 1, 0, "D_VOL"))
-        reaper.SetTrackSendInfo_Value(tr, 0, s, "B_MUTE",
-          reaper.GetTrackSendInfo_Value(tr, 1, 0, "B_MUTE"))
+        local ov, om = out_level(tr)                                      -- le send vers le bus s'il existe
+        reaper.SetTrackSendInfo_Value(tr, 0, s, "D_VOL", ov)
+        reaper.SetTrackSendInfo_Value(tr, 0, s, "B_MUTE", om)
         -- GARDE-FOU (durcissement 2026-07-26, audit AKAI muet) : cf. add_receive — un send HW
         -- écrasé par erreur ici rend `tr` muette aux enceintes sans aucun autre symptôme.
         if reaper.GetTrackNumSends(tr, 1) ~= numHW then
@@ -337,8 +352,11 @@ local function list_sources(perfrec)
   for i = 0, reaper.CountTracks(0) - 1 do
     local tr = reaper.GetTrack(0, i)
     local _, nm = reaper.GetSetMediaTrackInfo_String(tr, "P_NAME", "", false)
+    -- un retour AUX (réverbe, delay de l'étage de sortie) est DANS le mix, mais n'a pas de piste à lui en multipiste :
+    -- ce n'est pas un musicien, et take.json n'attend pas une telle source
     if tr ~= perfrec and not is_rec_track(nm) and not NO_OWN_TRACK[nm]
-       and reaper.GetTrackNumSends(tr, 1) > 0 and src_allowed(nm) then
+       and not (OUTSTAGE and OUTSTAGE.is_aux_name(nm))
+       and is_out(tr, nm) and src_allowed(nm) then
       out[#out + 1] = { tr = tr, nm = nm }
     end
   end

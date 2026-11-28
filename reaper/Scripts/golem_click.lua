@@ -252,6 +252,18 @@ end
 -- sortie hardware (dest nil = hardware, catégorie 1 ; purge AVANT création -> index sûr)
 local function route_out(tr, dst, label)
   for si = reaper.GetTrackNumSends(tr, 1) - 1, 0, -1 do reaper.RemoveTrackSend(tr, 1, si) end
+  -- L'ÉTAGE DE SORTIE (docs/output-stage.md) : après reprise, la vraie sortie du clic est un send vers « golem Out a-b ».
+  -- Une sortie qui change (1-2 -> 3-4, NONE) l'emporte aussi — sinon le clic resterait sur l'ancienne paire, ou
+  -- sonnerait deux fois (direct + bus) jusqu'au tick suivant. Le tick reprend le nouveau send matériel s'il y a un bus.
+  for si = reaper.GetTrackNumSends(tr, 0) - 1, 0, -1 do
+    local d = reaper.GetTrackSendInfo_Value(tr, 0, si, "P_DESTTRACK")
+    if d and reaper.ValidatePtr2(0, d, "MediaTrack*") then
+      local _, dn = reaper.GetSetMediaTrackInfo_String(d, "P_NAME", "", false)
+      if dn:sub(1, 10) == "golem Out " or dn:sub(1, 13) == "golem Reverb " or dn:sub(1, 12) == "golem Delay " then
+        reaper.RemoveTrackSend(tr, 0, si)
+      end
+    end
+  end
   reaper.SetMediaTrackInfo_Value(tr, "I_NCHAN", 2)
   reaper.SetMediaTrackInfo_Value(tr, "B_MAINSEND", 0)      -- jamais par le Master (= casque)
   if dst < 0 then                                          -- NONE : sends purgés, on n'en crée aucun

@@ -173,6 +173,15 @@ unverified) instead of golem's round trip (~10 ms predicted at 128 × 2 with sev
 - The click can change output (`golem_click.lua route_out`): on its own return, the console sends it to the drummer.
 - Voices: nothing on golem's side — the rehearsal patches simply have no voice lane.
 
+**Recording everything, the direct sources too.** A take only holds the inputs that have a lane (`store.py`, the take
+sources come from the lanes): a mic monitored by the console alone is not in it. The way, already there: give it a
+lane — a voice lane on the mic's input, the drum module's pair as an audio lane — and **mute that lane in golem's
+mixer**. It reaches no monitor (the singer still hears only the console), and the take keeps its raw track
+(`DI-Sandbox-Input-N.wav`): a muted strip's DI stays recorded, proven on the Golem Engine's recording bench
+([ardour-plan.md](ardour-plan.md), lot 3). `Mix.wav` follows the mixer, so it leaves the muted lanes out: the full mix
+is made afterwards from the separate tracks, all on the card's clock. To check in X-Air Edit: where the XR18 taps what
+it sends over USB (before or after its EQ and effects).
+
 **What is not known yet or not built:**
 
 - **The XR18 has never been plugged into golem** (`config/cards/XR18.json`: declared, never probed): its 18 inputs, the

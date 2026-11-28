@@ -905,7 +905,7 @@
   "a | Live",
   "a | Settings",
   "a | Songs",
-  "button | # # ms",
+  "button | # ≥ # ms",
   "button | About",
   "button | CPU cores",
   "button | Connect",

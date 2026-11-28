@@ -9,8 +9,11 @@ import { html, useState, useEffect, useRef, post, cls, esc, go, refreshCatalog }
 const fmtLabel = t => (t.format === 'ir' ? 'IR' : 'NAM') + (t.count ? ` · ${t.count} ${t.format === 'ir' ? 'file' : 'capture'}${t.count > 1 ? 's' : ''}` : '');
 const GEARS = [['', 'All'], ['amp', 'Heads'], ['amp-cab', 'Heads+Cab'], ['cab', 'Cabs/IR'], ['pedal', 'Pedals'], ['outboard', 'Outboard']];
 
-export function T3kModal({ onClose, onInstalled, initGear = '' }) {
-  const [q, setQ] = useState('');
+// `initQuery` : la recherche de départ, lancée à l'ouverture — la fiche d'une pédale sans capture ouvre le modal sur
+// son nom (« Fortin Grind » : le nom complet, « Grind » seul remonte des fuzz sans rapport ; mesuré 2026-11-28)
+export function T3kModal({ onClose, onInstalled, initGear = '', initQuery = '' }) {
+  const [q, setQ] = useState(initQuery);
+  const first = useRef(true);
   const [gear, setGear] = useState(initGear);
   const [res, setRes] = useState(null);         // {tones, total} | {error}
   const [sel, setSel] = useState(null);         // détail d'un tone (avec models)
@@ -25,7 +28,8 @@ export function T3kModal({ onClose, onInstalled, initGear = '' }) {
   };
   useEffect(() => {                             // debounce de recherche
     clearTimeout(timer.current);
-    timer.current = setTimeout(() => search(q, gear), q ? 400 : 0);
+    timer.current = setTimeout(() => search(q, gear), q && !first.current ? 400 : 0);   // l'ouverture cherche tout de suite
+    first.current = false;
     return () => clearTimeout(timer.current);
   }, [q, gear]);
 

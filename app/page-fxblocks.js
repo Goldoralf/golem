@@ -101,7 +101,7 @@ export function FxBlocksPage({ role, gears } = {}) {
     onClose=${() => setSelPed(null)} onT3k=${() => setT3k(true)} onOpen=${t => setSelCap(t)} />
     ${selCap ? html`<${CaptureDetail} t=${selCap} onClose=${() => setSelCap(null)}
       onDeleted=${() => { setSelCap(null); setSelPed(null); refreshCatalog(); setCatTick(x => x + 1); }} />` : ''}
-    ${t3k ? html`<${T3kModal} initGear="pedal" onClose=${() => setT3k(false)} onInstalled=${() => { refreshCatalog(); setCatTick(x => x + 1); }} />` : ''}</div>`;
+    ${t3k ? html`<${T3kModal} initGear="pedal" initQuery=${selPed.name} onClose=${() => setT3k(false)} onInstalled=${() => { refreshCatalog(); setCatTick(x => x + 1); }} />` : ''}</div>`;
   if (sel) return html`<div class="library tn-page"><${BuiltinPanel} e=${sel} vis=${vis} onClose=${() => setSel(null)} /></div>`;
 
   const famCount = f => board.filter(p => p.family === f).length;
@@ -165,7 +165,7 @@ function PedalPanel({ p, vis, onClose, onT3k, onOpen }) {
       </div>` : html`<div class="tn-rows"><p class="muted">No capture of this pedal on the rack yet.</p></div>`}
       <${PlayBanner} pi=${pi} />
       ${models.length && !pi.st.on ? html`<${AuditionNote} au=${au} />` : ''}
-      <div class="tn-act"><button class="mini" onClick=${onT3k}>Find more on TONE3000</button><span class="grow"></span>
+      <div class="tn-act"><button class="mini" onClick=${onT3k}>${p.caps.length ? 'Find more on TONE3000' : 'Find on TONE3000'}</button><span class="grow"></span>
         ${cur ? html`<button class="mini" onClick=${() => onOpen(cur.t)}>Pack details</button>` : ''}</div>
       ${item ? html`<${ActionBar} pi=${pi} item=${item} onListen=${() => { if (pi.st.on) pi.stop(); au.play(cur.t.id, cur.m.id); }} listening=${au.playing(cur.t.id, cur.m.id)} />` : ''}
     </section></div>`;

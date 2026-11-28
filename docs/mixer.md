@@ -134,3 +134,56 @@ per destination with its own volume. Class 3: the console mixes better and alrea
 - **Class 3**: send sources discretely and step aside, or drive the console over OSC — undecided.
 - Per-source metering (`state.levels` covers guitar and voice only).
 - Whether a preset or mode may *propose* a mix without imposing it.
+
+## 7. The rehearsal rack on the XR18 — who goes through golem (PROPOSED)
+
+> **Status: PROPOSED** (2026-11-28, with the maintainer). Nothing measured on the XR18 yet: every figure below is a
+> prediction to check the day the rack and the console are together ([low-latency-linux.md](low-latency-linux.md) §4).
+
+The rule: **a source goes through golem only when golem brings something the console cannot** (amps, scenes at the
+foot, kits, synths). Everything else is monitored by the console's own mix, which adds about 1 ms (a retailer figure,
+unverified) instead of golem's round trip (~10 ms predicted at 128 × 2 with seven instruments).
+
+| Source | Path | What the player hears (predicted) |
+|---|---|---|
+| Voices | mic → XR18 channel → aux mixes, the console's EQ/comp/FX; or the singer's own pedal | ~1 ms |
+| Drums (a module with audio outs) | module L/R → XR18 → aux mixes; the module's USB-MIDI → golem, for takes | the module's own delay + ~1 ms |
+| Guitars, bass | XR18 input → golem (NAM, scenes) → XR18 USB return | ~10 ms at 128 × 2 |
+| Keys, pads | USB-MIDI → golem's instruments | ~7–9 ms (output side + MIDI) |
+
+- **One voice per destination.** The same voice in a monitor twice — direct from the console and processed by golem
+  ~10 ms later — sums into a comb filter. If golem processes a voice (pitch correction, harmonies), it feeds only the
+  front of house or the recording, never the singer's monitor.
+- **Drums**: the drummer is the most latency-sensitive player, hence the module's own sound for monitoring. This is the
+  "both" mode of [drums-kit.md](drums-kit.md) (audio pair + MIDI) — but the module's audio is **not** a golem lane,
+  which would delay it like a guitar. Lost: golem's kits per song and scene, unless the module accepts program changes
+  from golem (module-dependent, not checked). A module whose own sounds are worse than golem's kits (the Alesis Nitro)
+  may still go through golem: decided by ear.
+- **Voice effects per scene** would need golem to drive the XR18 (its snapshots or FX over OSC) — the class-3 question
+  of §6, still open. Until then the console's settings stay put, or the singer uses a pedal.
+- **Not done by golem**: the console's direct monitor routing is set by hand in X-Air Edit.
+
+**What golem already does for this** (read in the code, never run on an XR18):
+
+- The XR18 is recognised as a console (`outstage.is_console`, by its name): golem's room EQ, comp and AUX are off, only
+  the limiter guard stays ([output-stage.md](output-stage.md) §10).
+- Each lane picks its output (`out_sel`, [preset-format.md](preset-format.md)): guitars, bass and keys can each come
+  back on their own USB return and the console makes the monitor mixes.
+- Seven lanes in a patch, keys and pads over USB-MIDI: ordinary lanes.
+- The click can change output (`golem_click.lua route_out`): on its own return, the console sends it to the drummer.
+- Voices: nothing on golem's side — the rehearsal patches simply have no voice lane.
+
+**What is not known yet or not built:**
+
+- **The XR18 has never been plugged into golem** (`config/cards/XR18.json`: declared, never probed): its 18 inputs, the
+  input picker per lane, Hi-Z on channels 1–2 only.
+- **Drums as "MIDI for takes, sound from the console"**: under REAPER a MIDI lane is captured muted or not
+  ([drums-kit.md](drums-kit.md) §7); under the Golem Engine MIDI takes are proven for a keys lane, not for a drums lane.
+  A drums lane **without sound**, only to capture, is not checked: muting it may be enough, or it needs a small
+  "capture only" mode.
+- **Voice effects per scene**: the console driven over OSC (§6) — optional, not built.
+- **Per-destination levels on golem's side** (§6): not needed here, the console does it.
+
+**To check at the build:** `tools/check-roundtrip.py --card XR18` (the console's own share, predicted 4–6 ms); a
+seven-instrument patch played two minutes at 96 × 2 then 128 × 2, xruns and the busiest core on CPU Cores; the drum
+module's own delay; whether the singers accept the console's ~1 ms path.

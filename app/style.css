@@ -9129,3 +9129,11 @@ button.mode-live{background:transparent; cursor:pointer}
   font-size:12px; font-weight:700; line-height:1}
 .sc-head .mini{color:var(--text)}
 .sc-head .mini:hover:not(:disabled){border-color:var(--accent)}
+
+/* la puce de setlist de /live À LA HAUTEUR de ses voisines (2026-11-28) : 34 px et des coins de 9 px à côté des blocs de
+   44 px / 12 px (latence, outils) — elle flottait plus petite. Le nom cède (ellipse), le compteur « 15/19 » jamais. */
+.tb-setlist{height:44px; border-radius:12px}
+.tb-setlist small{flex:none}
+/* le nom ET le compteur, empilés : côte à côte, 141 px ne tenaient pas « Factory Guitar » + « 15/19 » */
+.tb-sl-txt{display:flex; flex-direction:column; align-items:flex-start; justify-content:center; min-width:0; line-height:1.15}
+.tb-sl-txt small{font-size:11px}

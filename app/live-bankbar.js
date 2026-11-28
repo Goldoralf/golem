@@ -177,8 +177,8 @@ export function BankBar({ rig, presets, badges, trial }) {
     // l'appui long était le seul chemin vers « quelle setlist joue le pédalier », et rien ne le disait.
     setTopSlot(html`<button class="tb-setlist" data-doc="live.setlist" onClick=${() => setSlPick(true)}
       title=${(banks && banks.kind === 'sounds' ? 'sound list « ' : 'setlist « ') + ((banks && banks.name) || '—') + ' » on the pedalboard and Live — tap to change'}>
-      <span class="tb-sl-ic">${banks && banks.kind === 'sounds' ? '⛓' : '▤'}</span>${esc((banks && banks.name) || '—')}
-      <small>${navOrder.length}/${(banks && banks.capacity) || 19}</small>
+      <span class="tb-sl-ic">${banks && banks.kind === 'sounds' ? '⛓' : '▤'}</span><span class="tb-sl-txt"><span class="tb-sl-nm">${esc((banks && banks.name) || '—')}</span>
+      <small>${navOrder.length}/${(banks && banks.capacity) || 19}</small></span>
     </button>`);
     return () => setTopSlot(null);
   }, [banks, navOrder.length]);

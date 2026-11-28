@@ -19,6 +19,7 @@ def rig(monkeypatch):
                                          "active_name": "PreSonus AudioBox iTwo"})
     monkeypatch.setattr(state, "perf", {})
     monkeypatch.setitem(monitors._AUDIO_FIX, "tried", False)
+    monkeypatch.setitem(monitors._AUDIO_FIX, "tried_at", 0.0)
     monkeypatch.setattr(monitors, "_engine_overloaded", lambda: None)   # le moteur de la machine qui teste n'y entre pas
     monkeypatch.setattr(monitors, "_engine_settling", lambda: False)
     return sent
@@ -72,6 +73,9 @@ def test_flux_bloque_carte_branchee_on_ne_dit_pas_carte_perdue(rig, monkeypatch)
     a = monitors._audio_recover(False, "audio thread stalled — sound card lost?")
     assert a["stuck"] is True and a["why"] == monitors.STUCK_WHY and a["fix"] == "recovering…"
     assert rig == [{"action": "audio_reset"}]                           # la récupération part comme avant
+    a = monitors._audio_recover(False, "audio thread stalled — sound card lost?")
+    assert a["fix"] == "recovering…"                                    # trop tôt pour juger (dev 2026-11-28)
+    monitors._AUDIO_FIX["tried_at"] -= monitors.RECOVER_JUDGE_S
     a = monitors._audio_recover(False, "audio thread stalled — sound card lost?")
     assert "lost" not in a["why"] and "cable" not in a["fix"] and "larger buffer" in a["fix"]
     monkeypatch.setattr(state, "audio", a)
@@ -155,10 +159,11 @@ def test_flux_mort_apres_la_reouverture_le_moteur_redemarre_une_fois(rig, monkey
         a = monitors._audio_recover(False, "stalled")                 # 1. la carte rouverte
         assert a["fix"] == "recovering…" and rig == [{"action": "audio_reset"}]
         b = monitors._audio_recover(False, "stalled")                 # trop tôt : la réouverture agit encore
-        assert "no effect" in b["fix"] and not restarts
+        assert b["fix"] == "recovering…" and not restarts             # pas de verdict avant RECOVER_JUDGE_S (2026-11-28)
         monitors._AUDIO_FIX["tried_at"] = time.time() - 10
         c = monitors._audio_recover(False, "stalled")                 # 2. toujours mort : le moteur redémarre
         assert "restarting" in c["fix"]
+        monitors._AUDIO_FIX["tried_at"] = time.time() - monitors.RECOVER_JUDGE_S - 1
         d = monitors._audio_recover(False, "stalled")                 # une fois par 10 min, pas en rond
         assert "no effect" in d["fix"]
         await asyncio.sleep(0.05)

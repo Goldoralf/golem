@@ -493,6 +493,11 @@ def _samples_rate():
 _AUDIO_FIX = {"tried": False, "tried_at": 0.0}
 _ENGINE_RESTARTS = []         # instants des redémarrages du moteur pour un flux mort (au plus 1 par ENGINE_RESTART_WINDOW_S)
 ENGINE_RESTART_WINDOW_S, ENGINE_RESTART_AFTER_S = 600, 8.0
+# Le verdict « sans effet » attend que la réouverture ait pu agir ET que la fenêtre du débit (_stream_flowing, 10 s) ne
+# contienne plus le temps mort d'avant : un flux reparti y paraît encore mort. Dev 2026-11-28 (buffer 32 → 64 à chaud) :
+# l'écran disait « choose a larger buffer » au relevé suivant la tentative, le son était revenu 10 s plus tard.
+RECOVER_JUDGE_S = ENGINE_RESTART_AFTER_S + 10.0
+BUFFER_SETTLE_S = 20.0         # un buffer changé à chaud relance le backend du moteur : son flux repart en quelques secondes
 
 
 def _engine_settling():
@@ -506,7 +511,9 @@ def _engine_settling():
         return False
     if eng.id == "reaper":
         return False
-    return bool(getattr(state, "rig_loading", None)) or time.time() - (getattr(eng, "launched_at", 0) or 0) < 60.0
+    now = time.time()
+    return (bool(getattr(state, "rig_loading", None)) or now - (getattr(eng, "launched_at", 0) or 0) < 60.0
+            or now - (getattr(eng, "buffer_set_at", 0) or 0) < BUFFER_SETTLE_S)
 
 
 def _restart_dead_engine():
@@ -642,6 +649,8 @@ def _audio_recover(alive, why):
         return {**out, "fix": "recovering…"}
     if _restart_dead_engine():
         return {**out, "fix": "recovering… restarting the audio engine"}
+    if time.time() - _AUDIO_FIX.get("tried_at", 0.0) < RECOVER_JUDGE_S:
+        return {**out, "fix": "recovering…"}                 # trop tôt pour juger la tentative
     if out.get("stuck"):
         return {**out, "fix": "recovery had no effect — choose a larger buffer"}
     return {**out, "fix": "recovery had no effect — check the cable"}

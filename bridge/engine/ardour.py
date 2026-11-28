@@ -967,6 +967,7 @@ class ArdourEngine(EngineAdapter):
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump(cfg, f, indent=1)
         os.replace(tmp, path)
+        self.buffer_set_at = time.time()                        # le moniteur laisse le flux repartir (monitors._engine_settling)
         seq = self.send({"action": "audio_set", "buffer": size}) if self.pid() is not None else None
         return {"ok": True, "size": size, "restarting": False, "applied_live": seq is not None,
                 "theoretical_ms": round(2 * size / 48000 * 1000, 1)}

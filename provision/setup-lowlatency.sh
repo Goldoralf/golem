@@ -87,7 +87,7 @@ if [ "$MODE" = "--remove" ]; then
   fi
   if dpkg -s rtirq-init >/dev/null 2>&1 && [ -f "$HOME/.local/share/golem/lowlatency-rtirq-installed" ]; then
     echo "→ rtirq-init (installé par ce script) : désinstallation…"
-    sudo apt-get remove -y rtirq-init
+    sudo DEBIAN_FRONTEND=noninteractive apt-get remove -y rtirq-init
     rm -f "$HOME/.local/share/golem/lowlatency-rtirq-installed"
   fi
   echo "✓ retiré — effet au prochain redémarrage."
@@ -154,7 +154,7 @@ fi
 if [ "$NEED_RTIRQ" = 1 ]; then
   echo "→ rtirq-init…"
   receipt apt-snapshot before
-  sudo apt-get install -y rtirq-init
+  sudo DEBIAN_FRONTEND=noninteractive apt-get install -y rtirq-init
   receipt apt-snapshot after
   receipt apt-requested rtirq-init
   mkdir -p "$HOME/.local/share/golem"

@@ -226,3 +226,33 @@ def test_une_coquille_gardee_exprès_est_orange_pour_cette_release_seulement(tmp
     e = inv.read_shell(ctx_for("v0.7.5", held))                       # la release suivante : la raison ne vaut plus
     assert e["status"] == "bad" and "v0.7.5" in next(r for r in e["rows"] if r["label"] == "Target")["fix"]
     assert inv.read_shell(ctx_for("v0.7.4", {}))["status"] == "bad"
+
+
+def test_un_arbre_de_dev_dont_seul_le_veilleur_a_change_n_est_pas_perime(tmp_path):
+    # 9.9-g9 (2026-11-29) : deux commits du veilleur Lua, lu depuis les sources — le build n'a pas à suivre
+    dev = tmp_path / "home" / "golem-engine"
+    (dev / "golem" / "engine").mkdir(parents=True)
+    (dev / "golem" / "engine" / "run.sh").write_text("")
+    lib = dev / "build" / "libs" / "ardour"
+    lib.mkdir(parents=True)
+    (lib / "libardour.so").write_text("")
+    os.utime(lib / "libardour.so", (1795700000, 1795700000))            # 2026-11-26
+    asked = []
+
+    def sh(cmd, cwd=None):
+        if cmd[:3] == ["gh", "release", "list"]:
+            return json.dumps([{"tagName": "golem-engine-9.9-g9"}])
+        if "describe" in cmd:
+            return "golem-engine-9.9-g9"
+        if "log" in cmd:
+            asked.append(cmd)
+            compiled = ":(exclude)golem" in cmd
+            return "2026-11-25" if compiled else "2026-11-28"            # le dernier commit hors golem/ est plus vieux
+        return None
+    root = tmp_path / "golem"
+    root.mkdir()
+    _tree(root, engine="9.9-g9", win_engine="9.9-g9")
+    ctx = inv.Ctx(root=root, home=tmp_path / "home", sh=sh, http=lambda url: None)
+    here = {r["label"]: r for r in inv.read_engine(ctx)["rows"]}["Here"]
+    assert here["status"] == "ok" and not here["note"]
+    assert asked and all(":(exclude)golem" in c for c in asked)

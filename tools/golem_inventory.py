@@ -240,7 +240,9 @@ def read_engine(ctx):
             built = time.strftime("%Y-%m-%d", time.localtime(os.path.getmtime(dev / "build" / "libs" / "ardour" / "libardour.so")))
         except OSError:
             pass
-        tagged = ctx.git(dev, "log", "-1", "--format=%cs", "HEAD")
+        # LE CODE COMPILÉ SEULEMENT (2026-11-29) : golem/ (le veilleur Lua, ses scripts, les outils) se lit depuis les
+        # sources, sans build — deux commits du veilleur (9.9-g9) disaient « build older than its sources » à tort
+        tagged = ctx.git(dev, "log", "-1", "--format=%cs", "HEAD", "--", ".", ":(exclude)golem")
         stale = bool(built and tagged and built < tagged)
         behind = latest and vkey(tag) < vkey(latest)
         rows.append(row("Here", f"dev tree · sources {norm(tag)}" + (f" · built {built}" if built else ""),

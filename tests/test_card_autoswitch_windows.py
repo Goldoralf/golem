@@ -230,3 +230,15 @@ def test_les_prises_din_suivent_la_carte(monkeypatch, tmp_path):
     assert M.din_port("in") == "AudioBox iTwo MIDI In" and M.din_missing() == []
     M.set_din_port("in", "MPK Mini Mk II")                                          # une prise encore là ne bouge pas
     assert M.follow_card("AudioBox ASIO Driver") == {}
+
+
+def test_le_tick_de_la_bascule_garde_l_offre_de_retour(auto, monkeypatch):
+    # 2026-11-29 : _poll_cards appelle _win_card_extras avec le pilote D'AVANT (absent) dans le tick même de la bascule —
+    # `back == driver` effaçait l'offre, et « Use Universal Audio Volt » ne venait jamais quand la Volt revenait
+    monkeypatch.setattr(cards, "asio_candidates", lambda drivers, exclude=(): [{"index": 1, "id": "AudioBox ASIO Driver",
+                                                                                 "name": "AudioBox ASIO Driver"}])
+    monkeypatch.setattr(cards, "asio_present", lambda names, now=None: {n: True for n in names})
+    monitors._win_card_absent("Universal Audio Volt", DRIVERS)
+    monitors._win_card_extras("Universal Audio Volt", False)                        # le même tick, l'ancien pilote
+    assert monitors._CARD_AUTO["back"] == "Universal Audio Volt"
+    assert monitors._win_card_extras("AudioBox ASIO Driver", True)["back"] == "Universal Audio Volt"

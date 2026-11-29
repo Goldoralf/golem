@@ -1445,9 +1445,81 @@ def _win_card_extras(driver, present):
         from . import cards as cards_mod
         if cards_mod.asio_present([back]).get(back):
             out["back"] = back
-    elif back and back == driver:
-        _CARD_AUTO["back"] = None                       # revenu sur l'ancienne : plus rien à proposer
+    elif back and back == driver and present:
+        # revenu sur l'ancienne ET elle joue : plus rien à proposer. Sans `present` (2026-11-29), le tick même de la
+        # bascule (le pilote d'avant, absent) effaçait `back` : « Use Volt », la Volt rebranchée, ne venait jamais
+        _CARD_AUTO["back"] = None
     return out
+
+
+# ── macOS : la même bascule de démarrage (2026-11-29, CODÉE À L'AVEUGLE — docs/platforms.md) ─────────────────────────
+# La carte de golem est le périphérique Core Audio configuré (reaper.ini coreaudioindevnew). Débranchée, REAPER ouvre le
+# micro du Mac à la place : `present` est faux. Même règle que Windows et Linux : au démarrage seulement (la carte
+# configurée jamais vue présente depuis le départ du bridge), deux relevés de suite (une carte USB s'énumère en plusieurs
+# temps), la carte configurée ABSENTE de l'inventaire Core Audio (branchée mais pas ouverte, c'est un autre problème :
+# basculer la quitterait) et UNE seule autre interface branchée (cards.mac_interfaces : USB, Thunderbolt… — jamais le
+# micro intégré) -> golem la prend (desktop_audio.adopt) et le dit ; l'ancienne revenue est proposée. Le réglage
+# « <default system devices> » ne bascule jamais : il suit le système.
+_MAC_CARD = {"absent_scans": 0}
+
+
+def _mac_card_absent(device, cands, here):
+    """macOS, le périphérique `device` n'est pas celui que REAPER a ouvert : la bascule, s'il est vraiment absent
+    (`here` = les interfaces branchées) et qu'une seule autre interface est là (`cands`). Rend True si elle est lancée."""
+    from . import desktop_audio
+    if not device or device == desktop_audio.DEFAULT_DEVICE or any(device.casefold() == h.casefold() for h in here):
+        _MAC_CARD["absent_scans"] = 0
+        return False
+    _MAC_CARD["absent_scans"] += 1
+    if (len(cands) != 1 or _CARD_AUTO["seen_present"] or _MAC_CARD["absent_scans"] < 2
+            or (device, cands[0]["id"]) in _CARD_AUTO["tried"]):
+        return False
+    to = cands[0]["id"]
+    _CARD_AUTO["tried"].add((device, to))
+    try:
+        desktop_audio.adopt(to, why="card-auto")
+        _CARD_AUTO.update(back=device, switched={"from": device, "to": to, "at": time.time()})
+        log_audio.warning(f"cartes : « {device} » absente, « {to} » branchée — golem joue sur « {to} »")
+        return True
+    except Exception as e:
+        log_audio.warning(f"cartes : bascule vers « {to} » impossible ({e})")
+        return False
+
+
+def _mac_card_extras(device, present, here):
+    """Les champs macOS ajoutés à state.cards : la bascule récente (`switched`) et l'ancienne carte revenue (`back`) —
+    le pendant de _win_card_extras, la présence lue dans l'inventaire Core Audio (`here`)."""
+    out = {}
+    if present:
+        _CARD_AUTO["seen_present"] = True               # la carte a joué : plus de bascule automatique jusqu'au redémarrage
+    sw = _CARD_AUTO.get("switched")
+    if sw and sw.get("to") == device and time.time() - sw["at"] < CARD_SWITCH_SHOWN_S:
+        out["switched"] = {"from": sw["from"], "to": sw["to"]}
+    back = _CARD_AUTO.get("back")
+    if present and back and back != device:
+        if any(back.casefold() == h.casefold() for h in here):
+            out["back"] = back
+    elif back and back == device and present:
+        _CARD_AUTO["back"] = None                       # revenu sur l'ancienne, et elle joue : plus rien à proposer
+    return out
+
+
+def _mac_cards(device, present):
+    """macOS, un relevé de _poll_cards (hors de la boucle) : {candidates, switched?, back?}. Les candidates = les
+    interfaces branchées autres que la carte active, hors cartes ignorées ; la bascule de démarrage quand la carte
+    configurée est absente (present False — None, « inconnu », ne bascule jamais)."""
+    from . import cards as cards_mod
+    reg = cards_mod.registry()
+    ignored = {d["id"] for d in reg if d.get("ignored")}
+    known_ids = {d["id"] for d in reg}
+    cands = [{"id": c["id"], "name": c["name"], "known": c["id"] in known_ids}
+             for c in cards_mod.connected() if c["id"] != device and c["id"] not in ignored]
+    here = cards_mod.mac_interfaces()
+    if present is False:
+        _mac_card_absent(device, cands, here)
+    elif present:
+        _MAC_CARD["absent_scans"] = 0
+    return {"candidates": cands, **_mac_card_extras(device, present, here)}
 
 
 # ── Linux : la même bascule de démarrage (2026-11-29) ──────────────────────────────────────────────────────────────
@@ -1597,17 +1669,16 @@ async def _poll_cards():
                     lua_error = lines[-1][:300] if lines else None
                 except OSError:
                     pass
-            cands = []
+            cands, mac = [], {}
             if sys.platform == "darwin":
                 # les interfaces branchées autres que la carte active (cards.connected) : la bannière « Switch to »,
-                # comme sous Linux — une Volt branchée n'était jamais proposée (2026-11-04)
+                # comme sous Linux — une Volt branchée n'était jamais proposée (2026-11-04). HORS DE LA BOUCLE
+                # (2026-11-29) : l'inventaire Core Audio lance system_profiler (~1 s) quand son cache expire
                 try:
-                    from . import cards as cards_mod
-                    ignored = {d["id"] for d in cards_mod.registry() if d.get("ignored")}
-                    known_ids = {d["id"] for d in cards_mod.registry()}
-                    cands = [{"id": c["id"], "name": c["name"], "known": c["id"] in known_ids}
-                             for c in cards_mod.connected() if c["id"] != driver and c["id"] not in ignored]
+                    mac = await asyncio.get_running_loop().run_in_executor(None, _mac_cards, driver or "", present)
+                    cands = mac.pop("candidates")
                 except Exception as e:
+                    mac = {}
                     log_audio.warning(f"cartes : interfaces Core Audio illisibles ({e})")
             if sys.platform == "win32" and present is False:
                 # REAPER a OUVERT autre chose (ou rien) : il ne tient pas le pilote configuré, on peut le lui demander.
@@ -1628,6 +1699,7 @@ async def _poll_cards():
             if sys.platform == "win32":
                 cur.update(await asyncio.get_running_loop().run_in_executor(None, _win_card_extras, driver or "",
                                                                             present))
+            cur.update(mac)                                # macOS : `switched`, `back` (_mac_cards)
             if cur != last:
                 last = cur
                 state.cards = cur

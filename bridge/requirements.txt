@@ -16,4 +16,6 @@ onnxruntime==1.31.0; sys_platform != "darwin"
 onnxruntime==1.23.2; sys_platform == "darwin"
 # Windows : la mesure de latence au câble ouvre la carte en ASIO (bridge/roundtrip_asio.py) par PortAudio — la même
 # couche que le Golem Engine sous Windows. La roue embarque sa DLL PortAudio compilée avec ASIO (SD_ENABLE_ASIO=1).
-sounddevice==0.5.6; sys_platform == "win32"
+# macOS (2026-11-29) : la même mesure en Core Audio (bridge/roundtrip_coreaudio.py) — la roue universal2 embarque sa
+# libportaudio.dylib (Core Audio). Les empreintes du verrou couvraient déjà la roue macOS : seuls les marqueurs changent.
+sounddevice==0.5.6; sys_platform == "win32" or sys_platform == "darwin"

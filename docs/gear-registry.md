@@ -78,7 +78,8 @@ running, and refreshes `state.inputmap` to the new card's input map. The engine 
 (`engine/ardour.launch_target`): it used to be read once when the bridge was imported, so a restart reopened the old card.
 
 Windows: the card is an ASIO driver; macOS: a Core Audio device — adoption goes through
-`desktop_audio.start_apply()`. On Windows, `desktop_audio.adopt(driver)` wraps it (CODED 2026-11-29): the chosen MIDI DIN
+`desktop_audio.start_apply()`. On Windows and macOS, `desktop_audio.adopt(driver)` wraps it (CODED 2026-11-29; macOS blind,
+never run on a Mac — `_mac_adopt_request`: the device's output follows when it has one): the chosen MIDI DIN
 ports follow the card **before** the settings are written (`desktop_midi.follow_card`: a chosen port that is gone moves
 to the new card's own MIDI port, if it has exactly one per direction; a port still present never moves), and under the
 **Golem Engine** the engine is restarted once `reaper.ini` is written (it reads `asio_driver_name` at start;
@@ -109,7 +110,7 @@ descriptor is removed, the probed one keeps `alias` and `merged_from`. One card,
 The screen says it; **during play** the rack never switches by itself. A gig output silently moving to another card
 is worse than a visible silence.
 
-**Except at start, on Windows and Linux (decision 2026-11-29, CODED; Linux the same evening).** When the configured card has not been seen present since
+**Except at start, on Windows, Linux and macOS (decision 2026-11-29, CODED; Linux the same evening; macOS blind).** When the configured card has not been seen present since
 the bridge started (a fresh install, a card swapped between two sessions) and **exactly one** other card is plugged in,
 golem adopts it by itself and says so (`state.cards.switched` → a blue "Sound card changed" banner); several → one
 "Use …" button each; none chosen at all (`asio_driver_name` empty) → the same. The previous card plugged in again is
@@ -122,6 +123,13 @@ DIN ports that are gone are said (`desktop_midi.din_missing`).
 On **Linux** the same rule lives in `monitors._linux_card_auto`: absence is read from `/proc/asound`, and it must be
 seen on two scans in a row (~6 s), because a USB card enumerates in several steps. The loading screen, which replaces
 the whole app and so hides the "Use …" banner, shows one "Use <card>" button per candidate on its Sound card row.
+On **macOS** (CODED BLIND 2026-11-29, never run on a Mac) the rule lives in `monitors._mac_cards` /
+`_mac_card_absent` / `_mac_card_extras`: the card is the configured Core Audio device (`coreaudioindevnew`); "absent"
+means REAPER did not open it **and** it is missing from the Core Audio inventory (`cards.mac_interfaces`) on two scans
+in a row — a device that is plugged in but not opened never triggers a switch. Candidates are the plugged USB,
+Thunderbolt, FireWire or PCI interfaces with inputs (never the Mac's built-in microphone); `<default system devices>`
+never switches. The MIDI DIN ports follow by **name**: CoreMIDI names an interface's ports after the device
+(`desktop_midi.mac_card_ports_from`).
 
 - `monitors._poll_cards()` (every ~3 s) publishes `state.cards` with `active_present` and
   `active_name`.

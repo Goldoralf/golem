@@ -1134,10 +1134,33 @@ def wait_stopped(port, seconds=45):
     return False
 
 
+def _mac_golem_reaper_pids(ps_out, reaper, sets):
+    """macOS : parmi la sortie de `ps -axww -o pid=,args=`, les PID des REAPER (`reaper` : ceux de reaper_pids) dont la
+    ligne de commande ouvre un projet de `sets` (pur, testable). `open -a … --args` passe le projet dans argv."""
+    pids = set()
+    for line in (ps_out or "").splitlines():
+        pid, _, cmd = line.strip().partition(" ")
+        if pid.isdigit() and int(pid) in reaper and sets in cmd.casefold():
+            pids.add(int(pid))
+    return pids
+
+
 def _golem_reaper_pids():
     """Les reaper.exe de GoleM, retrouvés SANS le bridge (Windows) : le registre de session disparaît avec
     lui, donc on lit la ligne de commande — GoleM ouvre toujours un projet de son dossier sets/. Un REAPER
-    que le musicien a ouvert lui-même n'y figure pas, et n'est jamais touché."""
+    que le musicien a ouvert lui-même n'y figure pas, et n'est jamais touché.
+    macOS (2026-11-29, codé à l'aveugle) : la même règle par `ps` — jamais pgrep -f, qui se trouverait lui-même
+    (le piège « tuer par motif »)."""
+    if sys.platform == "darwin":
+        try:
+            reaper = reaper_pids()
+            if not reaper:
+                return set()
+            out = subprocess.run(["ps", "-axww", "-o", "pid=,args="], capture_output=True, text=True,
+                                 timeout=10).stdout
+        except (OSError, subprocess.SubprocessError):
+            return set()
+        return _mac_golem_reaper_pids(out, reaper, str(ROOT / "sets").casefold())
     if sys.platform != "win32":
         return set()
     script = ("Get-CimInstance Win32_Process -Filter \"Name='reaper.exe'\" | "
@@ -1179,8 +1202,11 @@ def _close_leftover_reaper(wait_s=30.0):
     qu'un REAPER figé : `stop` levait « REAPER is still open », puis `start` refusait (« Close REAPER first »), et golem
     restait éteint avec un REAPER seul en mémoire. Ici, le REAPER de golem (retrouvé par sa ligne de commande : un projet
     de sets/ — jamais un REAPER ouvert à la main) reçoit WM_CLOSE comme le ferait sa croix ; figé, il est terminé.
-    Rend True si plus aucun REAPER de golem ne tourne."""
-    if sys.platform != "win32":
+    Rend True si plus aucun REAPER de golem ne tourne.
+    macOS (2026-11-29, codé à l'aveugle) : le même chemin — le « quit » par Apple Event (request_reaper_close) remplace
+    WM_CLOSE ; il s'adresse à l'APP REAPER, donc seulement quand le REAPER qui tourne est celui de golem (un projet de
+    sets/). Pas de REAPER « figé » à terminer sous macOS (reaper_hung est Windows) : il reste ouvert, et `start` le dit."""
+    if sys.platform not in ("win32", "darwin"):
         return not reaper_running()
     pids = _golem_reaper_pids()
     if not pids:

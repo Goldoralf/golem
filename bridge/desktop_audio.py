@@ -709,16 +709,34 @@ def start_apply(body, *, ensure_running=False):
     return _status
 
 
+def _mac_adopt_request(current, device):
+    """macOS : la requête de start_apply qui joue sur le périphérique Core Audio `device`. Sa sortie suit quand il en a
+    une (une interface USB) ; sinon la sortie actuelle reste (un micro USB seul, le casque sur le Mac)."""
+    if device not in current["inputs"]:
+        raise ValueError("Choose a connected CoreAudio input")
+    request = {key: current[key] for key in ("sample_rate", "sample_rate_use", "buffer_size", "buffer_size_use",
+                                             "output_device")}
+    request["input_device"] = device
+    if device in current["outputs"]:
+        request["output_device"] = device
+    return request
+
+
 def adopt(driver, why="adopt"):
     """Windows : jouer sur ce pilote ASIO (une autre carte). Écrit le pilote (start_apply : REAPER fermé puis rouvert
     s'il tournait) — et, sous le GOLEM ENGINE, relance le moteur une fois l'ini écrit : il relit `asio_driver_name` à son
     démarrage, et start_apply ne connaît que REAPER (2026-11-29 : la bascule écrivait le pilote, le moteur restait
-    arrêté sur « carte introuvable »). Rend l'état de start_apply ; lève ValueError / RuntimeError comme lui."""
+    arrêté sur « carte introuvable »). Rend l'état de start_apply ; lève ValueError / RuntimeError comme lui.
+    macOS (2026-11-29, codé à l'aveugle) : `driver` est le NOM du périphérique Core Audio (_mac_adopt_request) ; le
+    reste est le même chemin (prises DIN, REAPER fermé puis rouvert). Pas de Golem Engine sous macOS."""
     current = settings()
-    if driver not in current["drivers"]:
-        raise ValueError("Choose an installed ASIO driver")
-    request = {key: current[key] for key in ("sample_rate", "sample_rate_use", "buffer_size", "buffer_size_use")}
-    request.update(driver=driver, input_first=0, input_last=1, output_first=0, output_last=1)
+    if sys.platform == "darwin":
+        request = _mac_adopt_request(current, driver)
+    else:
+        if driver not in current["drivers"]:
+            raise ValueError("Choose an installed ASIO driver")
+        request = {key: current[key] for key in ("sample_rate", "sample_rate_use", "buffer_size", "buffer_size_use")}
+        request.update(driver=driver, input_first=0, input_last=1, output_first=0, output_last=1)
     # LES PRISES DIN SUIVENT LA CARTE (2026-11-29) : le pédalier et la Whammy restaient « sur Volt 276 », débranchée.
     # AVANT d'écrire : les masques MIDI de REAPER (desktop_midi.apply_reaper_masks, dans start_apply) rendent alors la
     # bonne prise au bridge. Hors de la boucle asyncio (card_ports y rendrait sa dernière réponse, pas celle-ci).

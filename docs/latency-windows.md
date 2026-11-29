@@ -1,7 +1,9 @@
 # Round-trip latency measured with a cable — Windows (ASIO)
 
 > **Status: CODED 2026-11-29, measured with a cable by the tool (Volt, §Measured); the guided session not yet run.** The Windows side of the cable measurement in
-> [`low-latency-linux.md`](low-latency-linux.md) §4. The Linux path (`bridge/roundtrip.py`, ALSA) is unchanged.
+> [`low-latency-linux.md`](low-latency-linux.md) §4. The Linux path (`bridge/roundtrip.py`, ALSA) is unchanged. macOS got the
+> same decisions over Core Audio on 2026-11-29, coded blind (`bridge/roundtrip_coreaudio.py`; the differences are in
+> [`platforms.md`](platforms.md) §4 and its first-Mac checklist §8).
 
 ## What it is
 

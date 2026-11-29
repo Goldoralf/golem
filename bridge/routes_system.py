@@ -606,19 +606,15 @@ async def cards_adopt(body: dict):
         except (OSError, RuntimeError) as e:
             return JSONResponse({"error": str(e)}, status_code=409)
     if sys.platform == "darwin":
-        # macOS : la carte = un périphérique Core Audio ; sa sortie suit quand elle en a une (une
-        # interface USB), sinon la sortie actuelle reste (micro USB seul, casque sur le Mac)
+        # macOS : la carte = un périphérique Core Audio ; le même chemin que Windows (desktop_audio.adopt : les prises
+        # DIN suivent, REAPER fermé puis rouvert) — et la même bascule de démarrage le prend (monitors._mac_card_absent)
         from . import desktop_audio
-        current = desktop_audio.settings()
-        if cid not in current["inputs"]:
-            return JSONResponse({"error": "Choose a connected CoreAudio input"}, status_code=400)
-        request = {key: current[key] for key in ("sample_rate", "sample_rate_use", "buffer_size",
-                                                  "buffer_size_use", "output_device")}
-        request["input_device"] = cid
-        if cid in current["outputs"]:
-            request["output_device"] = cid
         try:
-            apply = desktop_audio.start_apply(request)
+            desktop_audio._mac_adopt_request(desktop_audio.settings(), cid)     # 400 : pas une entrée branchée
+        except ValueError as e:
+            return JSONResponse({"error": str(e)}, status_code=400)
+        try:
+            apply = await asyncio.to_thread(desktop_audio.adopt, cid)
             return {"ok": True, "card": cid, "apply": apply}
         except (OSError, ValueError, RuntimeError) as e:
             return JSONResponse({"error": str(e)}, status_code=409)

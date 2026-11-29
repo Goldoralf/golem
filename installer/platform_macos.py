@@ -32,7 +32,8 @@ PRIVILEGE = "uac"                       # une autorisation du SYSTÈME, pas un m
 
 STEPS = [
     ("source", "Copy golem to its folder"),
-    ("system", "macOS permission, once: Reaper, NAM plugin, drum kits, Vitalium synth, reverbs"),
+    # plus de réverbes ici depuis le 2026-11-27 (Dragonfly retiré : gfx-reverb, posé par l'étape bridge, les joue)
+    ("system", "macOS permission, once: Reaper, NAM plugin, drum kits, Vitalium synth, sfizz"),
     ("bridge", "golem bridge: Python environment, Reaper scripts and settings"),
     ("sounds", "Sounds"),
     ("profile", "golem apps in your Applications folder"),
@@ -40,6 +41,26 @@ STEPS = [
 
 PLUGINS = "/Library/Audio/Plug-Ins"
 VITAL_URL = "https://vital.audio/"
+
+# LES PHASES de l'écran Install (installer/phases.py, 2026-11-29) : les mêmes que Windows (platform_windows.phases), une
+# par étape. ⚠ DURÉES NON MESURÉES sur un Mac : celles de la VM Windows 11 (2026-10-24), en attendant la première
+# installation réelle (docs/platforms.md, « macOS — first session on a real Mac ») — l'estimateur se corrige de toute
+# façon sur la vitesse observée. L'étape system attend la fenêtre d'administrateur de macOS : « learn » faux.
+SOUNDS_MB_S = 3.0          # le même départ que Linux et Windows ; le réseau varie du simple au triple
+
+
+def phases(S):
+    sz = sizes(S["src"] or os.path.dirname(os.path.dirname(os.path.abspath(__file__))), S["dir"])
+    mb = sum(sz["packs"].get(p, 0) for p in S["packs"] if p != "di")      # les DI ne sont pas encore publiées
+    gb = f"about {mb / 1024:.1f} GB" if mb >= 1024 else f"about {mb} MB"
+    return [
+        {"id": "source", "step": "source", "label": "Copy golem to its folder", "est": 5},
+        {"id": "system", "step": "system", "label": "macOS permission, then REAPER's plugins", "est": 105, "learn": False},
+        {"id": "bridge", "step": "bridge", "label": "golem itself", "est": 60},
+        {"id": "sounds", "step": "sounds", "label": f"Sounds — {gb}" if mb else "Sounds", "est": round(mb / SOUNDS_MB_S),
+         "learn": False},
+        {"id": "profile", "step": "profile", "label": "golem apps in your Applications folder", "est": 5},
+    ]
 
 
 def default_dir():

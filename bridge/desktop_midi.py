@@ -342,11 +342,55 @@ def _refresh_card_ports(key, driver):
         _CARD_PORTS["busy"] = None
 
 
+# ── macOS (2026-11-29, CODÉ À L'AVEUGLE) : les prises MIDI d'une interface Core Audio portent SON NOM ─────────────
+# CoreMIDI nomme les ports d'une interface USB d'après l'appareil (« Volt 276 », « AudioBox iTwo MIDI In ») et Core Audio
+# nomme le périphérique audio pareil : le lien carte → prises se fait par le NOM, sans PowerShell ni signature. Un nom
+# d'appareil trop court pour être distinctif (moins de 4 caractères) ne rattache rien. À confirmer sur un vrai Mac
+# (docs/platforms.md, « macOS — first session on a real Mac ») : si CoreMIDI nomme autrement, rien n'est écarté — le
+# comportement d'avant.
+def mac_card_ports_from(names, device, interfaces=()):
+    """(ports de `device`, ports des AUTRES interfaces `interfaces`) — {nom casefold} parmi `names` (pur, testable)."""
+    def owned(dev):
+        d = clean(dev or "").casefold()
+        if len(d) < 4:
+            return set()
+        return {clean(n).casefold() for n in names if d in clean(n).casefold()}
+    mine = owned(device)
+    others = set()
+    for i in interfaces or ():
+        if clean(i).casefold() != clean(device or "").casefold():
+            others |= owned(i)
+    return mine, others - mine
+
+
+def _mac_card_ports(names, device=None):
+    """macOS : les ports de la carte active (le périphérique Core Audio que REAPER a ouvert, ou `device` — la NOUVELLE
+    carte d'un appelant qui en change) ; ceux des autres interfaces branchées vont dans _CARD_PORTS["iface"] comme sous
+    Windows. Jamais d'inventaire Core Audio ici (system_profiler, ~1 s) : le dernier relevé caché, s'il existe."""
+    from . import cards, desktop_audio
+    if device is None:
+        device = cards.mac_opened_input() or desktop_audio.configured_coreaudio_input()
+    if not device or device == desktop_audio.DEFAULT_DEVICE:
+        return set()
+    cached = (desktop_audio._CA_CACHE.get("val") or {}).get("details") or {}
+    ifaces = [n for n, d in cached.items() if d.get("transport") in cards.MAC_INTERFACE_TRANSPORTS]
+    mine, others = mac_card_ports_from(names, device, ifaces)
+    _CARD_PORTS["iface"] = others
+    return mine
+
+
 def card_ports(names, driver=None):
-    """Les ports MIDI (parmi les présents) qui appartiennent à la carte son ACTIVE — Windows seulement ; set() sinon.
-    Lent (~3 s, PowerShell/CIM) : caché, relu quand le pilote choisi ou la liste des ports change. Hors de la boucle
-    asyncio (la veille hotplug, les routes synchrones) on attend la réponse ; SUR la boucle on ne bloque jamais — le
-    calcul part en fond et la dernière réponse connue sert (leçon du 2026-11-03 : la boucle saturée)."""
+    """Les ports MIDI (parmi les présents) qui appartiennent à la carte son ACTIVE — Windows et macOS ; set() sinon.
+    Windows : lent (~3 s, PowerShell/CIM) : caché, relu quand le pilote choisi ou la liste des ports change. Hors de la
+    boucle asyncio (la veille hotplug, les routes synchrones) on attend la réponse ; SUR la boucle on ne bloque jamais —
+    le calcul part en fond et la dernière réponse connue sert (leçon du 2026-11-03 : la boucle saturée).
+    macOS : par le nom (_mac_card_ports), immédiat."""
+    if sys.platform == "darwin" and names:
+        try:
+            return _mac_card_ports(names, driver)
+        except Exception as e:
+            log.warning("prises MIDI de la carte illisibles : %s", e)
+            return set()
     if sys.platform != "win32" or not names:
         return set()
     if driver is None:                      # la carte active ; un appelant qui change de carte donne la nouvelle

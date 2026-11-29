@@ -33,6 +33,12 @@ la mesure refuse.
 
     set "PYTHONUTF8=1"& .venv\\Scripts\\python tools\\check-roundtrip.py --out 1 --in 2
 
+macOS (2026-11-29, CODÉ À L'AVEUGLE) : la même chose en Core Audio, par bridge/roundtrip_coreaudio.py, sur le
+périphérique d'entrée de golem (Settings ▸ Audio) ou `--card "<nom du périphérique>"` ; réglages 64x2, 128x2… comme ASIO.
+`golem stop` d'abord. Le Terminal qui la lance doit avoir le droit au micro (Réglages ▸ Confidentialité ▸ Micro).
+
+    .venv/bin/python tools/check-roundtrip.py --out 1 --in 2
+
 DANGER : JOUE DES CLICS sur la sortie choisie. Jamais pendant qu'on joue ; refuse si la carte est tenue (moteur lancé).
 """
 import argparse
@@ -47,26 +53,32 @@ from bridge import roundtrip as RT  # noqa: E402  (le cœur de la mesure, partag
 
 if sys.platform == "win32":
     from bridge import roundtrip_asio as RT  # noqa: E402,F811  (Windows : ASIO, même interface)
+elif sys.platform == "darwin":
+    from bridge import roundtrip_coreaudio as RT  # noqa: E402,F811  (macOS : Core Audio, même interface)
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--card", help="id ALSA, ou sous Windows le nom du pilote ASIO (défaut : la carte active de golem)")
+    ap.add_argument("--card", help="id ALSA, ou le nom du pilote ASIO (Windows) / du périphérique Core Audio (macOS) "
+                                   "(défaut : la carte active de golem)")
     ap.add_argument("--sizes", default=RT.DEFAULT_SIZES, help="réglages buffer×périodes, séparés par des virgules")
     ap.add_argument("--out", type=int, default=2, help="sortie bouclée (1…)")
     ap.add_argument("--in", dest="inp", type=int, default=2, help="entrée bouclée (1…)")
     ap.add_argument("--no-save", action="store_true", help="ne pas ranger dans config/cards/<carte>.json")
     a = ap.parse_args()
     card = a.card
-    win = sys.platform == "win32"
+    win = sys.platform in ("win32", "darwin")          # le pilote ASIO ou le périphérique Core Audio, pas « hw: »
     if not card and win:
         from bridge import desktop_audio
-        card = desktop_audio.settings().get("driver")
+        st = desktop_audio.settings()
+        card = st.get("driver") if sys.platform == "win32" else st.get("input_device")
+        if card == desktop_audio.DEFAULT_DEVICE:
+            card = None
     elif not card:
         from bridge import config as BC
         card = BC.alsa_card()
     if not card:
-        sys.exit("aucune carte active : --card <id ALSA | pilote ASIO>")
+        sys.exit("aucune carte active : --card <id ALSA | pilote ASIO | périphérique Core Audio>")
     if not win:
         with contextlib.suppress(OSError):
             os.sched_setscheduler(0, os.SCHED_FIFO, os.sched_param(70))

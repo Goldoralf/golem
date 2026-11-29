@@ -1,8 +1,11 @@
 # Platforms — Linux, Windows, macOS
 
 > **Status: PARTLY CODED** — Linux is the reference platform. Windows is coded and tested on a
-> virtual machine and on real hardware. macOS is coded but **has never run on a Mac**: every macOS
-> path is proven only by tests with simulated outputs and by an on-demand CI job.
+> virtual machine and on real hardware. macOS was tried **once** on a real Mac (2026-11-04: install, first start,
+> the TCC and "REAPER Preferences" traps fixed then); everything added since — mostly for Windows and Linux — was
+> **ported blind on 2026-11-29** (no Mac at hand): every macOS path is proven only by tests with simulated outputs and
+> by an on-demand CI job. macOS stays **REAPER-only** (the Golem Engine is not ported). The first session on a real Mac
+> follows the ordered checklist in §8.
 
 Related: [`installer.md`](installer.md) (the graphical installer on all three systems),
 [`network.md`](network.md), [`rack-hardware.md`](rack-hardware.md), [`plugins.md`](plugins.md),
@@ -24,6 +27,7 @@ Windows, `~/Library/Application Support/REAPER` on macOS (`GOLEM_REAPER_RESOURCE
 | Plugin formats the core uses | LV2 (NAM LV2, x42 convolver — both compiled by the rack) | VST3 (official NAM `NeuralAmpModeler` 0.7.13 or 0.8.0) | VST3 (same) |
 | REAPER hidden | Virtual X display (Xvfb, `provision/start.sh`) | Win32 window hiding (`provision/desktop_window.py`) | `open -j` + System Events |
 | Launcher | `golem` (`provision/golem`) | `python -m provision.desktop` | `python -m provision.desktop` |
+| Audio engines | REAPER, Golem Engine | REAPER, Golem Engine | REAPER only (`config/engines/ardour.json`: not on macOS) |
 
 ## 2. Installing
 
@@ -107,17 +111,28 @@ the buffer (Volt at 128: 194 / 198 samples): converters and the driver's USB saf
 
 | Feature | Linux | Windows | macOS |
 |---|---|---|---|
-| Installation | ✅ | ✅ (VM and real PC) | ⚠ never run on a Mac |
+| Installation | ✅ | ✅ (VM and real PC) | ⚠ run once on a Mac (2026-11-04); changed since, not rerun |
 | REAPER launched and hidden | ✅ Xvfb | ✅ Win32 | ⚠ `open -j` + System Events; permissions never seen |
 | Sound card | ✅ ALSA | ✅ ASIO, native driver preferred | ⚠ Core Audio, emulated in tests only |
+| Card found at start (configured card absent, one other plugged → adopted, [`gear-registry.md`](gear-registry.md) §4) | coded 2026-11-29 (`monitors._linux_card_auto`) | coded 2026-11-29 (`_win_card_absent`) | ⚠ coded blind 2026-11-29 (`monitors._mac_cards`) |
+| MIDI DIN ports follow the card (`desktop_midi.follow_card`) | by ALSA card | coded 2026-11-29 (driver → device inventory) | ⚠ coded blind 2026-11-29, by CoreMIDI port **name** |
+| Round trip measured with a cable (Soundcard ▸ Measure latency) | ✅ ALSA (`bridge/roundtrip.py`) | ✅ ASIO by the tool; guided session not run ([`latency-windows.md`](latency-windows.md)) | ⚠ coded blind 2026-11-29, Core Audio (`bridge/roundtrip_coreaudio.py`) |
+| Latency split on the Dashboard (buffers + card) | coded 2026-11-29 | coded 2026-11-29 | ⚠ with a cable measurement only (above) |
+| Dropouts reset when a window opens (`/api/system/session-open`) | coded 2026-11-29 | coded 2026-11-29 | ⚠ same launcher code (`provision/desktop.open_window`) |
 | MIDI foot controller and keyboards | ✅ | ✅ (hot-plug → `midi_reinit`) | ⚠ no real device seen |
 | NAM / IR core | ✅ (plugins compiled by the rack) | ✅ parity measured | ⚠ CI render only |
 | sfizz · Vital · AVL Drumkits | ✅ | ✅ installed (sfizz, AVL, Vitalium); see §5 for the catalog | ⚠ installer untested; Vitalium needs Rosetta |
 | guitarix / Calf blocks, Freeze | ✅ | ❌ (§5) | ❌ (§5) |
 | Looper, backing, stem separation | ✅ | ⚠ not in a full test pass | ⚠ never run |
+| Golem Engine (Ardour-based, [`ardour-plan.md`](ardour-plan.md)) | ✅ | ✅ | ❌ not ported (decision 2026-11-29): never offered, never started |
+| System ▸ CPU cores page (`bridge/cpu_cores.py`) | ✅ | coded 2026-11-19 | ❌ "cannot measure the cores on this system yet" |
+| Engine kept off the busy cores (`cpu_tuning`, `win_cores`) | ✅ cores awake, threads pinned | coded 2026-11-29: cores the drivers leave alone | ❌ not applicable: macOS offers no core pinning (thread affinity is only a hint, not honoured on Apple silicon) |
 | NAM capture of a plugin ([`plugin-capture.md`](plugin-capture.md)) | ❌ by design (captures are made on members' computers) | ✅ | ⚠ |
 | Network: station / access point | ✅ | ✅ (mobile hotspot) | ⚠ addresses only; changes refused (501) |
 | Start at boot / login | ✅ systemd + linger | ✅ Startup folder | ⚠ LaunchAgent never loaded |
+| Launcher closes the REAPER golem left open | `provision/golem` (other code) | ✅ WM_CLOSE | ⚠ coded blind 2026-11-29: Apple Event "quit", only when `ps` shows a `sets/` project |
+| Install screen phases | ✅ measured | ✅ measured (VM) | ⚠ coded blind 2026-11-29, Windows' durations |
+| Uninstaller ([`uninstall.md`](uninstall.md)) | ✅ | ⚠ coded | ❌ not coded |
 | REAPER update from the app | ✅ | ✅ (UAC prompt on the PC) | ❌ "not available on macOS yet" (`bridge/reaper_update.py`) |
 | Plugin window ([`plugin-window.md`](plugin-window.md)) | ✅ filmed view | ✅ native window | ⚠ main REAPER window may reappear |
 | CPU boost (Dashboard ⚡) | ✅ governor | ✅ "Performance" power plan | ❌ 501 (`perf_mode`) |
@@ -145,6 +160,23 @@ the buffer (Volt at 128: 194 / 198 samples): converters and the driver's USB saf
   only means a re-scan per capture.
 - **Rig health on macOS:** CPU and RAM come from `host_statistics` / `sysctl` (`bridge/desktop_macos.py`);
   temperature is absent and reported as such.
+- **macOS card switch at start (CODED BLIND 2026-11-29).** The rule is Windows' and Linux's (gear-registry §4). Its
+  inputs are guesses until a Mac confirms them: the interface inventory reads `coreaudio_device_transport` from
+  `system_profiler -json SPAudioDataType` (`desktop_audio._coreaudio_scan`, kept: `usb`, `thunderbolt`, `firewire`,
+  `pci`), and "absent" means REAPER did not open the configured device (`cards.mac_opened_input`) and the inventory does
+  not list it. A device plugged in but not opened never switches. The DIN ports follow by name: a CoreMIDI port belongs
+  to an interface when its name contains the Core Audio device name (`desktop_midi.mac_card_ports_from`, 4 characters at
+  least) — if CoreMIDI names them otherwise, nothing moves and the ports stay listed as USB devices, as before.
+- **macOS cable measurement (CODED BLIND 2026-11-29).** `bridge/roundtrip_coreaudio.py` — the decisions of
+  [`latency-windows.md`](latency-windows.md) with these differences: the card is the Core Audio device golem plays on,
+  and the input and output must be that same device (refused on `<default system devices>` or two devices); PortAudio is
+  asked to set the device to 48 kHz and to the size measured, and to **refuse** a sample-rate converter
+  (`CoreAudioSettings(change_device_parameters=True, fail_if_conversion_required=True)`) — the device may keep 48 kHz
+  afterwards; Core Audio is multi-client, so "busy" only means REAPER is running; results go to
+  `config/cards/coreaudio/<device>.json`. **The microphone permission (TCC)**: without it, Core Audio hands the
+  measuring process pure digital silence instead of an error — the test tone says so in plain words. Which app macOS asks
+  about (Terminal, golem.app, Python) is not known yet. `sounddevice` 0.5.6 is installed on macOS for this (its universal2
+  wheel carries PortAudio with Core Audio).
 
 ## 5. Blocks without a plugin per OS
 
@@ -394,3 +426,95 @@ could only drift. What the drawer adds:
 - What only real hardware proves: sound-card behaviour, MIDI devices, permission prompts, firewall
   prompts, latency and xruns. Report platform results with the machine, OS version, interface and
   driver.
+
+## 8. macOS — first session on a real Mac
+
+> **Status: PROPOSED (2026-11-29)** — the ordered checklist for the day a Mac is at hand. Everything below was coded
+> blind; each step says what to run or click, what to expect, and where to look when it does not happen. Do the steps
+> in order: each one relies on the previous. Report results with the Mac model, macOS version, interface and REAPER
+> version, then update §3 and §4.
+
+**What to bring.** An Apple-silicon Mac on macOS 14 or later, the Apple Command Line Tools and Python 3.12 or 3.13;
+an audio interface with inputs **and** outputs (a Volt, an iTwo); a **second** interface for the card-switch test; one
+jack cable; a MIDI foot controller on the interface's DIN port if it has one; a USB MIDI keyboard.
+
+1. **The suite on the real platform.** In the clone: `python3.12 -m venv .venv && .venv/bin/pip install --require-hashes
+   -r bridge/requirements.lock && .venv/bin/python -m pytest tests -q`. *Expect* everything green (a few Linux-only
+   skips). *If not*: a failure here is a real-platform import or path problem — start with it. The lock now
+   installs `sounddevice` on macOS: `.venv/bin/python -c "import sounddevice as sd; print([h['name'] for h in
+   sd.query_hostapis()])"` must list `Core Audio` (`bridge/requirements.lock`, `bridge/roundtrip_coreaudio.HOSTAPI`).
+2. **The inventory golem reads.** `system_profiler -json SPAudioDataType | python3 -m json.tool | grep -E
+   '_name|transport|device_input|device_output'` with the interface plugged. *Expect* the interface with
+   `coreaudio_device_transport: coreaudio_device_type_usb` (or `…thunderbolt`) and integer input/output counts, the
+   built-in mic as `…builtin`. *If not*: the card list and the start-time switch see nothing — fix
+   `desktop_audio._coreaudio_scan` (transport, counts) and `cards.MAC_INTERFACE_TRANSPORTS`.
+3. **CoreMIDI names.** `.venv/bin/python -c "import rtmidi; print(rtmidi.MidiIn().get_ports(), rtmidi.MidiOut().get_ports())"`.
+   *Expect* the interface's DIN ports to contain its Core Audio name (`Volt 276`, `AudioBox iTwo MIDI In`). *If not*:
+   `desktop_midi.mac_card_ports_from` needs another key (the USB id, `desktop_midi._mac_usb_ids`) — note the real names.
+4. **Install.** Clone outside Desktop, Documents and Downloads (or let the installer copy it: `tcc_protected`), then
+   double-click `install-macos.command`. *Expect* the checks page, an Install screen with five phases
+   (`installer/platform_macos.phases`, durations borrowed from Windows), **one** administrator window, Rosetta asked
+   before PawPaw. Afterwards: REAPER 7.86 in `/Applications`, NAM 0.7.15 with its `.golem-nam-version` witness, AVL
+   Drumkits, sfizz, Vitalium, and 58 `GoleM FX *.vst3` in `~/Library/Audio/Plug-Ins/VST3` (golem-fx 0.8.2,
+   `provision/golem_fx.py`). *If not*: the installer log, `installer/platform_macos.run_elevated`,
+   `provision/macos/install-system.sh`, `provision/macos/pins.json`; Gatekeeper quarantine: `xattr -lr` on the bundle.
+   Write down the real duration of each phase and put them in `platform_macos.phases`.
+5. **Setup's REAPER settings.** In `~/Library/Application Support/REAPER/reaper.ini`: `verchk=0`, the `golem` OSC
+   surface, `coreaudioindevnew` / `coreaudiooutdevnew` set to the default devices' **names** (not
+   `<default system devices>`), 48000 / 256. *If not*: `provision/desktop.configure_ini`, `coreaudio_default_devices`.
+6. **First start** (`golem.app`, or `.venv/bin/python -m provision.desktop start`). *Expect* macOS to ask once for
+   Automation (System Events) so REAPER stays hidden; no "REAPER Preferences" or "New version" modal; the boot screen
+   goes green in under a minute; Settings ▸ System ▸ Audio Engine lists the Golem Engine as unavailable ("Not on macOS
+   yet"). *If not*: `REAPER Preferences` blocking `__startup.lua` shows as "REAPER's golem scripts never started"
+   (`monitors._poll_cards`, `scripts_never_started`); logs in `~/Library/Application Support/REAPER/GoleM/logs/bridge.log`
+   and `presets/.lua-errors.log`; the hiding in `provision/desktop_window.mac_set_reaper_visible`.
+7. **The card as golem sees it.** `curl -s localhost:8770/api/soundcard | python3 -m json.tool`. *Expect* `backend:
+   CoreAudio`, `present: true`, the real input/output counts, a latency. *If not*: the telemetry
+   (`<runtime>/desktop-audio.json`, written by `golem_desktop_audio.lua`), the empty `MODE` workaround
+   (`desktop_audio._with_mode`), `cards.mac_opened_input` (REAPER prefixes `CoreAudio `).
+8. **Choose the interface.** Settings ▸ Gear ▸ Soundcard ▸ Configure CoreAudio…: the interface for input **and** output,
+   128 samples. *Expect* REAPER to quit politely (Apple Event), restart and confirm; the Soundcard page shows the
+   interface; the Dashboard buffer shows 128. *If not*: `desktop_audio._apply_worker` / `_verify_actual`,
+   `desktop_window.request_reaper_close`.
+9. **Sound.** A factory patch with a reverb, guitar in. *Expect* NAM, cab and the golem-fx reverb to sound; Health
+   "Playing is safe". *If not*: `presets/.rig-check.json`, the block's row in `library/catalog/effects-macos.json`
+   (golem-fx is applied before it: `golem_rig.lua apply_golem_fx`).
+10. **Measure the latency.** Soundcard ▸ **Measure latency…**, a cable from output 1 to input 2, direct monitor off,
+    line level. *Expect* "Stop the sound and start" to quit REAPER; **Send a test tone**: macOS may ask for the
+    microphone — note **which app** it names; the tone comes back on input 2 at about −12 dBFS; **Measure**: four rows
+    (64, 128, 256, 512) with a "Core Audio says" column; **Done** restarts REAPER; the Dashboard then shows the measured round
+    trip and "card adds N ms". *If not*: "macOS gave pure silence" = the microphone permission (System Settings ▸
+    Privacy & Security ▸ Microphone); "Core Audio device not found" = the PortAudio name differs from the Core Audio
+    one (`roundtrip_coreaudio._device`); a refusal on every size = `fail_if_conversion_required` (the device cannot run
+    48 kHz, `_settings`); "xrun at frame…" on small sizes = expected below what the Mac holds. Check in Audio MIDI Setup
+    whether the device stayed at 48 kHz after the session and whether REAPER reopened it at its own rate. The same
+    measurement without the screen, golem stopped: `.venv/bin/python tools/check-roundtrip.py --out 1 --in 2` (plays
+    clicks).
+11. **The card found at start.** Stop golem, unplug the interface golem uses, plug **only** the second one, start golem.
+    *Expect* within ~10 s of REAPER answering: the blue "Sound card changed" banner (old → new), REAPER restarted on the
+    new interface, `coreaudioindevnew` rewritten, the log line `cartes : « … » absente, « … » branchée`. Plug the first
+    one back: "Use <first>" is offered, nothing switches by itself. Then, during play, unplug the card: the banner says
+    it, nothing switches. With **two** other interfaces plugged at start: two "Use …" buttons, no switch. *If not*:
+    `monitors._mac_cards`, `_mac_card_absent` (two scans, `here` must not list the configured card),
+    `_mac_card_extras`, `desktop_audio.adopt` / `_mac_adopt_request`.
+12. **MIDI.** Pick the interface's DIN port as the pedalboard port (Soundcard ▸ MIDI IN). *Expect* the interface's own
+    ports **not** listed under USB 1–4; the foot changes scenes. After step 11, `config/midi-ports.json` names the new
+    interface's port (`desktop_midi.follow_card`). Unplug and replug the USB keyboard while REAPER runs: *expect*
+    "REAPER reopened its MIDI devices" in the hot-plug events (`monitors._poll_hotplug`, `midi_reinit`). *If not*:
+    `desktop_midi._mac_card_ports`, REAPER's masks (`desktop_midi.apply_reaper_masks`, `reaper-midihw.ini`).
+13. **A REAPER golem left open.** With golem running, end the bridge alone (`ps -axww -o pid=,args= | grep uvicorn`,
+    then `kill <pid>`), then start golem again. *Expect* "closing the REAPER golem left open" and a normal start. Check
+    that `ps -axww -o pid=,args=` shows REAPER's command line with the `sets/…rpp` project (`open -a … --args` passes
+    it). A REAPER you opened yourself on another project must stop the start with "Close REAPER first". *If not*:
+    `provision/desktop._golem_reaper_pids`, `_mac_golem_reaper_pids`, `_close_leftover_reaper`.
+14. **A new window, a new session.** Close the golem window (golem keeps playing), reopen it from `golem.app`.
+    *Expect* the dropouts counter back at 0 (`provision/desktop.session_open` → `/api/system/session-open`). Without
+    Chrome or Edge golem opens a browser tab, and the counter is not reset (same on Windows).
+15. **Stop and start at login.** ⏻ in the window, then `Stop golem.app`: REAPER quits without a save prompt.
+    `python -m provision.desktop autostart on`, log out and in: golem starts (the LaunchAgent has never been loaded).
+16. **What stays off on macOS** — check each says so instead of failing: CPU boost (501), System ▸ CPU cores ("cannot
+    measure"), REAPER update from the app ("not available on macOS yet"), network changes (501), the Golem Engine.
+
+When a step passes, turn its ⚠ in §3 into ✅ with the date; when it fails, the fix and its test go in the same commit
+as the line of this checklist that found it.
+

@@ -177,6 +177,9 @@ async def _monitor_reaper():
                 asyncio.create_task(_remount_after_restart(pid))
             _seen_reaper = True
         prev_pid = pid
+        if running:
+            with contextlib.suppress(Exception):
+                await asyncio.get_running_loop().run_in_executor(None, _resubscribe_if_deaf)
         await asyncio.sleep(2)
 
 
@@ -229,6 +232,29 @@ async def _engine_crash_restart():
         from . import diag
         diag.intent("reaper", "crash-restart")
     await asyncio.get_running_loop().run_in_executor(None, eng.restart, "crash")
+
+
+_RESUB = {"t": 0.0}
+RESUB_SILENT_S = 20.0
+
+
+def _resubscribe_if_deaf(now=None):
+    """Le Golem Engine tourne, mais plus un message OSC depuis RESUB_SILENT_S : le bridge n'est plus abonné à sa surface
+    (elle oublie ses clients à chaque démarrage, et _engine_started a pu abandonner — il attend la ligne « démarré »
+    dans les 4 derniers Ko de .watch.log, 45 s au plus). 2026-11-29, Windows : plus aucun vumètre d'entrée au bridge
+    — golem croyait le rack inactif pendant qu'on jouait, et le banc CPU a pris le moteur. On se réabonne (idempotent),
+    au plus une fois par RESUB_SILENT_S. Rend vrai si on l'a fait."""
+    from . import app as _app, engine
+    now = time.time() if now is None else now
+    eng = engine.get()
+    if eng.id == "reaper" or not hasattr(eng, "register_surface") or not eng.talking():
+        return False
+    if now - _app.OSC_RX["t"] < RESUB_SILENT_S or now - _RESUB["t"] < RESUB_SILENT_S:
+        return False
+    _RESUB["t"] = now
+    eng.register_surface()
+    log_reaper.warning(f"{eng.id} : aucun retour OSC depuis {RESUB_SILENT_S:.0f} s — réabonnement à sa surface")
+    return True
 
 
 async def _engine_started(pid):

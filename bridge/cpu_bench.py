@@ -567,12 +567,22 @@ def measure_reaper(target, machine, seq):
 
 
 def _restore_if_ours():
-    """Rend le moteur : la sandbox d'avant reposée — seulement si le rig est encore le patch de banc (un rappel au
-    pied pendant le banc a déjà posé ce que la personne veut)."""
+    """Rend le moteur — seulement si le rig est encore le patch de banc (un rappel au pied pendant le banc a déjà posé ce
+    que la personne veut). LE PRESET QUI JOUAIT, pas la sandbox (2026-11-29, Windows) : le banc passe par
+    emit_sandbox_preset sans toucher state.preset_id, et la sandbox du Designer n'est pas forcément ce qui joue — elle
+    portait « Blue Lantern Trio » quand Jazz Box jouait ; le rig restait sur le banc, lane coupée : plus de son. On
+    rappelle state.preset_id / scene_id ; la sandbox seulement si aucun preset n'a été rappelé."""
     from . import recall
-    with contextlib.suppress(Exception):
-        if str(recall._LAST_EMIT.get("pid") or "").endswith(BENCH_DOC_ID):
+    from .state import state
+    if not str(recall._LAST_EMIT.get("pid") or "").endswith(BENCH_DOC_ID):
+        return
+    try:
+        if state.preset_id:
+            recall.do_recall(state.preset_id, state.scene_id or "A")
+        else:
             recall.reapply_sandbox()
+    except Exception as e:                               # jamais en silence : le rack resterait muet sans le dire
+        log.error(f"banc CPU : le patch d'avant n'a pas pu être remis ({e}) — rappeler un preset")
 
 
 # ── l'exécution ──────────────────────────────────────────────────────────────────────────────────────────────────

@@ -27,10 +27,14 @@ preview path, `preview._apply_scene` / `_restore_live`). It runs only when all o
 
 "Used" is the single activity clock of `bridge/activity.py`, written by three sources only: `screen` (any HTTP
 request that modifies something, app middleware), `foot` (a pedalboard message, `foot.py`) and `signal` (an input
-above `activity.SIGNAL` = 0.2 on the normalized OSC meter). The signal source matters: a guitarist playing at home
-without starting a song triggers none of the other guards. The clock lives in memory and starts at bridge launch
-(a freshly restarted rack is not considered idle). `SIGNAL` is a guess to calibrate on the rig: too high and soft
-playing reads as silence, too low and an open mic's hiss holds the rack forever.
+above `activity.SIGNAL` = 0.01, i.e. −40 dBFS, on the normalized OSC meter). The signal source matters: a guitarist
+playing at home without starting a song triggers none of the other guards. The clock lives in memory and starts at
+bridge launch (a freshly restarted rack is not considered idle). `SIGNAL` was 0.2 (−14 dBFS), a guess; **measured on the
+rig (2026-11-29, Windows, iTwo, guitar on input 2)**: normal playing peaks at −22 dBFS (median −27), the inputs' noise
+floor is −84 dBFS. At 0.2 the playing never counted, and the idle CPU bench (`cpu_bench`) took the engine while the
+guitarist played — the lane muted, no sound. Under the Golem Engine the meters also need the bridge subscribed to the
+engine's OSC surface: `monitors._resubscribe_if_deaf` re-subscribes after 20 s without any OSC message (the surface
+forgets its clients at each engine start).
 
 `busy_reason(idle=False)` skips the idle clause; capture-recipe verification uses it because it runs in a separate
 REAPER and does not take the engine ([`plugin-recipes.md`](plugin-recipes.md)).

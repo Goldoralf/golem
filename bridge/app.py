@@ -222,7 +222,13 @@ def _start_queued_broadcast():
 _last_vu_bcast = 0.0
 
 
+# LE DERNIER MESSAGE OSC REÇU du moteur (monitors._resubscribe_if_deaf) : le Golem Engine envoie ses vumètres en continu ;
+# des secondes de silence alors qu'il tourne = le bridge n'est plus abonné à sa surface (2026-11-29)
+OSC_RX = {"t": 0.0}
+
+
 def on_osc(address, args):
+    OSC_RX["t"] = time.time()
     state.set_reaper(True)               # tout message = Reaper est là
     if address.startswith("/track/") and address.endswith("/vu"):
         # /track/<n>/vu -> meter (glow réactif Live). Débit métrique élevé -> broadcast throttlé ~20 Hz.

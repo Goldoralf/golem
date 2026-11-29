@@ -15,9 +15,11 @@ l'horloge part de MAINTENANT — un rack qui vient de redémarrer n'est pas rép
 import threading
 import time
 
-# Vumètre OSC normalisé (1,0 = 0 dBFS). ⚠ À CALIBRER au rig (docs/reamp.md §2) : trop haut, un jeu
-# doux passe pour du silence ; trop bas, le souffle d'un micro ouvert retient le rack pour toujours.
-SIGNAL = 0.2
+# Vumètre OSC normalisé (1,0 = 0 dBFS). Trop haut, un jeu doux passe pour du silence ; trop bas, le souffle d'un micro
+# ouvert retient le rack pour toujours. MESURÉ AU RIG (2026-11-29, Windows, iTwo, guitare sur l'entrée 2) : jeu normal
+# en crête à −22 dBFS (médiane −27), bruit de fond des entrées à −84 dBFS. L'ancien seuil 0,2 (−14 dBFS) n'était jamais
+# atteint : golem croyait le rack inactif pendant qu'on jouait, et le banc CPU a pris le moteur. 0,01 = −40 dBFS.
+SIGNAL = 0.01
 
 _lock = threading.Lock()
 _last = {"t": time.time(), "src": "boot"}

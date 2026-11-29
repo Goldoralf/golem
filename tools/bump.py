@@ -96,7 +96,8 @@ class Plan:
             text = self.fetch(base + "/SHA256SUMS").decode("utf-8", "replace")
         except Exception as e:
             raise Refused(f"cannot read {base}/SHA256SUMS ({e}) — is the release published?") from e
-        return {p[1].lstrip("*"): p[0] for p in (ln.split() for ln in text.splitlines()) if len(p) == 2}
+        # « *./nom » : le sha256sum de MSYS2 (mode binaire, chemin relatif) — la release 9.9-g10 l'a d'abord publié ainsi
+        return {p[1].lstrip("*").removeprefix("./"): p[0] for p in (ln.split() for ln in text.splitlines()) if len(p) == 2}
 
     def buildinfo(self, base):
         try:
@@ -194,8 +195,10 @@ def bump_golem_engine(plan, ver, system="both"):
         asset = "golem-engine-windows-x86_64.tar.gz"
         if asset not in sums:
             if system == "windows":
-                raise Refused(f"golem-engine-{ver}: no Windows asset in the release (it is uploaded by hand from the dev box)")
-            plan.todo.append(f"golem-engine-{ver} has no Windows asset yet: Windows keeps its pin (upload it, then "
+                raise Refused(f"golem-engine-{ver}: no Windows asset in the release (since 9.9-g10 the golem-engine workflow of "
+                              f"golem-binaries builds it; before, it was uploaded by hand from the dev box)")
+            plan.todo.append(f"golem-engine-{ver} has no Windows asset yet: Windows keeps its pin (see the windows job of "
+                             f"golem-binaries' golem-engine workflow, then "
                              f"tools/bump.py golem-engine {ver} --system windows)")
         else:
             sha = plan.download(f"{base}/{asset}", sums[asset], asset)

@@ -1562,6 +1562,22 @@ to end on the dev box with g4). Linux stayed pinned to 9.9-g3 until the Linux pa
     - Measured on the Volt with the NVIDIA GPU on: 64 → 142 late cycles in 10 s, 128 → 1, 256 → 0.
     - g8 also carries the watcher's three ALSA periods (`4c830b1f7`).
     - Windows is pinned to g8 (`provision/windows/pins.json`).
+- **The output stage, and both systems built by CI** (2026-11-29, `golem-engine-9.9-g10`, tag on `912eef9c7`,
+  golem-binaries run 46301792299):
+    - The watcher's output stage ([output-stage.md](output-stage.md): a bus per stereo output pair, the take's limiter
+      bus, trims up to +10 dB, `384dcb151`) and the ALSA period count from `config/golem-engine.json` `periods`
+      (`8634358fc`). Both are Lua: a dev tree runs them without a rebuild (the snapshot's "Here" row no longer turns
+      red for watcher-only commits, `tools/golem_inventory.py`).
+    - **The Windows package is built by CI** for the first time: the `windows` job of golem-binaries'
+      `.github/workflows/golem-engine.yml` runs the hand recipe (`win-build.sh`, `win-lv2-deps.sh`, `bundle.py`, one
+      start on the dummy backend) on a windows-2022 runner, and the release waits for both systems. A clean machine
+      exposed four faults the dev box hid: `rm -rf sfizz` deleted `sfizz.exe` (MSYS2 resolves a missing name to its
+      `.exe`; fixed in `912eef9c7`, the reason for g10 — **g9 was tagged, never released**), the LV2 script ran
+      Python and a compiler that only `win-build.sh` installed, waf picked the runner's MSVC (the job names gcc; the
+      script carries the fix after g10), and MSYS2's `sha256sum` wrote `*./name` into the sums (the job and
+      `tools/bump.py` both handle it now).
+    - Both systems pinned to g10 (`provision/golem_engine.py`, `provision/downloads.sha256`,
+      `provision/windows/pins.json`, through `tools/bump.py`). macOS: still REAPER only ([platforms.md](platforms.md)).
 - **Open**: DSP load at 128
   (55–70 % at 256 for one dual-amp patch: the second NAM, golem-fx, and the engine's own 36 tracks); the Linux pass of
   these changes.

@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """L'écran guidé « Measure latency » (Settings ▸ Gear ▸ Soundcard) : la latence aller-retour mesurée au câble.
 
-Une SÉANCE, une seule à la fois, sur la carte active (Linux, ALSA) :
+Une SÉANCE, une seule à la fois, sur la carte active — Linux (ALSA, bridge/roundtrip.py) ou Windows (le pilote ASIO de
+golem, bridge/roundtrip_asio.py : même interface, buffers « 128x2 », la mesure dans un processus à part) :
   start   -> le moteur est ARRÊTÉ (intention posée : ni la relance après plantage, ni la récupération audio ne le
              relancent pendant la séance) ; la carte est libre.
   level   -> un son de test sur la sortie choisie, la crête reçue par chaque entrée : trouver l'entrée bouclée, régler
@@ -41,9 +42,32 @@ def status():
     return out
 
 
+def _rt():
+    """Le cœur de la mesure de cette plateforme : ALSA (Linux) ou ASIO (Windows). Même interface."""
+    if sys.platform == "win32":
+        from . import roundtrip_asio
+        return roundtrip_asio
+    from . import roundtrip
+    return roundtrip
+
+
+def _dev(card):
+    """Ce que le cœur ouvre : « hw:<id ALSA> » sous Linux, le nom du pilote ASIO sous Windows."""
+    return card if sys.platform == "win32" else f"hw:{card}"
+
+
+def _asio_driver():
+    from . import desktop_audio
+    return desktop_audio.settings().get("driver") or None
+
+
 def _available():
+    if sys.platform == "win32":
+        if not _asio_driver():
+            return False, "No ASIO driver is chosen: Settings ▸ Audio first."
+        return True, None
     if sys.platform != "linux":
-        return False, "Measuring on this computer is not available yet: Linux only for now."
+        return False, "Measuring on this computer is not available yet: Linux and Windows only for now."
     from . import config as C
     if not C.alsa_card():
         return False, "No sound card is active."
@@ -81,13 +105,19 @@ def start():
             raise ValueError("A measurement is already open.")
         from . import config as C
         from . import cards
-        card = C.alsa_card()
+        card = _asio_driver() if sys.platform == "win32" else C.alsa_card()
         rec = cards.known(card) or {}
+        if sys.platform == "win32" and not rec.get("inputs"):
+            # le pilote ne se sonde pas tant que le moteur le tient : les canaux que REAPER a ouverts, en attendant
+            # la sonde faite moteur arrêté (_stop_engine)
+            from . import desktop_audio
+            st = desktop_audio.settings()
+            rec = {**rec, "inputs": st.get("input_last", 1) + 1, "outputs": st.get("output_last", 1) + 1}
         _S.clear()
         _SEQ[0] += 1
         _S.update(_id=_SEQ[0], phase="stopping", card=card, card_name=rec.get("name") or card,
                   inputs=rec.get("inputs"), outputs=rec.get("outputs"), levels=None, results=[], progress=None,
-                  error=None, saved=False)
+                  error=None, saved=False, backend="asio" if sys.platform == "win32" else "alsa")
         _touch()
     threading.Thread(target=_stop_engine, name="latency-stop", daemon=True).start()
     threading.Thread(target=_watchdog, args=(_S["_id"],), name="latency-watchdog", daemon=True).start()
@@ -103,6 +133,8 @@ def _stop_engine():
         if not eng.stop():
             raise RuntimeError("the audio engine did not stop")
         time.sleep(0.5)                                       # la carte se libère
+        if sys.platform == "win32":
+            _asio_free()
         log.info(f"latence : moteur arrêté, carte {_S.get('card')} libre pour la mesure")
         _set(phase="ready")
     except Exception as e:
@@ -111,14 +143,27 @@ def _stop_engine():
         finish()
 
 
+def _asio_free():
+    """Windows : attendre que REAPER / le Golem Engine aient lâché le pilote (8 s au plus), puis lui demander ses
+    vrais canaux (le pilote, pas la plage que REAPER a ouverte)."""
+    from . import roundtrip_asio as RA
+    end = time.time() + 8
+    while RA.held() and time.time() < end:
+        time.sleep(0.3)
+    with contextlib.suppress(Exception):
+        ch = RA.channels(_S["card"])
+        if ch.get("inputs") and ch.get("outputs"):
+            _S.update(inputs=ch["inputs"], outputs=ch["outputs"])
+
+
 def level(out_ch):
     """Un son de test sur `out_ch` ; la crête de chaque entrée. Rend status() quand c'est fini (~3 s)."""
-    from . import roundtrip as RT
+    RT = _rt()
     if _S.get("phase") not in ("ready", "done"):
         raise ValueError("The measurement is not ready.")
     _set(phase="level", out=int(out_ch))
     try:
-        r = RT.levels(f"hw:{_S['card']}", int(out_ch))
+        r = RT.levels(_dev(_S["card"]), int(out_ch))
     except RT.Busy:
         r = {"error": "The sound card is still in use by another program."}
     except (RuntimeError, ValueError) as e:
@@ -129,7 +174,7 @@ def level(out_ch):
 
 def measure(out_ch, in_ch, sizes=None):
     """Lance la mesure en fil séparé ; l'écran suit `progress` et `results`."""
-    from . import roundtrip as RT
+    RT = _rt()
     if _S.get("phase") not in ("ready", "done"):
         raise ValueError("The measurement is not ready.")
     plan = RT.parse_sizes(sizes)
@@ -140,14 +185,14 @@ def measure(out_ch, in_ch, sizes=None):
 
 
 def _run(out_ch, in_ch, plan):
-    from . import roundtrip as RT
+    RT = _rt()
     frames = {}
     try:
         for i, (period, nper) in enumerate(plan):
             if _S.get("phase") != "measuring":
                 return                                        # « Cancel » : finish() relance le moteur
             try:
-                r = RT.measure(f"hw:{_S['card']}", period, nper, out_ch, in_ch)
+                r = RT.measure(_dev(_S["card"]), period, nper, out_ch, in_ch)
             except RT.Busy:
                 raise                                         # la carte tenue : toute la séance s'arrête
             except (RuntimeError, ValueError) as e:
@@ -161,7 +206,11 @@ def _run(out_ch, in_ch, plan):
             _set(progress=[i + 1, len(plan)])
         if _S.get("phase") != "measuring":
             return
-        saved = bool(frames) and RT.save(_S["card"], frames) is not None
+        if sys.platform == "win32":
+            saved = bool(frames) and RT.save(_S["card"], frames, inputs=_S.get("inputs"),
+                                             outputs=_S.get("outputs")) is not None
+        else:
+            saved = bool(frames) and RT.save(_S["card"], frames) is not None
         log.info(f"latence : {len(frames)}/{len(plan)} réglages mesurés propres sur {_S['card']}"
                  + (" — rangés" if saved else ""))
         _set(phase="done", saved=saved,

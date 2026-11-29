@@ -64,6 +64,7 @@ export function LatencyCheck({ onClose, onSaved }) {
   const res = st.results || [];
   const prog = st.progress || [0, 0];
   const message = err || st.error || '';
+  const asio = st.backend === 'asio';               // Windows : ASIO tourne toujours en double tampon, pas de « périodes »
 
   const body = () => {
     if (ph === 'stopping') return html`<div class="lc-wait">⏳ Stopping the sound and freeing the card…</div>`;
@@ -105,11 +106,11 @@ export function LatencyCheck({ onClose, onSaved }) {
       <p class="muted">${prog[0]} / ${prog[1]} settings</p>`;
     return html`
       <table class="lc-tbl">
-        <tr><th>Buffer × periods</th><th>Round trip</th><th>Buffers</th><th>Card</th></tr>
+        <tr><th>${asio ? 'Buffer' : 'Buffer × periods'}</th><th>Round trip</th><th>Buffers</th><th>Card</th>${asio ? html`<th>Driver says</th>` : ''}</tr>
         ${res.map(r => html`<tr class=${cls(r.error && 'lc-x')}>
-          <td>${r.period} × ${r.periods}</td>
-          ${r.error ? html`<td colspan="3">${r.error.startsWith('xrun') ? 'drops out' : esc(r.error)}</td>`
-            : html`<td><b>${r.ms.toFixed(1)} ms</b>${r.clean ? '' : html` <small>uneven</small>`}</td><td>${r.buffer_ms.toFixed(1)}</td><td>${r.card_ms.toFixed(1)}</td>`}
+          <td>${asio ? r.period : `${r.period} × ${r.periods}`}</td>
+          ${r.error ? html`<td colspan=${asio ? 4 : 3}>${r.error.startsWith('xrun') ? 'drops out' : esc(r.error)}</td>`
+            : html`<td><b>${r.ms.toFixed(1)} ms</b>${r.clean ? '' : html` <small>uneven</small>`}</td><td>${r.buffer_ms.toFixed(1)}</td><td>${r.card_ms.toFixed(1)}</td>${asio ? html`<td>${r.declared_ms != null ? r.declared_ms.toFixed(1) : '—'}</td>` : ''}`}
         </tr>`)}
       </table>
       <p class="lc-note">${st.saved ? 'Saved for this card: golem now shows the measured round trip. ' : 'Nothing saved. '}

@@ -14,3 +14,6 @@ numpy==2.5.4
 # 2026-10-15 en simulant l'installation macOS du verrou). 1.23.2 = la dernière qui couvre Intel ET Apple Silicon (macOS 13+).
 onnxruntime==1.31.0; sys_platform != "darwin"
 onnxruntime==1.23.2; sys_platform == "darwin"
+# Windows : la mesure de latence au câble ouvre la carte en ASIO (bridge/roundtrip_asio.py) par PortAudio — la même
+# couche que le Golem Engine sous Windows. La roue embarque sa DLL PortAudio compilée avec ASIO (SD_ENABLE_ASIO=1).
+sounddevice==0.5.6; sys_platform == "win32"

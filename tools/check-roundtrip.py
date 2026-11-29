@@ -26,6 +26,13 @@ ils tombent à la même trame quand la mesure est propre.
 RÉSULTAT RANGÉ dans config/cards/<carte>.json (état local, gitignoré) sous `roundtrip` : {"rate", "frames":
 {"64x3": 442, …}, "at"}. Le bridge s'en sert pour afficher la latence (monitors._read_latency_ms).
 
+WINDOWS (2026-11-29) : la même mesure en ASIO, par bridge/roundtrip_asio.py (PortAudio, dans un processus à part),
+sur le pilote ASIO de golem (Settings ▸ Audio) ou `--card "<nom du pilote>"`. ASIO tourne toujours en double tampon :
+les réglages s'écrivent 64x2, 128x2… (défaut 64/128/256/512). `golem stop` d'abord : REAPER ou le Golem Engine lancés,
+la mesure refuse.
+
+    set "PYTHONUTF8=1"& .venv\\Scripts\\python tools\\check-roundtrip.py --out 1 --in 2
+
 DANGER : JOUE DES CLICS sur la sortie choisie. Jamais pendant qu'on joue ; refuse si la carte est tenue (moteur lancé).
 """
 import argparse
@@ -38,24 +45,39 @@ sys.path.insert(0, ROOT)
 
 from bridge import roundtrip as RT  # noqa: E402  (le cœur de la mesure, partagé avec l'écran guidé)
 
+if sys.platform == "win32":
+    from bridge import roundtrip_asio as RT  # noqa: E402,F811  (Windows : ASIO, même interface)
+
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--card", help="id ALSA (défaut : la carte active de golem)")
+    ap.add_argument("--card", help="id ALSA, ou sous Windows le nom du pilote ASIO (défaut : la carte active de golem)")
     ap.add_argument("--sizes", default=RT.DEFAULT_SIZES, help="réglages buffer×périodes, séparés par des virgules")
     ap.add_argument("--out", type=int, default=2, help="sortie bouclée (1…)")
     ap.add_argument("--in", dest="inp", type=int, default=2, help="entrée bouclée (1…)")
     ap.add_argument("--no-save", action="store_true", help="ne pas ranger dans config/cards/<carte>.json")
     a = ap.parse_args()
     card = a.card
-    if not card:
+    win = sys.platform == "win32"
+    if not card and win:
+        from bridge import desktop_audio
+        card = desktop_audio.settings().get("driver")
+    elif not card:
         from bridge import config as BC
         card = BC.alsa_card()
     if not card:
-        sys.exit("aucune carte active : --card <id ALSA>")
-    with contextlib.suppress(OSError):
-        os.sched_setscheduler(0, os.SCHED_FIFO, os.sched_param(70))
-    dev = f"hw:{card}"
+        sys.exit("aucune carte active : --card <id ALSA | pilote ASIO>")
+    if not win:
+        with contextlib.suppress(OSError):
+            os.sched_setscheduler(0, os.SCHED_FIFO, os.sched_param(70))
+    dev = card if win else f"hw:{card}"
+    n_in = n_out = None
+    if win:
+        try:
+            ch = RT.channels(dev)
+        except RT.Busy as e:
+            sys.exit(f"✗ {dev} est tenu ({e}) : `golem stop`, mesurer, puis `golem desktop`")
+        n_in, n_out = ch.get("inputs"), ch.get("outputs")
     print(f"→ {dev} · sortie {a.out} → entrée {a.inp} · {RT.RATE} Hz")
     frames = {}
     for period, nper in RT.parse_sizes(a.sizes):
@@ -71,12 +93,13 @@ def main():
             print(f"  {period}×{nper} : ✗ {w['error']}")
             continue
         flag = "" if w["clean"] else f"  ⚠ dispersion {r['spread']} trames"
+        said = f" · le pilote déclare {w['declared_ms']:.2f} ms" if w.get("declared_ms") else ""
         print(f"  {period}×{nper} : {w['ms']:5.2f} ms aller-retour ({w['frames']} trames) · tampon {w['buffer_ms']:.2f} ms"
-              f" + carte {w['card_ms']:.2f} ms · {w['clicks']} clics{flag}")
+              f" + carte {w['card_ms']:.2f} ms · {w['clicks']} clics{said}{flag}")
         if w["clean"]:
             frames[w["size"]] = w["frames"]
     if frames and not a.no_save:
-        p = RT.save(card, frames)
+        p = RT.save(card, frames, inputs=n_in, outputs=n_out) if win else RT.save(card, frames)
         print(f"✓ rangé dans {os.path.relpath(p, ROOT)} ({len(frames)} réglages)" if p
               else "· carte sans fiche dans config/cards : résultat non rangé")
 

@@ -94,8 +94,8 @@ def test_refusee_pendant_une_prise_et_hors_linux(lab, monkeypatch):
     with pytest.raises(ValueError, match="take"):
         LC.start()
     monkeypatch.setattr(state, "perf", {})
-    monkeypatch.setattr(sys, "platform", "win32")
-    with pytest.raises(ValueError, match="Linux only"):
+    monkeypatch.setattr(sys, "platform", "darwin")             # Windows mesure en ASIO (test_latency_asio.py)
+    with pytest.raises(ValueError, match="Linux and Windows only"):
         LC.start()
     assert not LC.active()
 

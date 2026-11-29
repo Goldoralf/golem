@@ -745,7 +745,7 @@ function DashboardPanel({ rig, admin, acts }) {
         <div class="dash-buf">
           <div class="dash-buf-head">
             <b>Audio buffer</b>
-            <span class="muted" title=${desktopAudio ? null : LATENCY_WHY[s.latency_source] || null}>${desktopAudio ? 'device latency' : 'round-trip'} — ${desktopAudio ? (latencySource === 'reaper' ? 'REAPER reports' : latencySource === 'driver' ? 'the driver reports' : 'nominal estimate') : s.latency_source === 'measured' ? 'measured with a cable' : s.latency_source === 'estimated' ? 'estimated' : 'buffers only'}: ${lat != null ? html`<b>${desktopAudio ? lat + ' ms' : latencyLabel({ ...s, latency_ms: lat })}</b>` : '—'}${desktopAudio ? '' : ` · xruns ${xr}`}</span>
+            <span class="muted" title=${desktopAudio ? null : LATENCY_WHY[s.latency_source] || null}>${desktopAudio ? 'device latency' : 'round-trip'} — ${desktopAudio ? (latencySource === 'measured' ? 'measured with a cable' : latencySource === 'reaper' ? 'REAPER reports' : latencySource === 'driver' ? 'the driver reports' : 'nominal estimate') : s.latency_source === 'measured' ? 'measured with a cable' : s.latency_source === 'estimated' ? 'estimated' : 'buffers only'}: ${lat != null ? html`<b>${desktopAudio ? lat + ' ms' : latencyLabel({ ...s, latency_ms: lat })}</b>` : '—'}${desktopAudio ? '' : ` · xruns ${xr}`}</span>
           </div>
           <div class="dash-buf-chips">
             ${sizes.map(sz => { const off = !!(okSizes && !okSizes.includes(sz) && sz !== bsize);

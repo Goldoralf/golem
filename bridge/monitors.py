@@ -383,18 +383,46 @@ def latency_table(sizes, rate=48000):
             for sz in sizes}
 
 
+_WIN_LAT = {"measured": False}
+
+
+def _asio_measured(sr, buf, overridden):
+    """Windows : l'aller-retour MESURÉ AU CÂBLE (bridge/roundtrip_asio.py, config/cards/asio/<pilote>.json) au buffer
+    ouvert, ou None. Jamais quand le pilote impose son propre buffer (ce qui tourne n'est pas `buf`)."""
+    if sys.platform != "win32" or overridden or not sr or not buf:
+        return None
+    from . import desktop_audio, roundtrip_asio
+    rt = roundtrip_asio.profile(desktop_audio.settings().get("driver") or "") or {}
+    f = (rt.get("frames") or {}).get(f"{int(buf)}x2") if rt.get("rate") == int(sr) else None
+    return round(f / int(sr) * 1000, 1) if isinstance(f, int) else None
+
+
 def _read_latency_ms():
     """Latence aller-retour (ms) — voir latency_from_hw. Valeur de CONFIG (statique, ne fluctue pas ; c'est xruns
     l'indicateur temps réel). None si le moteur ne tient pas la carte ('closed')."""
     if sys.platform in ("win32", "darwin"):
         # le Golem Engine : la latence que SON pilote déclare (cards.engine_card) — la télémétrie de REAPER est vide
-        # ou périmée quand REAPER ne tourne pas
+        # ou périmée quand REAPER ne tourne pas. Sous Windows, la mesure au câble passe devant quand elle existe pour
+        # ce buffer : le pilote déclare ~2 ms de moins (sans les convertisseurs, Volt 2026-11-25)
         from . import cards
         eng = cards.engine_card()
+        _WIN_LAT["measured"] = False
         if eng is not None:
-            return eng["latency_ms"] if eng["present"] else None
+            if not eng["present"]:
+                return None
+            m = _asio_measured(eng["sample_rate"], eng["buffer"], cards.engine_driver_override(eng))
+            _WIN_LAT["measured"] = m is not None
+            return m if m is not None else eng["latency_ms"]
         from . import desktop_audio
-        return desktop_audio.latency_ms()[0]
+        declared = desktop_audio.latency_ms()[0]
+        if sys.platform == "win32" and declared is not None:
+            actual = desktop_audio._public_actual() or {}
+            with contextlib.suppress(KeyError, TypeError, ValueError):
+                m = _asio_measured(int(actual["SRATE"]), int(actual["BSIZE"]), desktop_audio.driver_override(actual))
+                if m is not None:
+                    _WIN_LAT["measured"] = True
+                    return m
+        return declared
     try:
         card = C.alsa_card()
         hw = {}
@@ -983,6 +1011,8 @@ async def _monitor_audio():
                     metrics = {"platform": sys.platform, "source": eng["latency_source"],
                                "sample_rate": eng["sample_rate"], "buffer_size": eng["buffer"],
                                "driver": None, "xruns_available": False}
+            if _WIN_LAT["measured"] and metrics.get("source"):
+                metrics["source"] = "measured"          # le chiffre affiché vient du câble (_asio_measured)
             if metrics != state.audio_metrics:
                 state.audio_metrics = metrics; changed = True
         if xr is not None and xr != state.xruns:

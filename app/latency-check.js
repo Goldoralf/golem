@@ -86,7 +86,7 @@ export function LatencyCheck({ onClose, onSaved }) {
             <li>Its gain about halfway</li>
             <li>Headphones down: you will hear short clicks</li>
           </ul>
-          <p class="lc-note">The sound stops while golem measures (about a minute), then comes back by itself.</p>
+          <p class="lc-note">The sound stops while golem measures (about a minute). It comes back when you press Done or close this screen — by itself after five minutes if you forget.</p>
         </div>
       </div>`;
     if (step === 'level') return html`

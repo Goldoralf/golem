@@ -1,6 +1,6 @@
 # Windows test of REAPER 7.86 — handoff note (2026-11-27, round 2 on 2026-11-28)
 
-> **Status: TO DO (round 2)** — written on the Linux dev box for the agent session that opens on the Windows dev box
+> **Status: RESULTS IN (round 2, Windows, 2026-11-29)** — written on the Linux dev box for the agent session that opens on the Windows dev box
 > (golem_3, the same PC in dual boot). The agent runs the checks below with the user, **fills in the "Results — round
 > 2" section at the end of this file** (and nothing else), and the Linux session reads it back to decide. Delete this
 > file once its conclusion is copied into `docs/release-checklist.md` or the release record.
@@ -65,31 +65,44 @@ and Python refuses to start).
 > Filled in by the Windows agent. One of `PASS`, `FAIL`, `NOT RUN` per check, then what was seen (versions, log lines,
 > what the card said, what the user heard). Short and factual: no "I think".
 
-- Date and time (local):
-- golem commit on this box (`git log -1 --oneline`):
-- 2024 key available (3a) or not (3b):
-- Copy of the current key made in 3a (path):
+- Date and time (local): 2026-11-29, 15:00–15:10
+- golem commit on this box (`git log -1 --oneline`): `77cd3d31` (contains `08da8299`)
+- 2024 key available (3a) or not (3b): the user has it somewhere, but **chose not to run 3a/3b**: « on s'en fout des problèmes de licence de REAPER, c'est pas à nous de gérer leur problème »
+- Copy of the current key made in 3a (path): none (3a not run)
 
 | # | Result | What was seen |
 |---|---|---|
-| 1 | | |
-| 2 | | |
-| 3a / 3b | | |
-| 4 | | |
-| 5 | | |
-| 6 | | |
+| 1 | PASS | `GET /api/system/reaper-update`: installed 7.86 = pinned, `up-to-date`, versions 7.86 (active) and 7.27 offered; `license: registered`; `/api/system/reaper-license`: registered. Current key `%APPDATA%\REAPER\reaper-license.rk` 560 bytes (2026-11-27). The 2024 key (363 bytes) is no longer in that folder |
+| 2 | PASS (mechanics) · **7.27 runs in EVALUATION with the current key** | « Use 7.27 » from the screen, one UAC prompt. Log: `✓ REAPER 7.86 → 7.27 (7.86 kept next to it)`, `✓ engine 7.27 is up — set loaded, OSC link alive`. Card: installed 7.27, `update-available`. But `license: evaluation` (user: « il n'accepte pas la clé »). The key file was rewritten at the switch (same 560 bytes). So the keys are not interchangeable in **either** direction on this box: the 2024 key works on 7.27 only, the current key on 7.86 only. The card gave no warning before « Use 7.27 ». The user does not want golem to handle REAPER's licence problems |
+| 3a / 3b | NOT RUN | User's decision (see above) |
+| 4 | PASS | « Update engine to 7.86 » from the screen, one UAC prompt. Log: `✓ downloaded reaper786_x64-install.exe`, `✓ sha256 verified against the pinned release`, `→ keeping REAPER 7.27 next to it`, `✓ REAPER 7.27 → 7.86`, `✓ engine 7.86 is up — set loaded, OSC link alive — license kept`. Card: `up-to-date`, `license: registered`, no warning |
+| 5 | PASS (file only) | `%LOCALAPPDATA%\GoleM\runtime\reaper-update-last.json` = `{"ok": true, "from": "7.27", "to": "7.86", "rolled_back": false, "validated": true, "running": "7.86"}`, matches what runs. The bridge was not restarted after check 4, so the card after a restart was not seen |
+| 6 | PASS for sound · crackles (not caused by the update) | Jazz Box plays. Crackles heard all session long, before and after the switches, under REAPER and the Golem Engine. Not in the recordings: a click detector finds nothing systematic in the DI, the processed track or Mix.wav of three REAPER takes (`recordings/perf-20261129-1406…1408`), and REAPER counts no xrun. So they are born after REAPER, on the way out (ASIO driver / USB / system DPC; the NVIDIA GPU is enabled again by the user's choice). See `docs/windows-test-2026-11-28.md` check 4 |
 
-**Log excerpt** (card log, check 3a or the output of 3b):
+**Log excerpt** (card log, check 4):
 
 ```
+⏳ downloading REAPER 7.86…
+✓ downloaded reaper786_x64-install.exe
+✓ sha256 verified against the pinned release
+⏳ stopping audio engine (project saved)…
+✓ project saved
+✓ audio engine stopped
+⏳ Windows asks for permission on the PC screen — approve it there
+→ sha256 OK (pinned)
+→ keeping REAPER 7.27 next to it
+✓ REAPER 7.27 → 7.86
+✅ system step done
+⏳ restarting audio engine…
+⏳ verifying (engine boots + rig link alive)…
+✓ engine 7.86 is up — set loaded, OSC link alive — license kept
 ```
 
 **Anything else noticed** (even outside the checks):
 
--
+- Going back to 7.27 with a current-generation key puts REAPER in evaluation (check 2). Golem does not warn before « Use 7.27 ». The user's position: REAPER licences are Cockos's problem, not golem's.
 
-**Verdict of the Windows agent** — one of: `GO` (7.86 and the rollback fix can ship for Windows) · `NO-GO` (say which
-check) · `GO WITH RESERVE` (say what):
+**Verdict of the Windows agent** — `GO WITH RESERVE`: 7.86 installs, switches both ways and restarts cleanly with one UAC prompt each time, and the result is persisted. The rollback fix itself (forced close after 20 s, 3a/3b) was **not exercised** by the user's choice.
 
 ## Sending it back
 

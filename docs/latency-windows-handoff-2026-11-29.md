@@ -166,6 +166,33 @@ Two periods on Linux = ASIO's double buffer: the rows compare directly.
 - Caveat for the article: one PC, one card, one day each; the Linux measurement used raw ALSA with `snd_usb_audio
   lowlatency=Y`, the Windows one PortAudio/ASIO with safe mode off.
 
+### 6b. A second Linux machine — golem-57, Ubuntu test laptop, iTwo (relayed by another session, 2026-11-29)
+
+`main` at `77cd3d31`, card iTwo, ALSA, 48 kHz, loopback out 2 → in 2, `bridge/roundtrip.py` (10 clicks per setting).
+Run 1 at 15:41 from the guided screen; run 2 up to 512 through `/api/latency-check`.
+
+| Size | Run 1 | Run 2 |
+|---|---|---|
+| 64x2 | xrun (playback) | xrun (playback) |
+| 64x3 | refused (prefill: Broken pipe) | xrun (capture) |
+| 96x2 / 96x3 | xrun / xrun | xrun / xrun |
+| 128x2 / 128x3 | xrun / xrun | xrun / xrun |
+| 192x2 | — | xrun |
+| 192x3 | — | **13.06 ms** (627 fr: buffer 12.0 + card 1.06) |
+| 256x2 | **11.6 ms** (557 fr: 10.67 + 0.94) | xrun at frame 269312 (~5.6 s) |
+| 256x3 | **17.06 ms** (819 fr: 16.0 + 1.06) | **17.06 ms** (819 fr, identical) |
+| 384x2 / 384x3 | — | 16.94 / 25.06 ms |
+| 512x2 / 512x3 | — | 22.27 / 32.94 ms |
+
+- **The iTwo's own share is constant, 0.94–1.06 ms** (the Volt: 3–5 ms on Linux, a non-constant remainder on Windows):
+  for the article, the card matters as much as the buffer.
+- Nothing ≤ 128 is clean on that laptop; 256x2 clean once, xrun once; 192x3 is the lowest clean setting in run 2.
+- **`saved: false` both times, silently**: config/cards/ does not exist on that machine, so `roundtrip.save()` returns
+  None and the screen shows results that are never kept (`monitors.latency_from_hw` has nothing to show). Same root
+  as the Windows case (no card record on a machine where the registry never wrote one); on Windows the measurement now
+  has its own file (`config/cards/asio/`). For the Linux session to decide: create the record, or store aside.
+- Run 1 closed by the 5-minute idle watchdog (Done not pressed), run 2 by `/finish`; the engine restarted both times.
+
 ## 7. What the screen shows now (both OSes)
 
 - **Linux** (since 2026-11-28): the playback buffer actually opened + the card's measured share; "9.2 ms" measured,

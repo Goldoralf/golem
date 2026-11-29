@@ -1,6 +1,6 @@
 # Latency measured with a cable on Windows — handoff note (2026-11-29)
 
-> **Status: TO READ** — written on the Windows dev box for the agent session on the Linux dev box (the same PC, dual
+> **Status: TO READ** (guided session run under REAPER and the Golem Engine, §8) — written on the Windows dev box for the agent session on the Linux dev box (the same PC, dual
 > boot). Two uses: (1) the Linux session reviews what was coded on Windows; (2) it is the **source material for a
 > golem.fm Workshop article** on latency, so everything is noted here, figures and dead ends included. Delete this file
 > once the article is written and its durable parts are in [`latency-windows.md`](latency-windows.md) and
@@ -200,6 +200,36 @@ Read back from `GET /api/latency-check` and `GET /api/state`.
   « ASIO Universal Audio Volt »). Before: REAPER reported 12.2 ms; the driver alone declares 11.33 ms.
 - **Bug found on the 1024 × 600 screenshot** and fixed the same day: the Mode page listed the Volt twice (§3, storage).
   After the fix the running bridge (old code, no `--reload`) fell back to REAPER's 12.2 ms until restarted.
+
+### 8b. Under the Golem Engine (13:05–13:08)
+
+Switched REAPER → Golem Engine through `POST /api/engine` (≈ 26 s, Jazz Box remounted), buffer 256. Before the
+session the top bar already said **13.7 ms `measured`**: the Golem Engine's buffer (`.engine-status.json`) finds the
+measurement taken with REAPER stopped — same driver, same size.
+
+- **First run: nothing came back** (input 2 at −80.8 dBFS, input 1 −59.3): the cable had been unplugged in the meantime.
+  The run was scripted through the API and went on to measure despite the bad level (the screen disables « Measure »
+  in that case); four « no return » lines, **nothing saved**, the good figures kept. The session still stopped the
+  engine (card free in 6 s) and restarted it.
+- **Second run, cable back**: level −16.2 dBFS on input 2, all four sizes clean, saved:
+
+| Buffer | Golem Engine session | REAPER session (12:55) | Tool (12:51) | The driver declares |
+|---|---|---|---|---|
+| 64 | 6.54 ms (314) | 6.67 (320) | 6.69 (321) | 4.33 |
+| 128 | 8.90 ms (427) | 9.12 (438, uneven) | 9.02 (433) | 6.67 |
+| 256 | 13.83 ms (664) | 13.67 (656) | 13.69 (657) | 11.33 |
+| 512 | 23.15 ms (1111) | 22.92 (1100) | 23.12 (1110) | 20.67 |
+
+- **Run-to-run, the same size varies by up to ~11 frames (0.23 ms)** between two openings of the driver, while the ten
+  clicks of one run agree to the frame. Each opening of the ASIO stream lands on a slightly different offset. For the
+  article: quote « about 9 ms at 128 », not 9.02.
+- **Restart**: engine back, top bar **13.8 ms `measured`** (one 3 s tick said `driver` right after the restart: the
+  engine status was not fresh yet when the latency was read). Cosmetic.
+- **Xruns under the Golem Engine at 256 after the restart**: the engine counted 2 → 4 in 20 s, DSP peaks 79–84 % on
+  Jazz Box (2026-11-25 after the GPU fix: 42 %). **The NVIDIA RTX 4070 is enabled again** in Device Manager
+  (`Get-PnpDevice -Class Display`: Status OK) — on 2026-11-25 disabling it removed the 5.5 ms DPCs that made the engine
+  crackle. Not a latency-measurement issue. **The user keeps the GPU enabled** (decision 2026-11-29): xruns under
+  the Golem Engine at small buffers are expected on this box while it is on.
 
 ## 9. Pitfalls met (for the doc and the article)
 

@@ -12,7 +12,7 @@
   "platforms": {
     "linux": {"available": true, "requires": {"env": "GOLEM_ENGINE_DIR", "default": ["~/golem-engine", "~/opt/golem-engine"], "file": "golem/engine/run.sh", "reason": "Golem Engine is not built on this machine"}},
     "win32": {"available": true, "requires": {"env": "GOLEM_ENGINE_DIR", "default": ["~/golem-engine", "~/opt/golem-engine"], "file": "golem/engine/run.py", "reason": "Golem Engine is not installed on this machine"}},
-    "darwin": {"available": false, "reason": "Linux only for now"}
+    "darwin": {"available": false, "reason": "Not on macOS yet: Linux and Windows only"}
   },
   "summary": "Free, nothing to buy. Plays golem's presets, scenes, takes, backing, looper and drums. Younger than REAPER: no plugin windows yet.",
   "capabilities": {

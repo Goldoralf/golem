@@ -15,8 +15,8 @@ journal affiché (2026-10-23 : l'écran montrait la trace brute du shell — les
                                            31 min prévues à 1,85 Mo/s, 11 réelles à ~5 Mo/s — le réseau varie du simple
                                            au triple d'un jour à l'autre)
 
-Une étape sans marqueur ouvre sa première phase dès qu'elle démarre. Une plateforme sans PHASES (Windows et macOS
-aujourd'hui) a une phase par étape, sans estimation : l'écran montre alors le temps écoulé, pas un décompte.
+Une étape sans marqueur ouvre sa première phase dès qu'elle démarre. Une plateforme sans phases()
+a une phase par étape, sans estimation : l'écran montre alors le temps écoulé, pas un décompte.
 
 L'ESTIMATION : chaque phase a sa durée mesurée (VM Ubuntu 24.04, 6 cœurs, 2026-10-23 — install complète 28 min) ;
 l'estimateur la corrige par la VITESSE observée sur les phases finies (réel / prévu), bornée, et seulement quand

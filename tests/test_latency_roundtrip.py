@@ -35,3 +35,25 @@ def test_le_tableau_des_pastilles(monkeypatch):
     monkeypatch.setitem(monitors._LAT, "nper", 3)
     t = monitors.latency_table([64, 96, 128])
     assert t[64] == [9.2, "measured"] and t[96][1] == "estimated" and t[128] == [11.2, "measured"]
+
+
+def test_sans_fiche_la_carte_est_inscrite_puis_la_mesure_rangee(tmp_path, monkeypatch):
+    # iTwo, portable de test, 2026-11-29 : pas de config/cards/iTwo.json, saved false, la mesure perdue en silence
+    import json
+    from bridge import cards, roundtrip
+    monkeypatch.setattr(cards, "CARDS_DIR", str(tmp_path / "cards"))
+    monkeypatch.setattr(cards, "probe", lambda cid: {"id": cid, "name": "iTwo", "inputs": 2, "outputs": 2,
+                                                       "probed": True})
+    path = roundtrip.save("iTwo", {"256x3": 819})
+    doc = json.load(open(path))
+    assert doc["name"] == "iTwo" and doc["probed"] is True
+    assert doc["roundtrip"]["rate"] == 48000 and doc["roundtrip"]["frames"] == {"256x3": 819}
+    assert json.load(open(roundtrip.save("iTwo", {"192x3": 627})))["roundtrip"]["frames"] == {"256x3": 819, "192x3": 627}
+
+
+def test_sans_fiche_et_carte_absente_rien_n_est_pose(tmp_path, monkeypatch):
+    from bridge import cards, roundtrip
+    monkeypatch.setattr(cards, "CARDS_DIR", str(tmp_path / "cards"))
+    monkeypatch.setattr(cards, "probe", lambda cid: None)
+    assert roundtrip.save("iTwo", {"256x3": 819}) is None
+    assert not (tmp_path / "cards").exists()

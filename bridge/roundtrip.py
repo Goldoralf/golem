@@ -225,14 +225,19 @@ def parse_sizes(spec):
 
 def save(card, frames, rate=RATE):
     """Range les réglages PROPRES dans config/cards/<carte>.json `roundtrip` (état local) ; le bridge s'en sert pour
-    afficher la latence (monitors.latency_from_hw). Rend le chemin, ou None si la carte n'a pas de fiche."""
+    afficher la latence (monitors.latency_from_hw). Rend le chemin, ou None si la carte n'a pas de fiche et ne se sonde
+    pas. Pas de fiche : la carte est inscrite au registre d'abord (cards.remember) — comme les pilotes ASIO sous
+    Windows (config/cards/asio/), la mesure ne se perd plus en silence (iTwo, portable de test, 2026-11-29 : saved
+    false, rien rangé). Une fiche réduite à `roundtrip` n'est pas posée : le registre attend une carte sondée."""
     from . import cards
     path = cards._path(card)
     try:
         with open(path, encoding="utf-8") as f:
             doc = json.load(f)
     except (OSError, ValueError):
-        return None
+        doc = cards.remember(card)
+        if not doc:
+            return None
     prev = ((doc.get("roundtrip") or {}).get("frames") or {}) if (doc.get("roundtrip") or {}).get("rate") == rate else {}
     doc["roundtrip"] = {"rate": rate, "frames": {**prev, **frames}, "at": time.strftime("%Y-%m-%d %H:%M")}
     tmp = path + ".tmp"

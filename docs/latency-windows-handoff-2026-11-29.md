@@ -193,6 +193,31 @@ Run 1 at 15:41 from the guided screen; run 2 up to 512 through `/api/latency-che
   has its own file (`config/cards/asio/`). For the Linux session to decide: create the record, or store aside.
 - Run 1 closed by the 5-minute idle watchdog (Done not pressed), run 2 by `/finish`; the engine restarted both times.
 
+### 6c. The iTwo on Windows — same dev PC (2026-11-29, 17:07)
+
+The Volt unplugged and a PreSonus AudioBox USB iTwo plugged in: golem found it **by itself** at start (driver
+« AudioBox ASIO Driver », see `docs/gear-registry.md` §4) and switched the Golem Engine to it. Guided session from the
+screen, cable out 2 → in 2, level −33.9 dBFS on input 2 (just in range), 48 kHz:
+
+| Buffer | iTwo, measured | The driver declares | Volt, measured (§4) |
+|---|---|---|---|
+| 64 | **4.40 ms** (211 fr) | 4.38 | 6.69 |
+| 128 | 6.73 ms (323 fr, uneven, not saved) | 6.71 | 9.02 |
+| 256 | 11.40 ms (547 fr, uneven, not saved) | 11.38 | 13.69 |
+| 512 | **20.73 ms** (995 fr) | 20.71 | 23.12 |
+
+- **The PreSonus driver declares the truth** (within 0.02 ms); the Volt's driver declares ~2.3 ms short.
+- **The iTwo is ~2.3 ms faster than the Volt at every buffer**: the Volt's undeclared share.
+- **At 512 the round trip is shorter than two buffers** (20.73 < 21.33 ms): the "two buffers + card" split does not
+  hold for this driver; only the total is meaningful.
+- **Same as the iTwo on Linux** (§6b, another laptop): 256x2 = 11.6 ms there, 11.40 here.
+- 128 and 256 came out uneven (spread > 2 frames): only 64 and 512 are stored
+  (`config/cards/asio/AudioBox_ASIO_Driver.json`). After the session the top bar showed **20.7 ms `measured`** at 512.
+- **Playable on this PC**: the user plays without crackles at **512**, i.e. **20.7 ms** round trip. Below, the Windows
+  scheduling stalls of this box (10–25 ms, measured by loopback the same day: core parking on the ASUS "Performance"
+  plan; pinning the audio thread to a parked core gave 0 glitch at 256) are heard. For the article: the card would
+  allow 4.4 ms; this Windows install does not.
+
 ## 7. What the screen shows now (both OSes)
 
 - **Linux** (since 2026-11-28): the playback buffer actually opened + the card's measured share; "9.2 ms" measured,

@@ -529,10 +529,17 @@ def _f_perf(st):
     from . import routes_system as RS
     ps = RS.perf_status(getattr(st, "mode", None))
     src = "cpufreq governor · config/perf.json"
+    # Windows : les cœurs du moteur (bridge/win_cores.py) — dits, sinon un réglage qui supprime les craquements resterait
+    # invisible, et un CPU imposé à la main oublié
+    cores = ""
+    with contextlib.suppress(Exception):
+        w = ((ps.get("cpu") or {}).get("windows") or {})
+        if w.get("cpus"):
+            cores = f" · audio on CPU {', '.join(map(str, w['cpus']))}, away from driver interrupts"
     if not ps["available"]:
-        return _fact("perf", "Performance mode", "ok", "not available on this computer", src)
+        return _fact("perf", "Performance mode", "ok", "not available on this computer" + cores, src)
     if ps["on"]:
-        return _fact("perf", "Performance mode", "ok", f"on — {ps['reason']}" if ps["wanted"] else "on", src)
+        return _fact("perf", "Performance mode", "ok", (f"on — {ps['reason']}" if ps["wanted"] else "on") + cores, src)
     fix = {"label": "Dashboard →", "go": "system/sys"}
     if ps["wanted"]:
         return _fact("perf", "Performance mode", "warn", "off although golem is running — the processor is saving power: "

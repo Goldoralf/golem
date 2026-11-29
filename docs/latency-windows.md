@@ -61,3 +61,26 @@ both times):
 
 1. Run the guided session from the screen, under REAPER and under the Golem Engine: it stops and restarts the engine
    cleanly; the top bar then shows the measured figure (source `measured`).
+
+## Crackles: the engine on the cores the drivers leave alone (CODED 2026-11-29)
+
+On the dev laptop (i9-13900H, ROG Zephyrus M16, NVIDIA RTX 4070 enabled by the user's choice), crackles at 512 under
+both engines, while the card, USB and ASIO driver were cleared by a loopback test (0 glitch once the audio thread ran on
+a quiet core). LatencyMon: `nvlddmkm.sys` 610.62 holds a core up to **5.35 ms** in DPC, always the same cores (0, 4, 6,
+8); CPUs 1-3 and 9-11 are nearly clean. The Golem Engine restricted to CPUs 2, 3, 10, 11: **0 crackle in 2 min** (3-4
+before). Tried and worse: every core but 4-7 (CPU 8 is DPC-heavy, E-cores slow); core parking disabled (5 to 10 times
+more dropouts — reverted).
+
+`bridge/win_cores.py`, called by `cpu_tuning.tick` on Windows, without admin rights:
+
+- topology from `GetLogicalProcessorInformationEx` (physical cores, efficiency class: P-cores on a hybrid CPU);
+- DPC + interrupt time per CPU **cumulated since Windows started** (`NtQuerySystemInformation`, language-independent):
+  a few seconds' sample misses a spike every 15 s, the cumulative does not;
+- the **2 fast physical cores** with the least of it, both logical threads each — never all fast cores;
+- `SetProcessAffinityMask` on the engine process, re-applied to each new engine process.
+
+**One choice per Windows start**, kept in `config/perf.json` `win_audio_cores` with the boot time: the audio driver's own
+DPC follows the engine, so cores it played on would "load" and be fled at the next golem start. Settings in
+`config/perf.json`: `pin_audio_threads: false` turns it off; `audio_cpus: [2, 3, 10, 11]` imposes the CPUs. Health's
+"Performance mode" line names the cores. Not done: a re-choice when the engine's late cycles come back (next start only).
+

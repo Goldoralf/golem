@@ -213,7 +213,9 @@ screen, cable out 2 → in 2, level −33.9 dBFS on input 2 (just in range), 48 
 - **Same as the iTwo on Linux** (§6b, another laptop): 256x2 = 11.6 ms there, 11.40 here.
 - 128 and 256 came out uneven (spread > 2 frames): only 64 and 512 are stored
   (`config/cards/asio/AudioBox_ASIO_Driver.json`). After the session the top bar showed **20.7 ms `measured`** at 512.
-- **Playable on this PC**: the user plays without crackles at **512**, i.e. **20.7 ms** round trip. Below, the Windows
+- **Playable on this PC**: first reported crackle-free at **512** (20.7 ms) — **wrong**: 3-4 crackles every 2 minutes at
+  512 too. Solved the same evening by running the engine on the cores the NVIDIA driver leaves alone (CPUs 2, 3, 10, 11:
+  0 crackle in 2 min), now automatic (`docs/latency-windows.md`, last section). Originally: Below, the Windows
   scheduling stalls of this box (10–25 ms, measured by loopback the same day: core parking on the ASUS "Performance"
   plan; pinning the audio thread to a parked core gave 0 glitch at 256) are heard. For the article: the card would
   allow 4.4 ms; this Windows install does not.

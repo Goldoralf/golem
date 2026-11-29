@@ -220,7 +220,13 @@ def unpin_engine(pid):
 
 # ── le tour, appelé avec le mode performance ──────────────────────────────────────────────────────────────────────
 def tick(want, engine_pid):
-    """`want` : golem veut le mode performance (routes_system.wants_boost). Linux seulement."""
+    """`want` : golem veut le mode performance (routes_system.wants_boost). Linux ; Windows : le moteur sur les cœurs que
+    les pilotes laissent tranquilles (bridge/win_cores.py) — quel que soit `want` : les DPC d'un pilote ne s'arrêtent
+    pas sur batterie."""
+    if sys.platform == "win32":
+        from . import win_cores
+        win_cores.tick(engine_pid)
+        return status()
     if not sys.platform.startswith("linux"):
         return status()
     cfg = _cfg()
@@ -237,6 +243,10 @@ def tick(want, engine_pid):
 
 def status():
     deny = [n for n, lat, off in idle_states() if _wake["us"] is not None and lat > _wake["us"]]
-    return {"awake": {"held": _wake["fd"] is not None, "us": _wake["us"], "denied_states": deny,
-                      "available": os.path.exists(DEV), "writable": os.access(DEV, os.W_OK)},
-            "threads": {"cpus": _pin["cpus"], "pinned": _pin["pinned"], "hybrid": hybrid()}}
+    out = {"awake": {"held": _wake["fd"] is not None, "us": _wake["us"], "denied_states": deny,
+                     "available": os.path.exists(DEV), "writable": os.access(DEV, os.W_OK)},
+           "threads": {"cpus": _pin["cpus"], "pinned": _pin["pinned"], "hybrid": hybrid()}}
+    if sys.platform == "win32":
+        from . import win_cores
+        out["windows"] = win_cores.status()
+    return out

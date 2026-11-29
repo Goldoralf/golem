@@ -611,6 +611,13 @@ async def cards_adopt(body: dict):
             return {"ok": True, "card": cid, "apply": apply}
         except (OSError, ValueError, RuntimeError) as e:
             return JSONResponse({"error": str(e)}, status_code=409)
+    return await adopt_alsa(cid)
+
+
+async def adopt_alsa(cid, why="settings"):
+    """Linux : jouer sur la carte ALSA `cid` (le corps de POST /api/cards/adopt, appelé aussi par la bascule de
+    démarrage, monitors._linux_card_auto). Rend le dict de la route, ou une JSONResponse d'erreur."""
+    from . import cards as cards_mod
     d = cards_mod.remember(cid)                              # probe + registre (descriptor sauvé)
     if d is None:
         return JSONResponse({"error": f"card {cid!r} not connected"}, status_code=404)
@@ -634,6 +641,12 @@ async def cards_adopt(body: dict):
     if port:
         io["midi_out"] = port
     store._write_json_atomic(io_path, io)     # l'identité de la carte son : jamais tronquée
+    # LA CARTE D'ENTRÉES SUIT (2026-11-29) : state.inputmap restait celle de l'ancienne carte — la page Soundcard
+    # montrait les rôles de la Volt sur l'iTwo, et as_preset/bind_input liaient contre elle (comme desktop_audio, Windows)
+    with contextlib.suppress(Exception):
+        from . import inputmap
+        state.inputmap = inputmap.current()
+        state.touch()
     # les ports MIDI suivent la carte : on oublie les caches (Whammy) et on rebranche le pied
     with contextlib.suppress(Exception):
         from . import midi_out
@@ -684,7 +697,28 @@ async def cards_adopt(body: dict):
     except Exception as e:
         log_cards.warning(f"recall du mode à la carte non appliqué : {e}")
 
-    _restart_reaper_async(after_dead=write_ini, why="settings")
+    # LE GOLEM ENGINE SE RELANCE LUI AUSSI (2026-11-29) : seul REAPER était relancé (start.sh, qui laisse un moteur
+    # ouvert tel quel) — la carte changée, le moteur restait sur l'ancienne, ou arrêté sur « carte introuvable », et
+    # l'écran de chargement restait figé. Le moteur relit la carte à son lancement (engine/ardour.launch_target).
+    try:
+        from . import engines
+        on_engine = engines.current() == "ardour"
+    except Exception:
+        on_engine = False
+    if on_engine:
+        def run():
+            if not _rack_reaper_pids():                      # REAPER fermé : l'ini peut s'écrire tout de suite
+                write_ini()                                  # (la carte reste la bonne si on revient à REAPER)
+            from . import boot_progress, engine
+            with contextlib.suppress(Exception):
+                boot_progress.reset("restart")               # l'écran de chargement suit le nouveau démarrage
+            try:
+                engine.get().restart(why)
+            except Exception as e:
+                log_cards.error(f"⚠ Golem Engine non relancé après le changement de carte ({e})")
+        threading.Thread(target=run, name="card-adopt-engine", daemon=True).start()
+    else:
+        _restart_reaper_async(after_dead=write_ini, why=why)
     return {"ok": True, "card": d, "restarting": True, "mode": switched}
 
 

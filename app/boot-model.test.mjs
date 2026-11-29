@@ -125,6 +125,11 @@ test('carte absente : le moteur dit laquelle, sans « Restart » inutile ; la ba
   const other = bootRows({ ...base, cards: { active: 'Universal Audio Volt', active_present: false,
     candidates: [{ id: 'MOTU Pro Audio', name: 'MOTU Pro Audio' }] } }).rows.find(r => r.id === 'reaper');
   assert.match(other.text, /pick another card below/);
+  // « below » : les cartes se choisissent SUR l'écran de chargement (il remplace l'app et son bandeau « Use … »)
+  const picks = bootRows({ ...base, cards: { active: 'V276', active_name: 'Universal Audio Volt 276', active_present: false,
+    candidates: [{ id: 'iTwo', name: 'PreSonus AudioBox iTwo' }] } }).rows.find(r => r.id === 'audio').picks;
+  assert.deepEqual(picks, [{ id: 'iTwo', name: 'PreSonus AudioBox iTwo' }]);
+  assert.deepEqual(gone.find(r => r.id === 'audio').picks, []);
   const sw = bootRows({ ...base, cards: { active: 'AudioBox ASIO Driver', active_present: null,
     switched: { from: 'Universal Audio Volt', to: 'AudioBox ASIO Driver' } } }).rows.find(r => r.id === 'reaper');
   assert.equal(sw.state, 'on');

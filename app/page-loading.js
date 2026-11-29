@@ -18,6 +18,8 @@ export function LoadingPage({ rig, linkLost, onSkip }) {
     setBusy(a);
     try {
       if (a === 'restart') await post('/api/system/reaper-restart', {});
+      // une autre carte branchée : golem la prend (le moteur se relance dessus, l'écran suit le nouveau démarrage)
+      if (a.startsWith('use:')) await post('/api/cards/adopt', { id: a.slice(4) });
       // régler golem.fm / TONE3000 : Settings ▸ Connect ; la licence REAPER : Settings ▸ About ▸ REAPER — l'écran s'efface
       if (a === 'setup') { onSkip(); go(row.id === 'lic' ? 'system/about/reaper' : row.id === 't3k' ? 'system/connect/tone3000' : 'system/connect/golemfm'); }
     } catch (e) { /* l'état WebSocket dira la suite */ }
@@ -34,7 +36,10 @@ export function LoadingPage({ rig, linkLost, onSkip }) {
           <span class="d">${DOT[row.state] || ''}</span>
           <span class="n">${row.name}</span>
           <span class="t" title=${row.text}>${row.text}</span>
-          ${row.state === 'late' && row.actions && row.actions.length ? html`<span class="acts">
+          ${row.picks && row.picks.length ? html`<span class="acts">
+            ${row.picks.map(c => html`<button class="p" disabled=${!!busy} title="play on this card — the engine restarts on it (~10 s), the other card's setup is kept"
+              onClick=${() => act(row, 'use:' + c.id)}>${busy === 'use:' + c.id ? 'Switching…' : 'Use ' + c.name}</button>`)}</span>`
+          : row.state === 'late' && row.actions && row.actions.length ? html`<span class="acts">
             ${row.actions.map(a => html`<button class=${a === 'wait' ? '' : 'p'} disabled=${!!busy} onClick=${() => act(row, a)}>${busy === a ? '…' : label[a]}</button>`)}</span>`
             : html`<span class="ms">${row.ms}</span>`}
         </div>`)}

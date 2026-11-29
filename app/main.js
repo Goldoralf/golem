@@ -181,9 +181,9 @@ function CardMissing({ cards }) {
     return html`<div class="cm-banner cm-info" role="status">
       <span class="cm-title cm-fold" onClick=${() => setFolded(true)}>${sw ? 'Sound card changed' : 'Sound card back'}</span>
       <span class="cm-hint">${sw ? html`<b>${sw.from}</b> is not plugged in: golem plays on <b>${sw.to}</b>.` : ''}
-        ${back ? html` <b>${back}</b> is plugged in again.` : ''}</span>
+        ${back ? html` <b>${cards.back_name || back}</b> is plugged in again.` : ''}</span>
       ${back ? html`<button class="cm-switch" disabled=${!!busy} title="switch the engine back to this card — the engine restarts (~10 s)"
-        onClick=${() => adopt(back)}>${busy === back ? 'Switching…' : 'Use ' + back}</button>` : ''}
+        onClick=${() => adopt(back)}>${busy === back ? 'Switching…' : 'Use ' + (cards.back_name || back)}</button>` : ''}
       <button class="an-close" aria-label="Close" onClick=${() => setFolded(true)}>✕</button>
     </div>`;
   }

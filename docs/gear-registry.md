@@ -72,6 +72,11 @@ Whammy follows) → reset MIDI output caches and rebind the foot reader → rest
 quit). `audio_reset` is not enough to change device. MIDI masks are not touched here:
 `provision/reaper-ini-setup.py` computes them before each engine start.
 
+Under the **Golem Engine** on Linux (CODED 2026-11-29), `routes_system.adopt_alsa` restarts the engine itself instead of
+REAPER (`provision/start.sh` leaves a running engine as it is), writing `reaper.ini` right away when REAPER is not
+running, and refreshes `state.inputmap` to the new card's input map. The engine reads its card **at each launch**
+(`engine/ardour.launch_target`): it used to be read once when the bridge was imported, so a restart reopened the old card.
+
 Windows: the card is an ASIO driver; macOS: a Core Audio device — adoption goes through
 `desktop_audio.start_apply()`. On Windows, `desktop_audio.adopt(driver)` wraps it (CODED 2026-11-29): the chosen MIDI DIN
 ports follow the card **before** the settings are written (`desktop_midi.follow_card`: a chosen port that is gone moves
@@ -104,7 +109,7 @@ descriptor is removed, the probed one keeps `alias` and `merged_from`. One card,
 The screen says it; **during play** the rack never switches by itself. A gig output silently moving to another card
 is worse than a visible silence.
 
-**Except at start, on Windows (decision 2026-11-29, CODED).** When the configured card has not been seen present since
+**Except at start, on Windows and Linux (decision 2026-11-29, CODED; Linux the same evening).** When the configured card has not been seen present since
 the bridge started (a fresh install, a card swapped between two sessions) and **exactly one** other card is plugged in,
 golem adopts it by itself and says so (`state.cards.switched` → a blue "Sound card changed" banner); several → one
 "Use …" button each; none chosen at all (`asio_driver_name` empty) → the same. The previous card plugged in again is
@@ -114,6 +119,9 @@ carte introuvable pour « X »`, `monitors._engine_missing_card`) — probing th
 make that start fail — and REAPER's telemetry plus a probe of the driver it did not open for REAPER. The boot screen
 names the missing card instead of "OSC silent" (`app/boot-model.mjs`), Health turns the sound card red, and the MIDI
 DIN ports that are gone are said (`desktop_midi.din_missing`).
+On **Linux** the same rule lives in `monitors._linux_card_auto`: absence is read from `/proc/asound`, and it must be
+seen on two scans in a row (~6 s), because a USB card enumerates in several steps. The loading screen, which replaces
+the whole app and so hides the "Use …" banner, shows one "Use <card>" button per candidate on its Sound card row.
 
 - `monitors._poll_cards()` (every ~3 s) publishes `state.cards` with `active_present` and
   `active_name`.

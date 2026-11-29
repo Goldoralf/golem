@@ -130,10 +130,20 @@ def card_buffer():
     return None
 
 
-# la carte de golem en ALSA par défaut ; sans carte connue (un banc, une machine neuve) : le pilote factice, sans son
-DEVICE = os.environ.get("GOLEM_ENGINE_DEVICE", card_device() or "")
-BACKEND = os.environ.get("GOLEM_ENGINE_BACKEND", ("PortAudio (default)" if sys.platform == "win32" else "ALSA")
-                         if DEVICE else "None (Dummy)")
+# LA CARTE EST RELUE À CHAQUE LANCEMENT (2026-11-29). C'étaient deux constantes lues à l'import du bridge : la carte
+# changée (« Use iTwo », la bascule de démarrage), le moteur relancé par le bridge rouvrait l'ANCIENNE carte, absente,
+# et s'arrêtait encore sur « carte introuvable » — l'écran de chargement restait figé. None = suivre la carte de golem
+# (card_device) ; une valeur (GOLEM_ENGINE_DEVICE / _BACKEND, ou un banc qui les pose : tools/check-engine-ardour.py)
+# l'épingle. Sans carte connue (un banc, une machine neuve) : le pilote factice, sans son.
+DEVICE = os.environ.get("GOLEM_ENGINE_DEVICE")
+BACKEND = os.environ.get("GOLEM_ENGINE_BACKEND")
+
+
+def launch_target():
+    """(backend, carte) avec lesquels lancer le moteur MAINTENANT : l'épinglé s'il y en a un, sinon la carte active."""
+    dev = DEVICE if DEVICE is not None else (card_device() or "")
+    backend = BACKEND or (("PortAudio (default)" if sys.platform == "win32" else "ALSA") if dev else "None (Dummy)")
+    return backend, dev
 # la session vit DANS golem (sets/, état local comme sets/golem-set.rpp) : rien hors de l'install
 SESSION_DIR = os.environ.get("GOLEM_ENGINE_SESSION", os.path.join(C.ROOT, "sets", "golem-engine"))
 RUN_LOG = os.environ.get("GOLEM_ENGINE_LOG") or os.path.join("/tmp" if os.path.isdir("/tmp") else __import__("tempfile").gettempdir(),
@@ -863,13 +873,14 @@ class ArdourEngine(EngineAdapter):
         # 2026-11-23 : fenêtre noire « ardour9-lua.exe » au premier démarrage, golem-engine.log vide).
         detach = {"creationflags": 0x08000000 | 0x00000200} if sys.platform == "win32" else {"start_new_session": True}
         env = dict(os.environ)
-        buf = card_buffer() if DEVICE else None
+        backend, device = launch_target()
+        buf = card_buffer() if device else None
         if buf:
             env["GOLEM_ENGINE_BUFFER"] = str(buf)              # le buffer de la carte (Windows : Settings ▸ Audio)
         shim = mlock_shim()
         if shim:
             env["LD_PRELOAD"] = shim                            # le moteur ne part jamais en swap (provision/golem-mlock.c)
-        subprocess.Popen([*cmd, C.ROOT, SESSION_DIR, BACKEND, DEVICE], stdout=logf, stderr=subprocess.STDOUT, env=env,
+        subprocess.Popen([*cmd, C.ROOT, SESSION_DIR, backend, device], stdout=logf, stderr=subprocess.STDOUT, env=env,
                          **detach)
         return {"ok": True, "restarting": True}
 

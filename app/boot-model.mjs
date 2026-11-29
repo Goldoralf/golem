@@ -57,7 +57,10 @@ export const bootRows = (st, extra) => {
   else if (osc != null) { s3 = 'on'; t3 = 'opening ' + card + buf + '…'; ms3 = fmt(now);
     if (now - osc > dl.audio + (extra.audio || 0)) { s3 = 'late'; t3 = card + (a.why ? ' — ' + a.why : ' is not answering (' + Math.round(now - osc) + ' s)'); } }
   if (au == null && cardGone && !cards.switched) { s3 = 'late'; t3 = cardName + ' is not plugged in'; }
-  rows.push({ id: 'audio', name: 'Sound card', state: s3, text: t3, ms: ms3, actions: s3 === 'late' && !cardGone ? ['restart', 'wait'] : [] });
+  // LES CARTES À PRENDRE, SUR L'ÉCRAN DE CHARGEMENT (2026-11-29) : il remplace toute l'app, bandeau « Use … » compris —
+  // la ligne du dessus disait « pick another card below » et rien ne se choisissait : le démarrage restait figé.
+  const picks = au == null && cardGone && !cards.switched ? (cards.candidates || []).map(c => ({ id: c.id, name: c.name || c.id })) : [];
+  rows.push({ id: 'audio', name: 'Sound card', state: s3, text: t3, ms: ms3, actions: s3 === 'late' && !cardGone ? ['restart', 'wait'] : [], picks });
   // 4. MIDI : dit, jamais déploré
   const mi = since(boot, 'midi'), m = st.midi || {}, pb = st.pedalboard || {};
   let s4 = 'wait', t4 = 'pedalboard, keyboards — after the sound card', ms4 = '';

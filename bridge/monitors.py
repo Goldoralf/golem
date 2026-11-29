@@ -1411,6 +1411,50 @@ def _win_card_extras(driver, present):
     return out
 
 
+# ── Linux : la même bascule de démarrage (2026-11-29) ──────────────────────────────────────────────────────────────
+# La Volt rangée, l'iTwo branchée, golem relancé : le Golem Engine s'arrêtait sur « carte introuvable », et l'écran de
+# chargement (qui remplace toute l'app) disait « pick another card below » sans rien proposer — le musicien restait
+# bloqué. Même règle que Windows (_win_card_absent) : au démarrage seulement, la carte configurée jamais vue depuis le
+# départ du bridge et UNE seule autre carte branchée -> golem la prend et le dit ; l'ancienne revenue est proposée.
+# Deux relevés de suite (6 s) : une carte USB s'énumère en plusieurs temps, l'absence d'un instant n'en est pas une.
+_LINUX_CARD = {"tried": set(), "back": None, "switched": None, "seen_present": False, "absent_scans": 0}
+
+
+async def _linux_card_auto(cur):
+    """Les champs ajoutés à state.cards sous Linux (`switched`, `back`, `back_name`), et la bascule elle-même."""
+    st, out = _LINUX_CARD, {}
+    active, present = cur.get("active") or "", cur.get("active_present")
+    if present:
+        st["seen_present"], st["absent_scans"] = True, 0
+    else:
+        st["absent_scans"] += 1
+    cands = cur.get("candidates") or []
+    if (active and present is False and not st["seen_present"] and st["absent_scans"] >= 2 and len(cands) == 1
+            and (active, cands[0]["id"]) not in st["tried"]):
+        to = cands[0]
+        st["tried"].add((active, to["id"]))
+        try:
+            from .routes_system import adopt_alsa
+            r = await adopt_alsa(to["id"], why="card-auto")
+            if not (isinstance(r, dict) and r.get("ok")):
+                raise RuntimeError(getattr(r, "body", b"").decode("utf-8", "replace") or "refused")
+            st.update(back=active, switched={"from": cur.get("active_name") or active, "to": to["name"],
+                                             "to_id": to["id"], "at": time.time()})
+            log_audio.warning(f"cartes : « {active} » absente, « {to['id']} » branchée — golem joue sur « {to['id']} »")
+        except Exception as e:
+            log_audio.warning(f"cartes : bascule vers « {to['id']} » impossible ({e})")
+    sw = st.get("switched")
+    if sw and sw["to_id"] == active and time.time() - sw["at"] < CARD_SWITCH_SHOWN_S:
+        out["switched"] = {"from": sw["from"], "to": sw["to"]}
+    back = st.get("back")
+    if back and back == active and present:
+        st["back"] = None                                   # revenu sur l'ancienne (et elle joue) : plus rien à proposer
+    elif present and back and any(c["id"] == back for c in cands):
+        out["back"] = back
+        out["back_name"] = next((k.get("name") for k in cur.get("known") or [] if k["id"] == back), back)
+    return out
+
+
 async def _poll_cards():
     """Détection des cartes son (gear-registry É2) à 3 s : publie l'active + les CANDIDATES au
     switch (connectées, non actives, non ignorées) -> bannière de la page Soundcard."""
@@ -1581,6 +1625,8 @@ async def _poll_cards():
             except Exception:
                 return None
         cur = await loop.run_in_executor(None, _scan)
+        if cur is not None:
+            cur.update(await _linux_card_auto(cur))
         if cur is not None and cur != last:
             last = cur
             state.cards = cur

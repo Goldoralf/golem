@@ -1,6 +1,6 @@
 # Windows test of the output stage — handoff note (2026-11-28)
 
-> **Status: TO DO** — written on the Linux dev box for the agent session that opens on the Windows dev box (golem_3,
+> **Status: RESULTS IN (Windows, 2026-11-29)** — written on the Linux dev box for the agent session that opens on the Windows dev box (golem_3,
 > the same PC in dual boot). The agent runs the checks below with the user, **fills in the "Results" section at the end
 > of this file** (and nothing else), and the Linux session reads it back to decide. Delete this file once its conclusion
 > is copied into `docs/output-stage.md` §13 or the release record.
@@ -89,23 +89,29 @@ Find which engine build golem would use: Settings ▸ About ▸ Golem Engine, or
 > Filled in by the Windows agent. One of `PASS`, `FAIL`, `NOT RUN` per check, then what was seen (versions, log lines,
 > what the screen said, what the user heard). Short and factual: no "I think".
 
-- Date and time (local):
-- golem commit on this box (`git log -1 --oneline`):
-- Golem Engine build used (dev tree and commit, or installed package version):
-- Card and buffer:
+- Date and time (local): 2026-11-29, 13:20–14:15
+- golem commit on this box (`git log -1 --oneline`): `642646c1` (contains `e332fdaf`)
+- Golem Engine build used (dev tree and commit, or installed package version): installed package 9.9-g8 (`~\opt\golem-engine`), no dev tree
+- Card and buffer: UA Volt 276, ASIO « Universal Audio Volt » (safe mode off), 48 kHz, 256
 
 | # | Result | What was seen |
 |---|---|---|
-| 1 | | |
-| 2 | | |
-| 3 | | |
-| 4 | | |
-| 5 | | |
-| 6 | | |
-| 7 | | |
-| 8 | | |
-| 9 | | |
-| 10 | | |
-| 11 | | |
-| 12 | | |
-| 13 | | |
+| 1 | PASS | `presets\.output-stage.json` exists (written by the bridge at start); `%APPDATA%\REAPER\Effects\golem\golem_bus.jsfx` and `Scripts\golem\golem_outstage.lua` present (copied 11:52) |
+| 2 | PASS (seen by FX listing, not by the log) | The recall after the engine switch printed only `étage de sortie : « Sandbox #Input 2 » -> « golem Out 1-2 »`: the guitar track was `REUSE (sig identique)` and the stage tracks already existed, so the `+ …` creation lines were not in this (overwritten) log. Read instead with `fxparams` (read-only): **golem Out 1-2** = `__os_eq` (bypassed), `__os_comp` (bypassed), `__os_pre` (golem_bus, role Pre), `__os_lim` (active: **GoleM FX Limiter**, Threshold −1.00, Release 80, Lookahead Off, Style Clean), `__os_post` (active); **golem Reverb 1-2** = `__os_reverb` (bypassed); **golem Delay 1-2** = `__os_delay` (bypassed); **Recording** = `__os_reclim` (active). `.output-stage.json`: limiter `VST3: GoleM FX Limiter (GoleM)` — **no `golem_safety` fallback**. All stage FX `pdc=0`, pins 2 in / 2 out (no ` (mono)` problem) |
+| 3 | PASS | `tools\check-routing.py`: « les sends portent ce qu'ils doivent ». Section 5: `golem Out 1-2` has a HWOUT, on a channel that exists (stereo base 1, card 2 outputs). Tool display bug (not a routing fault): `check()` prints the failure detail even on success — the line reads « ✓ … au moins une sortie hardware (HWOUT) — aucune — la piste est muette aux baffles » |
+| 4 | PASS for latency · crackles present, not caused by the stage | No added latency: every stage FX reports `pdc=0`. The top bar moved from 12.2 ms (REAPER's declared figure) to 13.8 ms, but only because the cable measurement now replaces the declared figure (`docs/latency-windows.md`), not because of the stage. **Crackles heard from the start of the session**, with reverb/delay off as well as on (user: « ça craque depuis le début », « ce n'est pas dû à la reverb ou au delay »). REAPER `AUDIO_XRUN_TIME = 0`, bridge xruns 0 throughout. Context: the NVIDIA RTX 4070 is enabled again (the user keeps it on); the guitar's rechargeable battery was found flat earlier in the same session (no sound until replaced). Click heard (used in check 8) |
+| 5 | PASS | Screenshot 1024 × 600 (headless Chrome, writes to `/api/` blocked, none attempted): rack bar under the strips — ROOM EQ off, COMP off, **LIMIT lit (−1 dB, GR 0.0)**, REVERB off, DELAY off, then DIM −20 / MONO / MUTE ALL; header switch Mix / Reverb sends / Delay sends; no page scroll (600/600), no console error |
+| 6 | PASS | First attempt confused the patch's reverb stomp (SW6) with the stage reverb: no `POST /api/mixer/rack` in the log, `__os_reverb` still bypassed — worth a UI note (two « reverb » switches). Then REVERB ▸ Hall ▸ On: `__os_reverb` active (Hall, decay 2.40 s, size 35), return −10 dB, sends −12 dB. User: reverb heard, faders purple, Click « stays dry ». Off: « ça coupe bien », `__os_reverb` bypassed again |
+| 7 | PASS | User: Dim, Mono, Mute all each on then off, as expected. After: `.output-stage.json` `dim: false`, `mono: false`; `__os_pre` Mono (momentary) = Off |
+| 8 | PASS | Click alone at +10 did not reach the threshold (bus peak −1.5 dBFS, GR 0: correct). Guitar +10 and Click +10, played loud: `.bus.json` `gr` up to **5.00 dB**, `busy` 0.68, `warn: true`; bus peak capped at **−1.0 dBFS**. User: LEDs lit, « Limiter working often » shown, no harsh distortion. Two snags on the way: the first « click at +10 » never reached the bridge (no `POST /api/mixer`), and the click was off (`click.on: false`) |
+| 9 | PASS | Three takes (mode `tracks_di`, Mix.wav 24-bit): `perf-20261129-140637` (faders 0, reverb on): Mix = guitar track × 1.00 + a residual **23 dB below**, **L/R decorrelated (−0.12)** = the stereo reverb (send −12 + return −10). `perf-20261129-140800` (user's, **click on at +10**) and `-140849` (guitar +10): `ffmpeg volumedetect` **max_volume = −1.0 dB** on Mix.wav (guitar track −6.8 / −5.4 dBFS: without the take limiter the mix would exceed 0 dBFS). **Click not in the take**: a fold at the click period (375 ms) shows no salience in Mix (1.3), same as the guitar track (1.3) and a control period (1.3) |
+| 10 | PASS (no cost measured) | REAPER process CPU over 5 s (`TotalProcessorTime`): reverb and delay off 30–36 % of one core; reverb on ~29 %; both on 30 %. No difference above the measurement noise. Crackles: see check 4 — present before and independent of the aux |
+| 11 | NOT RUN | The box runs the installed Golem Engine package 9.9-g8, which does not have the output stage; no dev tree (`~\golem-engine`). Not patched by hand, as asked |
+| 12 | NOT RUN | Same reason |
+| 13 | NOT RUN | Same reason |
+
+**Also found during the run (for the Linux session):**
+
+- `reaper/Scripts/golem_apply.lua` `peaks_dump`: `Track_GetPeakHoldDB` is multiplied by **20**; REAPER returns dB × 0.01, so it should be × 100 (a silent track reads « −30 » = −1.5 × 20, i.e. −150 dB). It misled the limiter reading once (a bus at −1.5 dBFS read as « −0.3 »). The instantaneous `Track_GetPeakInfo` values were right.
+- `check-silence.py` read **−150 dBFS** on the guitar track with a flat guitar battery: the track peak is post-FX and Jazz Box's gate (−62 dB) closes. A digital zero there does not prove the driver delivers zeros.
+- Under the Golem Engine (earlier, latency session), engine xruns at 256 with DSP peaks ~80 % on Jazz Box: GPU enabled, see `docs/latency-windows-handoff-2026-11-29.md` §8b.

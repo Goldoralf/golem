@@ -31,7 +31,9 @@ os.environ.setdefault("GOLEM_ENGINE", "reaper")
 _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 _GUARDED = ("presets/.perfsrc.json", "config/recorder.json", "config/compo.json", "config/click.json",
             "config/io.json", "config/string-calib.json", "config/vst-knobs.json", "config/vst-trials.json",
-            "presets/.output-stage.json", "config/output-presets.json")
+            "presets/.output-stage.json", "config/output-presets.json",
+            # les prises DIN choisies (bridge/desktop_midi.py) : un test de la bascule de carte les a réécrites (2026-11-29)
+            "config/midi-ports.json")
 
 
 def _snapshot():

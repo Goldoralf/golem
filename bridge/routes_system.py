@@ -586,17 +586,13 @@ async def cards_adopt(body: dict):
     cid = (body.get("id") or "").strip()
     if sys.platform == "win32":
         from . import desktop_audio
-        current = desktop_audio.settings()
-        if cid not in current["drivers"]:
-            return JSONResponse({"error": "Choose an installed ASIO driver"}, status_code=400)
-        request = {key: current[key] for key in ("sample_rate", "sample_rate_use", "buffer_size",
-                                                  "buffer_size_use")}
-        request.update(driver=cid, input_first=0, input_last=1,
-                       output_first=0, output_last=1)
         try:
-            apply = desktop_audio.start_apply(request)
+            # hors de la boucle : adopt lit les prises MIDI de la nouvelle carte (PowerShell, ~3 s)
+            apply = await asyncio.to_thread(desktop_audio.adopt, cid)   # REAPER rouvert, ou le Golem Engine relancé
             return {"ok": True, "card": cid, "apply": apply}
-        except (OSError, ValueError, RuntimeError) as e:
+        except ValueError as e:
+            return JSONResponse({"error": str(e)}, status_code=400)
+        except (OSError, RuntimeError) as e:
             return JSONResponse({"error": str(e)}, status_code=409)
     if sys.platform == "darwin":
         # macOS : la carte = un périphérique Core Audio ; sa sortie suit quand elle en a une (une
@@ -901,14 +897,18 @@ def soundcard():
         mports = desktop_midi.ports()
         din_in, din_out = desktop_midi.din_port("in"), desktop_midi.din_port("out")
         reader = _foot._READER
+        in_present = any(desktop_midi.same(p, din_in) for p in mports["in"]) if din_in else False
+        out_present = any(desktop_midi.same(p, din_out) for p in mports["out"]) if din_out else False
+        # ACTIF SUPPOSE PRÉSENT (2026-11-29) : la Volt débranchée, le lecteur du pied et la sortie MIDI gardaient leur
+        # dernier état — l'écran mettait MIDI IN / OUT au vert sur « Volt 276 », absente
         midi = {"present": bool(mports["in"] or mports["out"]),
-                "in_active": bool(reader is not None and getattr(reader, "_native_connected", None)
-                                  and reader._native_connected.is_set()),
-                "out_active": bool(_mout._RT.get("name")),
+                "in_active": in_present and bool(reader is not None and getattr(reader, "_native_connected", None)
+                                                 and reader._native_connected.is_set()),
+                "out_active": out_present and bool(_mout._RT.get("name")),
                 "in_port": din_in, "out_port": din_out,
                 "in_source": desktop_midi.din_source("in"), "out_source": desktop_midi.din_source("out"),
-                "in_present": any(desktop_midi.same(p, din_in) for p in mports["in"]) if din_in else False,
-                "out_present": any(desktop_midi.same(p, din_out) for p in mports["out"]) if din_out else False,
+                "in_present": in_present,
+                "out_present": out_present,
                 "ports": mports,
                 "restart_needed": desktop_midi.masks_pending(C.reaper_resource_dir())}
         bound = devices.bindings()

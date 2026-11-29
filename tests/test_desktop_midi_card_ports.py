@@ -74,3 +74,24 @@ def test_sur_la_boucle_asyncio_card_ports_ne_bloque_jamais(monkeypatch):
 def test_hors_windows_card_ports_ne_fait_rien(monkeypatch):
     monkeypatch.setattr(M.sys, "platform", "linux")
     assert M.card_ports(["AudioBox iTwo MIDI In"]) == set()
+
+
+def test_les_prises_d_une_autre_interface_branchee_ne_sont_pas_des_controleurs():
+    # 2026-11-29 : la Volt configurée (absente), l'iTwo branchée — « AudioBox iTwo MIDI In/Out » s'affichaient comme deux
+    # contrôleurs inconnus à calibrer. Une interface à pilote de fabricant est écartée, active ou non ; le module de
+    # batterie (pilote Microsoft) et le clavier restent.
+    assert M.interface_ports_from(INV) == {"audiobox itwo midi in", "audiobox itwo midi out"}
+    assert M.interface_ports_from({**INV, "signer": 'CN="Universal Audio, Inc."'}) == {"audiobox itwo midi in",
+                                                                                      "audiobox itwo midi out"}
+    assert M.interface_ports_from({**INV, "audio": []}) == set()
+    assert M.interface_ports_from(None) == set()
+
+
+def test_usb_ecarte_les_prises_d_une_interface_qui_n_est_pas_la_carte_active(monkeypatch):
+    monkeypatch.setattr(M, "ports", lambda: {"in": ["AudioBox iTwo MIDI In", "MPK Mini Mk II", "Nitro Max"],
+                                             "out": ["AudioBox iTwo MIDI Out", "Nitro Max"]})
+    monkeypatch.setattr(M, "card_ports", lambda names: set())                  # la carte active est une autre (Volt)
+    monkeypatch.setattr(M, "_CARD_PORTS", {"key": None, "val": set(), "iface": M.interface_ports_from(INV), "busy": None})
+    monkeypatch.setattr(M, "usb_ids", lambda names: {})
+    monkeypatch.setattr(M, "_is_din", lambda n: False)
+    assert [d["name"] for d in M.usb_devices()] == ["MPK Mini Mk II", "Nitro Max"]

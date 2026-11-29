@@ -112,6 +112,17 @@ def _f_audio(st):
     if lat is not None:
         bits.append(f"{float(lat):.1f} ms")
     src = "audio_metrics · .clock.json"
+    # LA CARTE CONFIGURÉE EST DÉBRANCHÉE (2026-11-29) : le moteur arrêté sur « carte introuvable », la santé disait
+    # « Playing is safe. 2 things to look at » — le son « waits for the engine », le moteur « not answering ». Pas de
+    # carte, pas de son : c'est rouge, et on nomme la carte et le geste (bridge/monitors.py, state.cards).
+    cards = getattr(st, "cards", None) or {}
+    if cards.get("active_present") is False:
+        gone = cards.get("active_name") or cards.get("active") or ""
+        others = [c.get("name") or c.get("id") for c in cards.get("candidates") or []]
+        text = (f"{gone} is not plugged in — no sound" if gone else "no sound card is chosen — no sound")
+        text += (f" · plugged in: {', '.join(others)}" if others else " · plug it in")
+        return _fact("audio", "Sound card", "bad", text, "state.cards",
+                     fix={"label": "Soundcard →", "go": "system/gear/sound"})
     if a.get("ok") is True:
         return _fact("audio", "Sound card", "ok", " · ".join(bits), src)
     if a.get("ok") is False:

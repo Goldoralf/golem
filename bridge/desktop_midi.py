@@ -122,6 +122,38 @@ def set_din_port(kind, name):
     return d
 
 
+def din_missing():
+    """[(kind, port)] des prises DIN CHOISIES qui ne sont plus présentes (2026-11-29 : la Volt débranchée, le pédalier
+    et la Whammy restaient « sur Volt 276 » et l'écran mettait le MIDI au vert)."""
+    p = ports()
+    out = []
+    for kind in ("in", "out"):
+        want = din_port(kind)
+        if want and not any(same(n, want) or want.casefold() in clean(n).casefold() for n in p.get(kind) or []):
+            out.append((kind, want))
+    return out
+
+
+def follow_card(driver=None):
+    """La carte son a changé (desktop_audio.adopt) : une prise DIN choisie qui n'est plus là passe sur la prise MIDI de
+    la NOUVELLE carte, s'il y en a une — comme sous Linux, où les ports MIDI suivent la carte adoptée. Rend
+    {kind: nouveau port}. Une prise encore présente n'est jamais déplacée (le pédalier peut être sur une autre)."""
+    gone = dict(din_missing())
+    if not gone:
+        return {}
+    p = ports()
+    card = card_ports(p["in"] + p["out"], driver)
+    moved = {}
+    for kind, _old in gone.items():
+        mine = [n for n in p.get(kind) or [] if clean(n).casefold() in card]
+        if len(mine) == 1:
+            set_din_port(kind, mine[0])
+            moved[kind] = clean(mine[0])
+    if moved:
+        log.warning("prises DIN : %s", ", ".join(f"{k} {gone[k]} -> {v}" for k, v in moved.items()))
+    return moved
+
+
 def _is_din(name):
     return any(same(name, din_port(k)) or (din_port(k) and din_port(k).casefold() in clean(name).casefold())
                for k in ("in", "out"))
@@ -224,7 +256,7 @@ def usb_ids(names=None):
 # ⚠ Get-PnpDeviceProperty -InstanceId <liste> rend des résultats INCOMPLETS au hasard (mesuré : un parent vide sur deux,
 # jamais les mêmes) ; appareil par appareil il est fiable mais coûte ~1 s chacun. GetDeviceProperties par CIM, une
 # entité à la fois, est stable (3 × le même inventaire) en ~3 s : c'est lui. Jamais sur la boucle asyncio (card_ports).
-_CARD_PORTS = {"key": None, "val": set(), "busy": None}
+_CARD_PORTS = {"key": None, "val": set(), "iface": set(), "busy": None}
 
 _CARD_PS = r"""
 $dll = $env:GOLEM_ASIO_DLL
@@ -270,6 +302,17 @@ def card_ports_from(inv):
     return out
 
 
+def interface_ports_from(inv):
+    """{nom casefold} des ports MIDI qui appartiennent à UNE INTERFACE AUDIO, active ou non : leur appareil parent porte
+    aussi des entrées/sorties audio (pur, testable). 2026-11-29 : la Volt configurée, l'iTwo branchée — ses prises MIDI
+    « AudioBox iTwo MIDI In/Out » s'affichaient comme deux contrôleurs inconnus à calibrer, sur deux prises USB."""
+    # avec un pilote DE FABRICANT (PreSonus, UA, MOTU…) : une carte son. Un appareil en pilote Microsoft générique reste —
+    # un module de batterie USB a de l'audio ET du MIDI, et doit rester jouable (test_desktop_midi_card_ports, Nitro Max)
+    audio = {a for a in ((inv or {}).get("audio") or []) if a}
+    return {clean(m["name"]).casefold() for m in (inv or {}).get("midi") or []
+            if m.get("parent") in audio and m.get("name") and _vendor(m.get("provider")) not in ("", "microsoft")}
+
+
 def _asio_dll(driver):
     import winreg
     with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, rf"SOFTWARE\ASIO\{driver}", 0,
@@ -291,26 +334,27 @@ def _card_inventory(driver):
 
 def _refresh_card_ports(key, driver):
     try:
-        val = card_ports_from(_card_inventory(driver))
-        _CARD_PORTS.update(key=key, val=val)
+        inv = _card_inventory(driver)
+        _CARD_PORTS.update(key=key, val=card_ports_from(inv), iface=interface_ports_from(inv))
     except Exception as e:                  # rien de mémorisé : le prochain appel réessaie
         log.warning("prises MIDI de la carte son non identifiées : %s", e)
     finally:
         _CARD_PORTS["busy"] = None
 
 
-def card_ports(names):
+def card_ports(names, driver=None):
     """Les ports MIDI (parmi les présents) qui appartiennent à la carte son ACTIVE — Windows seulement ; set() sinon.
     Lent (~3 s, PowerShell/CIM) : caché, relu quand le pilote choisi ou la liste des ports change. Hors de la boucle
     asyncio (la veille hotplug, les routes synchrones) on attend la réponse ; SUR la boucle on ne bloque jamais — le
     calcul part en fond et la dernière réponse connue sert (leçon du 2026-11-03 : la boucle saturée)."""
     if sys.platform != "win32" or not names:
         return set()
-    try:
-        from . import desktop_audio
-        driver = (desktop_audio.settings().get("driver") or "").strip()
-    except Exception:
-        return set()
+    if driver is None:                      # la carte active ; un appelant qui change de carte donne la nouvelle
+        try:
+            from . import desktop_audio
+            driver = (desktop_audio.settings().get("driver") or "").strip()
+        except Exception:
+            return set()
     if not driver:
         return set()
     key = (driver, tuple(sorted(clean(n).casefold() for n in names)))
@@ -342,6 +386,8 @@ def usb_devices():
     out = []
     names = p["in"] + [o for o in p["out"] if o not in p["in"]]
     card = card_ports([n for n in names if not _NOT_A_DEVICE.search(n)])
+    # les prises d'une AUTRE interface audio branchée (pas la carte active) : pas des contrôleurs non plus
+    card = card | (_CARD_PORTS.get("iface") or set())
     for n in names:
         if _NOT_A_DEVICE.search(n) or _is_din(n) or clean(n).casefold() in card or any(same(n, x["name"]) for x in out):
             continue

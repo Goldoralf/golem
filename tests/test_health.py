@@ -246,3 +246,22 @@ def test_une_sonde_sans_reponse_n_alarme_pas_un_pedalier_qu_on_entend(rack, monk
     monkeypatch.setattr(F, "last_heard", lambda: None)
     f = _by(H.facts(fresh=True), "pedalboard")
     assert f["level"] == "wait" and "press a switch" in f["text"]
+
+
+def test_carte_debranchee_c_est_rouge_et_la_carte_est_nommee(rack, monkeypatch):
+    # 2026-11-29 : la Volt débranchée, le moteur arrêté sur « carte introuvable » — la santé disait « Playing is safe »
+    monkeypatch.setattr(rack, "reaper_connected", False)
+    monkeypatch.setattr(rack, "audio", {})
+    monkeypatch.setattr(rack, "cards", {"active": "Universal Audio Volt", "active_present": False,
+                                        "candidates": [{"id": "AudioBox ASIO Driver", "name": "AudioBox ASIO Driver"}]})
+    d = H.facts(fresh=True)
+    a = _by(d, "audio")
+    assert a["level"] == "bad" and a["text"].startswith("Universal Audio Volt is not plugged in — no sound")
+    assert "AudioBox ASIO Driver" in a["text"] and a["fix"]["go"] == "system/gear/sound"
+    assert d["verdict"]["level"] == "bad" and not d["verdict"]["title"].startswith("Playing is safe")
+
+
+def test_prise_din_du_pedalier_absente_le_pedalier_le_dit(rack, monkeypatch):
+    monkeypatch.setattr(rack, "midi", {"ok": False, "issues": ["Pedalboard port « Volt 276 » is not plugged in"]})
+    p = _by(H.facts(fresh=True), "pedalboard")
+    assert p["level"] == "warn" and "Volt 276" in p["text"]

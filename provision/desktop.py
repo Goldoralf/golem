@@ -299,15 +299,46 @@ def native_asio_driver(drivers, media):
     return candidates[0] if len(candidates) == 1 else None
 
 
-def select_asio_driver(drivers, media, requested=None):
-    """Auto-select only hardware whose ASIO driver and USB identity we know."""
+def present_asio_drivers(drivers):
+    """Les pilotes ASIO NATIFS dont le matériel est BRANCHÉ : on le demande au pilote (bridge/asio_probe.py --present,
+    un processus à part, ~100 ms par pilote) — son init échoue quand sa carte est absente. Jamais un pilote générique.
+    Ne dépend que de la bibliothèque standard : tourne pendant `setup`, avant le venv."""
+    names = [d for d in drivers if not is_generic_asio(d)]
+    if sys.platform != "win32" or not names:
+        return []
+    probe = Path(__file__).resolve().parent.parent / "bridge" / "asio_probe.py"
+    try:
+        r = subprocess.run([sys.executable, str(probe), "--present", *names], capture_output=True, text=True,
+                           timeout=10 + 2 * len(names), creationflags=NO_WINDOW)
+    except (OSError, subprocess.SubprocessError):
+        return []
+    out = []
+    for line in (r.stdout or "").splitlines():
+        try:
+            d = json.loads(line)
+        except ValueError:
+            continue
+        if d.get("present") and d.get("driver") in names:
+            out.append(d["driver"])
+    return out
+
+
+def select_asio_driver(drivers, media, requested=None, probe=present_asio_drivers):
+    """Le pilote ASIO de la carte branchée, (nom, index), ou None. Une carte CONNUE (KNOWN_USB_ASIO, par son identité
+    USB) d'abord ; sinon on demande aux pilotes eux-mêmes lequel a son matériel branché, et s'il n'y en a qu'UN, c'est
+    lui (2026-11-29 : une MOTU, une iTwo… n'étaient jamais trouvées — REAPER démarrait sans carte). Plusieurs : on ne
+    devine pas."""
     if requested:
         matches = [(name, i) for i, name in enumerate(drivers)
                    if name.casefold() == requested.casefold()]
         if not matches:
             raise RuntimeError(f"ASIO driver not found: {requested}")
         return matches[0]
-    return native_asio_driver(drivers, media)
+    known = native_asio_driver(drivers, media)
+    if known:
+        return known
+    present = probe(drivers) if probe else []
+    return (present[0], drivers.index(present[0])) if len(present) == 1 else None
 
 
 def present_media():

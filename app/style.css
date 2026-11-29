@@ -5526,6 +5526,10 @@ button.arr-d-dot{cursor:pointer; padding:0}
 .cap-banner .cm-title{color:#e8a13c; cursor:pointer}
 .cap-banner .cm-switch{background:#e8a13c}
 .cap-banner.cm-folded{color:#e8a13c}
+/* golem a changé de carte au démarrage, ou l'ancienne est revenue (main.js CardMissing) — bleu : une information */
+.cm-info{background:#111d2c; border-color:#5aa9ff; max-width:min(760px, 96vw)}
+.cm-info .cm-title{color:#5aa9ff; cursor:pointer}
+.cm-info .cm-switch{background:#5aa9ff}
 /* ce que golem.fm vient de poser (main.js ArrivalNotice) — préfixe an- : jamais de classe générique */
 .an-banner{display:flex; align-items:center; gap:10px 12px; padding:8px 8px 8px 14px; border-radius:12px;
   background:#12261c; border:1px solid #4fd18b; color:var(--text); box-shadow:0 8px 24px rgba(0,0,0,.5)}

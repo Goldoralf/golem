@@ -38,7 +38,16 @@ export const bootRows = (st, extra) => {
   else if (rp != null) { t2 = E + ' started · waiting for it to answer…'; if (now - rp > dl.osc + (extra.osc || 0)) { s2 = 'late'; t2 = E + ' started but is not answering (OSC silent for ' + Math.round(now - rp) + ' s)'; } }
   else if (now > dl.reaper + (extra.reaper || 0)) { s2 = 'late'; t2 = E + ' has not started after ' + Math.round(now) + ' s'; }
   if (boot.failed && s2 !== 'ok') { s2 = 'late'; t2 = boot.failed; }
-  rows.push({ id: 'reaper', name: 'Audio engine', state: s2, text: t2, ms: ms2, actions: s2 === 'late' ? ['restart', 'wait'] : [] });
+  // LA CARTE ABSENTE N'EST PAS UN MOTEUR MUET (2026-11-29) : la Volt débranchée, le Golem Engine s'arrêtait sur « carte
+  // introuvable » et l'écran disait « not answering (OSC silent) » en proposant « Restart » — qui ne pouvait rien.
+  // st.cards (bridge/monitors.py) sait que la carte manque, et si golem bascule sur une autre (`switched`).
+  const cards = st.cards || {};
+  const cardName = cards.active_name || cards.active;
+  const cardGone = cards.active_present === false && !!cardName;
+  let act2 = s2 === 'late' ? ['restart', 'wait'] : [];
+  if (osc == null && cards.switched) { s2 = 'on'; t2 = cards.switched.from + ' is not plugged in — switching to ' + cards.switched.to + '…'; act2 = []; }
+  else if (osc == null && cardGone) { s2 = 'late'; t2 = E + ' stopped — ' + cardName + ' is not plugged in' + ((cards.candidates || []).length ? ': pick another card below' : ': plug it in'); act2 = ['wait']; }
+  rows.push({ id: 'reaper', name: 'Audio engine', state: s2, text: t2, ms: ms2, actions: act2 });
   // 3. la carte son
   const au = since(boot, 'audio'), a = st.audio || {};
   const card = (st.audio_metrics || {}).driver || a.card || 'sound card';
@@ -47,7 +56,8 @@ export const bootRows = (st, extra) => {
   if (au != null) { s3 = 'ok'; t3 = card + buf; ms3 = fmt(au); }
   else if (osc != null) { s3 = 'on'; t3 = 'opening ' + card + buf + '…'; ms3 = fmt(now);
     if (now - osc > dl.audio + (extra.audio || 0)) { s3 = 'late'; t3 = card + (a.why ? ' — ' + a.why : ' is not answering (' + Math.round(now - osc) + ' s)'); } }
-  rows.push({ id: 'audio', name: 'Sound card', state: s3, text: t3, ms: ms3, actions: s3 === 'late' ? ['restart', 'wait'] : [] });
+  if (au == null && cardGone && !cards.switched) { s3 = 'late'; t3 = cardName + ' is not plugged in'; }
+  rows.push({ id: 'audio', name: 'Sound card', state: s3, text: t3, ms: ms3, actions: s3 === 'late' && !cardGone ? ['restart', 'wait'] : [] });
   // 4. MIDI : dit, jamais déploré
   const mi = since(boot, 'midi'), m = st.midi || {}, pb = st.pedalboard || {};
   let s4 = 'wait', t4 = 'pedalboard, keyboards — after the sound card', ms4 = '';

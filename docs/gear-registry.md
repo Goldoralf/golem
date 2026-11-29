@@ -73,7 +73,18 @@ quit). `audio_reset` is not enough to change device. MIDI masks are not touched 
 `provision/reaper-ini-setup.py` computes them before each engine start.
 
 Windows: the card is an ASIO driver; macOS: a Core Audio device — adoption goes through
-`desktop_audio.start_apply()`.
+`desktop_audio.start_apply()`. On Windows, `desktop_audio.adopt(driver)` wraps it (CODED 2026-11-29): the chosen MIDI DIN
+ports follow the card **before** the settings are written (`desktop_midi.follow_card`: a chosen port that is gone moves
+to the new card's own MIDI port, if it has exactly one per direction; a port still present never moves), and under the
+**Golem Engine** the engine is restarted once `reaper.ini` is written (it reads `asio_driver_name` at start;
+`start_apply` only knows REAPER).
+
+**Which cards are plugged in, on Windows (CODED 2026-11-29).** Windows has no `/proc/asound`, and the USB-identity table
+(`provision/desktop.KNOWN_USB_ASIO`) knew two cards. Golem now asks the **drivers**: an ASIO driver whose hardware is
+absent refuses its init (measured: Volt unplugged, Quantum, Studio USB, Revelator refuse; the iTwo plugged answers,
+~100 ms each). `bridge/asio_probe.py --present <driver>…` probes several in a separate process, one JSON line per
+driver; `cards.asio_present` caches the answers 20 s; `cards.asio_candidates` never asks a **generic** driver (ASIO4ALL
+would answer for any card) nor the driver an engine holds (most ASIO drivers are single-client).
 
 The input map of the new card seeds itself on first access (`inputmap._load`); the replaced card's
 map stays in `config/inputmaps/`, so switching back needs no reconfiguration.
@@ -90,8 +101,19 @@ descriptor is removed, the probed one keeps `alias` and `merged_from`. One card,
 
 ## 4. Active card unplugged
 
-The screen says it; the rack never switches by itself. A gig output silently moving to another card
+The screen says it; **during play** the rack never switches by itself. A gig output silently moving to another card
 is worse than a visible silence.
+
+**Except at start, on Windows (decision 2026-11-29, CODED).** When the configured card has not been seen present since
+the bridge started (a fresh install, a card swapped between two sessions) and **exactly one** other card is plugged in,
+golem adopts it by itself and says so (`state.cards.switched` → a blue "Sound card changed" banner); several → one
+"Use …" button each; none chosen at all (`asio_driver_name` empty) → the same. The previous card plugged in again is
+offered back (`state.cards.back`). Once the configured card has played (`monitors._CARD_AUTO["seen_present"]`), nothing
+switches until the next start. "Absent" is the engine's own verdict for the Golem Engine (`.watch.log`: `ARRÊT : …
+carte introuvable pour « X »`, `monitors._engine_missing_card`) — probing the driver while the engine opens it could
+make that start fail — and REAPER's telemetry plus a probe of the driver it did not open for REAPER. The boot screen
+names the missing card instead of "OSC silent" (`app/boot-model.mjs`), Health turns the sound card red, and the MIDI
+DIN ports that are gone are said (`desktop_midi.din_missing`).
 
 - `monitors._poll_cards()` (every ~3 s) publishes `state.cards` with `active_present` and
   `active_name`.

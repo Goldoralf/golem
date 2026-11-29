@@ -75,6 +75,54 @@ def engine_driver_override(eng):
     return {"reported_ms": lat, "expected_ms": nominal, "driver": None}
 
 
+# ── Windows : quelles cartes ASIO sont BRANCHÉES (2026-11-29) ─────────────────
+# La Volt débranchée, l'iTwo branchée : le moteur s'arrêtait sur « carte introuvable », et l'écran disait seulement
+# « Plug it back in » — sous Windows, connected() ne connaissait que le pilote configuré, et la table des pilotes natifs
+# (provision/desktop.KNOWN_USB_ASIO) deux cartes. La question est posée AU PILOTE : son init échoue quand son matériel
+# est absent (bridge/asio_probe.py --present). Jamais un pilote GÉNÉRIQUE (ASIO4ALL répondrait pour n'importe quelle
+# carte), jamais celui qu'un moteur tient (mono-client : l'ouvrir peut couper le son) — à l'appelant de l'exclure.
+
+_ASIO_PRESENT = {}                 # nom du pilote -> (présent, instant de la mesure)
+ASIO_PRESENT_TTL = 20.0
+
+
+def asio_present(names, now=None):
+    """{pilote: présent ?} pour ces pilotes ASIO, par une sonde groupée dans un processus à part (~100 ms par pilote),
+    gardée ASIO_PRESENT_TTL secondes. Un pilote que la sonde n'a pas pu dire (processus mort) n'est pas présent."""
+    import subprocess
+    import time
+    now = time.time() if now is None else now
+    names = [n for n in dict.fromkeys(names) if n]
+    todo = [n for n in names if now - _ASIO_PRESENT.get(n, (None, 0.0))[1] > ASIO_PRESENT_TTL]
+    if todo and sys.platform == "win32":
+        got = {}
+        try:
+            r = subprocess.run([sys.executable, "-m", "bridge.asio_probe", "--present", *todo], cwd=C.ROOT,
+                               capture_output=True, text=True, timeout=5 + 2 * len(todo),
+                               creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            for line in (r.stdout or "").splitlines():
+                try:
+                    d = json.loads(line)
+                    got[d["driver"]] = bool(d.get("present"))
+                except (ValueError, KeyError, TypeError):
+                    continue
+        except (OSError, subprocess.SubprocessError) as e:
+            _swallowed(e)
+        for n in todo:
+            _ASIO_PRESENT[n] = (got.get(n, False), now)
+    return {n: _ASIO_PRESENT.get(n, (False, now))[0] for n in names}
+
+
+def asio_candidates(drivers, exclude=()):
+    """Les pilotes ASIO NATIFS dont la carte est branchée, hors `exclude` (le pilote tenu par le moteur) :
+    [{index, id, name}] — la forme de connected()."""
+    from provision.desktop import is_generic_asio
+    skip = {str(e).casefold() for e in exclude if e}
+    names = [d for d in drivers if not is_generic_asio(d) and d.casefold() not in skip]
+    here = asio_present(names)
+    return [{"index": i + 1, "id": n, "name": n} for i, n in enumerate(n for n in names if here.get(n))]
+
+
 # ── probe ALSA (lecture seule, sans dépendance) ──────────────────────────────
 
 def connected():

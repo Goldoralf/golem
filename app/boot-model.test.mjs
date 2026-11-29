@@ -112,3 +112,21 @@ test('le moteur est dit par son nom : sous le Golem Engine l’écran ne parle p
   assert.match(rp.rows.find(x => x.id === 'reaper').text, /^REAPER started but is not answering/);
   assert.ok(rp.rows.some(x => x.id === 'lic'));
 });
+
+test('carte absente : le moteur dit laquelle, sans « Restart » inutile ; la bascule est dite (2026-11-29)', () => {
+  const base = { boot: { t0: 0, now: 60, steps: { reaper: 2 }, last_took: 8 }, engine: { id: 'ardour', name: 'Golem Engine' } };
+  const gone = bootRows({ ...base, cards: { active: 'Universal Audio Volt', active_present: false, candidates: [] } }).rows;
+  const eng = gone.find(r => r.id === 'reaper'), snd = gone.find(r => r.id === 'audio');
+  assert.equal(eng.state, 'late');
+  assert.match(eng.text, /Universal Audio Volt is not plugged in: plug it in/);
+  assert.doesNotMatch(eng.text, /OSC silent/);
+  assert.deepEqual(eng.actions, ['wait']);
+  assert.equal(snd.text, 'Universal Audio Volt is not plugged in');
+  const other = bootRows({ ...base, cards: { active: 'Universal Audio Volt', active_present: false,
+    candidates: [{ id: 'MOTU Pro Audio', name: 'MOTU Pro Audio' }] } }).rows.find(r => r.id === 'reaper');
+  assert.match(other.text, /pick another card below/);
+  const sw = bootRows({ ...base, cards: { active: 'AudioBox ASIO Driver', active_present: null,
+    switched: { from: 'Universal Audio Volt', to: 'AudioBox ASIO Driver' } } }).rows.find(r => r.id === 'reaper');
+  assert.equal(sw.state, 'on');
+  assert.match(sw.text, /switching to AudioBox ASIO Driver/);
+});

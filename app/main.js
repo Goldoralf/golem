@@ -143,6 +143,9 @@ function FootSelect({ fs }) {
 // geste est le « Switch to it » de Settings ▸ Gear ▸ Soundcard (probe, reaper.ini, redémarrage du
 // moteur ~10 s), jamais un basculement automatique — sur scène, une sortie qui change toute
 // seule de carte est pire qu'un silence qu'on voit.
+// SAUF AU DÉMARRAGE (Windows, 2026-11-29, décision de Raph) : la carte configurée jamais vue depuis le départ de golem
+// (installation neuve, carte changée entre deux sessions) et UNE seule autre branchée -> golem la prend et le dit
+// (`switched`) ; l'ancienne rebranchée est proposée en retour (`back`). Pendant le jeu, rien ne change (monitors._CARD_AUTO).
 function CardMissing({ cards }) {
   const [busy, setBusy] = useState(null);
   // REPLIABLE (2026-10-27, tools/check-use.py) : le bandeau flotte au-dessus de la page et cachait ce qu'il y a dessous
@@ -166,19 +169,33 @@ function CardMissing({ cards }) {
                         setTimeout(() => setBusy(null), 45000); }}>
       ${busy === 'reaper' ? 'Restarting…' : 'Restart REAPER'}</button>
   </div>`;
-  if (!cards || !cards.active || cards.active_present !== false) return '';
-  const cands = cards.candidates || [];
   const adopt = id => {
     setBusy(id);
     post('/api/cards/adopt', { id }).catch(() => {});
     setTimeout(() => setBusy(null), 15000);        // le WS montre le retour ; filet si rien ne répond
   };
+  // golem a pris l'autre carte au démarrage, ou l'ancienne est revenue : une information, pas une alerte
+  if (cards && cards.active_present !== false && (cards.switched || cards.back)) {
+    if (folded) return '';
+    const sw = cards.switched, back = cards.back;
+    return html`<div class="cm-banner cm-info" role="status">
+      <span class="cm-title cm-fold" onClick=${() => setFolded(true)}>${sw ? 'Sound card changed' : 'Sound card back'}</span>
+      <span class="cm-hint">${sw ? html`<b>${sw.from}</b> is not plugged in: golem plays on <b>${sw.to}</b>.` : ''}
+        ${back ? html` <b>${back}</b> is plugged in again.` : ''}</span>
+      ${back ? html`<button class="cm-switch" disabled=${!!busy} title="switch the engine back to this card — the engine restarts (~10 s)"
+        onClick=${() => adopt(back)}>${busy === back ? 'Switching…' : 'Use ' + back}</button>` : ''}
+      <button class="an-close" aria-label="Close" onClick=${() => setFolded(true)}>✕</button>
+    </div>`;
+  }
+  const cands = (cards && cards.candidates) || [];
+  if (!cards || cards.active_present !== false || (!cards.active && !cands.length)) return '';
   if (folded) return html`<button class="cm-banner cm-folded" role="alert" title="no sound card — tap to see what to do"
     onClick=${() => setFolded(false)}><span class="cm-title">⚠ No sound card</span></button>`;
   return html`<div class="cm-banner" role="alert">
     <button class="cm-title cm-fold" title="fold this message — the screen under it stays usable"
       onClick=${() => setFolded(true)}>⚠ No sound card</button>
-    <span class="cm-hint"><b>${cards.active_name || cards.active}</b> is not plugged in. ${cands.length ? 'Plug it back in, or switch:' : 'Plug it back in.'}</span>
+    <span class="cm-hint">${cards.active ? html`<b>${cards.active_name || cards.active}</b> is not plugged in. ${cands.length ? 'Plug it back in, or switch:' : 'Plug it back in.'}`
+      : 'No sound card is chosen. Use:'}</span>
     ${cands.map(c => html`<button class="cm-switch" disabled=${!!busy}
       title="switch the engine to this card — Reaper restarts (~10 s), the other card's setup is kept"
       onClick=${() => adopt(c.id)}>${busy === c.id ? 'Switching…' : 'Use ' + c.name}</button>`)}

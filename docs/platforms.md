@@ -59,8 +59,11 @@ python -m provision.desktop start
   REAPER's resource folder and adds the `golem` OSC surface to `reaper.ini`. An existing user
   `__startup.lua` is kept as `__startup.golem-user.lua` and run before golem's scripts. On Windows,
   on first setup without audio settings, it pre-selects the **native** ASIO driver of a known card,
-  recognised by its USB identity (`KNOWN_USB_ASIO`); generic drivers (ASIO4ALL, FlexASIO,
-  ReaRoute…) are never preferred — see the pitfall in [`CLAUDE.md`](../CLAUDE.md).
+  recognised by its USB identity (`KNOWN_USB_ASIO`); otherwise it asks every non-generic ASIO driver whether its
+  hardware is plugged in (`provision/desktop.present_asio_drivers`, CODED 2026-11-29) and takes it when exactly one
+  answers — a MOTU, an iTwo… are found without a table. Generic drivers (ASIO4ALL, FlexASIO, ReaRoute…) are never
+  preferred — see the pitfall in [`CLAUDE.md`](../CLAUDE.md). A card swapped later is handled at start by the bridge
+  ([`gear-registry.md`](gear-registry.md) §4).
 - `start` launches the bridge, then REAPER in the background, and opens
   `http://127.0.0.1:8770/app/`. Other commands: `server` (no window), `stop`, `restart`,
   `shortcuts`, `connect`, `autostart on|off|status`.

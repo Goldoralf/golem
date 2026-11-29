@@ -849,14 +849,42 @@ def _archive_rig_check(rc):
         pass
 
 
+MIDI_HEALTH_STALE_S = 120.0
+
+
 def _read_midi_health():
+    """L'état MIDI (presets/.midi.json, écrit par golem_midi.lua dans REAPER). Windows / macOS (2026-11-29) : un fichier
+    PÉRIMÉ ne vaut plus rien — sous le Golem Engine personne ne l'écrit, et l'écran affichait le « ok » du 24 octobre
+    alors que la Volt (et ses prises DIN) étaient débranchées ; et les prises DIN CHOISIES absentes sont dites."""
+    d = None
     try:
         with open(os.path.join(C.PRESETS_DIR, ".midi.json"), encoding="utf-8") as f:
             d = json.load(f)
     except (OSError, ValueError):
-        return None
-    return {"ok": bool(d.get("ok")), "issues": list(d.get("issues") or []),
-            "fix": d.get("fix") or "", "ts": d.get("ts")}
+        d = None
+    out = None
+    if d is not None:
+        out = {"ok": bool(d.get("ok")), "issues": list(d.get("issues") or []), "fix": d.get("fix") or "", "ts": d.get("ts")}
+    if sys.platform not in ("win32", "darwin"):
+        return out
+    if out is not None:
+        try:
+            age = time.time() - time.mktime(time.strptime(str(out["ts"]), "%Y-%m-%d %H:%M:%S"))
+        except (TypeError, ValueError, OverflowError):
+            age = None
+        if age is None or age > MIDI_HEALTH_STALE_S:
+            out = None                                  # périmé : on ne sait que ce qu'on vérifie ci-dessous
+    try:
+        from . import desktop_midi
+        missing = desktop_midi.din_missing()
+    except Exception:
+        missing = []
+    if missing:
+        issues = [("Pedalboard port" if k == "in" else "Whammy (MIDI OUT) port") + f" « {port} » is not plugged in"
+                  for k, port in missing]
+        return {"ok": False, "issues": issues, "fix": "plug it in, or pick another port in Settings ▸ Gear ▸ Soundcard",
+                "ts": None}                             # sans horodatage : l'état ne change que quand il change
+    return out if out is not None else {"ok": True, "issues": [], "fix": "", "ts": None}
 
 
 def _pedalboard_brief():
@@ -1289,6 +1317,74 @@ async def _poll_click():
         await asyncio.sleep(0.5)
 
 
+# ── Windows : la carte configurée est absente, une autre est branchée (2026-11-29) ──────────────────────────────────
+# La Volt débranchée, l'iTwo branchée : le Golem Engine s'arrêtait sur « carte introuvable », l'écran disait « Plug it
+# back in » et ne proposait rien. Décision (Raph) : UNE seule autre carte branchée -> golem bascule tout seul et le
+# dit ; plusieurs -> « Use … » ; l'ancienne revenue -> proposée en retour.
+# SEULEMENT AU DÉMARRAGE : tant que la carte configurée n'a pas été vue présente depuis le départ du bridge (installation
+# neuve, carte changée entre deux sessions). Débranchée PENDANT le jeu, le bandeau propose, rien ne bascule seul —
+# décision du 2026-09-21 (app/main.js CardMissing) : sur scène, une sortie qui change toute seule de carte est pire qu'un
+# silence qu'on voit.
+_CARD_AUTO = {"tried": set(), "back": None, "switched": None, "seen_present": False}
+CARD_SWITCH_SHOWN_S = 120.0
+
+
+def _engine_missing_card():
+    """Golem Engine : le pilote que le veilleur n'a pas trouvé à son DERNIER démarrage (« ARRÊT : … carte introuvable
+    pour « X » » dans presets/.watch.log, sans « démarré » après), ou None. Le verdict du moteur lui-même : sonder le
+    pilote pendant que le moteur l'ouvre pourrait faire échouer ce démarrage."""
+    p = os.path.join(C.PRESETS_DIR, ".watch.log")
+    try:
+        with open(p, "rb") as f:
+            f.seek(max(0, os.path.getsize(p) - 12000))
+            tail = f.read().decode("utf-8", "replace").splitlines()
+    except OSError:
+        return None
+    for ln in reversed(tail):
+        if "[golem-engine] démarré" in ln:
+            return None
+        m = re.search(r"\[golem-engine\] ARRÊT : .*carte introuvable pour « (.+?) »", ln)
+        if m:
+            return m.group(1)
+    return None
+
+
+def _win_card_absent(driver, drivers):
+    """Windows, la carte de `driver` est ABSENTE : les autres cartes branchées (candidates). Une seule, jamais essayée
+    pour ce pilote -> la bascule (desktop_audio.adopt : REAPER rouvert ou Golem Engine relancé)."""
+    from . import cards as cards_mod
+    cands = cards_mod.asio_candidates(drivers, exclude=[driver])
+    if len(cands) == 1 and not _CARD_AUTO["seen_present"] and (driver, cands[0]["id"]) not in _CARD_AUTO["tried"]:
+        to = cands[0]["id"]
+        _CARD_AUTO["tried"].add((driver, to))
+        try:
+            from . import desktop_audio
+            desktop_audio.adopt(to, why="card-auto")
+            _CARD_AUTO.update(back=driver, switched={"from": driver, "to": to, "at": time.time()})
+            log_audio.warning(f"cartes : « {driver} » absente, « {to} » branchée — golem joue sur « {to} »")
+        except Exception as e:
+            log_audio.warning(f"cartes : bascule vers « {to} » impossible ({e})")
+    return [{"id": c["id"], "name": c["name"], "known": False} for c in cands]
+
+
+def _win_card_extras(driver, present):
+    """Les champs Windows ajoutés à state.cards : la bascule récente (`switched`) et l'ancienne carte revenue (`back`)."""
+    out = {}
+    if present:
+        _CARD_AUTO["seen_present"] = True               # la carte a joué : plus de bascule automatique jusqu'au redémarrage
+    sw = _CARD_AUTO.get("switched")
+    if sw and sw.get("to") == driver and time.time() - sw["at"] < CARD_SWITCH_SHOWN_S:
+        out["switched"] = {"from": sw["from"], "to": sw["to"]}
+    back = _CARD_AUTO.get("back")
+    if present and back and back != driver:
+        from . import cards as cards_mod
+        if cards_mod.asio_present([back]).get(back):
+            out["back"] = back
+    elif back and back == driver:
+        _CARD_AUTO["back"] = None                       # revenu sur l'ancienne : plus rien à proposer
+    return out
+
+
 async def _poll_cards():
     """Détection des cartes son (gear-registry É2) à 3 s : publie l'active + les CANDIDATES au
     switch (connectées, non actives, non ignorées) -> bannière de la page Soundcard."""
@@ -1330,9 +1426,20 @@ async def _poll_cards():
                     eng_present = bool(est.get("running")) and "Dummy" not in str(est.get("backend") or "")
                 except (OSError, ValueError):
                     eng_present = None
+                cands = []
+                if sys.platform == "win32" and not eng_present:
+                    # le moteur dit lui-même qu'il n'a pas trouvé la carte (ou aucun pilote n'est choisi) -> les autres
+                    missing = await asyncio.get_running_loop().run_in_executor(None, _engine_missing_card)
+                    if not driver or (missing and missing.casefold() == driver.casefold()):
+                        eng_present = False
+                        cands = await asyncio.get_running_loop().run_in_executor(
+                            None, _win_card_absent, driver or "", settings.get("drivers") or [])
                 cur = {"active": driver or "", "active_present": eng_present, "active_name": driver or "",
-                       "candidates": [], "known": [], "scripts_stalled": False, "scripts_never_started": False,
+                       "candidates": cands, "known": [], "scripts_stalled": False, "scripts_never_started": False,
                        "lua_error": None}
+                if sys.platform == "win32":
+                    cur.update(await asyncio.get_running_loop().run_in_executor(
+                        None, _win_card_extras, driver or "", eng_present))
                 if cur != last:
                     last = cur
                     state.cards = cur
@@ -1393,9 +1500,25 @@ async def _poll_cards():
                              for c in cards_mod.connected() if c["id"] != driver and c["id"] not in ignored]
                 except Exception as e:
                     log_audio.warning(f"cartes : interfaces Core Audio illisibles ({e})")
+            if sys.platform == "win32" and present is False:
+                # REAPER a OUVERT autre chose (ou rien) : il ne tient pas le pilote configuré, on peut le lui demander.
+                # Absent (ou aucun pilote choisi) -> les autres cartes branchées, et la bascule s'il n'y en a qu'une
+                try:
+                    from . import cards as cards_mod
+                    loop_ = asyncio.get_running_loop()
+                    gone = not driver or not (await loop_.run_in_executor(
+                        None, cards_mod.asio_present, [driver])).get(driver)
+                    if gone:
+                        cands = await loop_.run_in_executor(None, _win_card_absent, driver or "",
+                                                            settings.get("drivers") or [])
+                except Exception as e:
+                    log_audio.warning(f"cartes : recherche d'une autre carte impossible ({e})")
             cur = {"active": driver or "", "active_present": present,
                    "active_name": driver or "", "candidates": cands, "known": [],
                    "scripts_stalled": stalled, "scripts_never_started": never, "lua_error": lua_error}
+            if sys.platform == "win32":
+                cur.update(await asyncio.get_running_loop().run_in_executor(None, _win_card_extras, driver or "",
+                                                                            present))
             if cur != last:
                 last = cur
                 state.cards = cur

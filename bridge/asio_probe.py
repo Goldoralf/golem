@@ -77,7 +77,16 @@ def _probe(driver):
 
 
 if __name__ == "__main__":
-    if sys.platform != "win32" or len(sys.argv) != 2:
-        print(json.dumps({"error": "usage (Windows): python -m bridge.asio_probe <driver name>"}))
+    if sys.platform != "win32" or len(sys.argv) < 2:
+        print(json.dumps({"error": "usage (Windows): python -m bridge.asio_probe <driver name> | --present <driver>…"}))
         sys.exit(2)
+    if sys.argv[1] == "--present":
+        # QUELLES CARTES SONT BRANCHÉES (2026-11-29) : un pilote ASIO dont le matériel est absent refuse son init (mesuré :
+        # Volt débranchée, Quantum, Studio USB, Revelator refusent ; l'iTwo branchée répond, ~100 ms chacun). Une ligne
+        # JSON PAR pilote, écrite aussitôt : un pilote qui plante le processus n'efface pas les réponses d'avant.
+        for name in sys.argv[2:]:
+            r = _probe(name)
+            print(json.dumps({"driver": name, "present": "error" not in r, **({"error": r["error"]} if "error" in r else {})}),
+                  flush=True)
+        sys.exit(0)
     print(json.dumps(_probe(sys.argv[1])))

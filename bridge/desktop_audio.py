@@ -709,6 +709,47 @@ def start_apply(body, *, ensure_running=False):
     return _status
 
 
+def adopt(driver, why="adopt"):
+    """Windows : jouer sur ce pilote ASIO (une autre carte). Écrit le pilote (start_apply : REAPER fermé puis rouvert
+    s'il tournait) — et, sous le GOLEM ENGINE, relance le moteur une fois l'ini écrit : il relit `asio_driver_name` à son
+    démarrage, et start_apply ne connaît que REAPER (2026-11-29 : la bascule écrivait le pilote, le moteur restait
+    arrêté sur « carte introuvable »). Rend l'état de start_apply ; lève ValueError / RuntimeError comme lui."""
+    current = settings()
+    if driver not in current["drivers"]:
+        raise ValueError("Choose an installed ASIO driver")
+    request = {key: current[key] for key in ("sample_rate", "sample_rate_use", "buffer_size", "buffer_size_use")}
+    request.update(driver=driver, input_first=0, input_last=1, output_first=0, output_last=1)
+    # LES PRISES DIN SUIVENT LA CARTE (2026-11-29) : le pédalier et la Whammy restaient « sur Volt 276 », débranchée.
+    # AVANT d'écrire : les masques MIDI de REAPER (desktop_midi.apply_reaper_masks, dans start_apply) rendent alors la
+    # bonne prise au bridge. Hors de la boucle asyncio (card_ports y rendrait sa dernière réponse, pas celle-ci).
+    moved = {}
+    with contextlib.suppress(Exception):
+        from . import desktop_midi
+        moved = desktop_midi.follow_card(driver)
+    st = start_apply(request)
+    if moved:
+        with contextlib.suppress(Exception):
+            from . import app as _app
+            if _app._foot:
+                _app._foot.rebind()
+    try:
+        from . import engines
+        on_engine = engines.current() == "ardour"
+    except Exception:
+        on_engine = False
+    if on_engine:
+        def _then_restart():
+            end = time.time() + 120
+            while time.time() < end and _status.get("phase") not in ("done", "error"):
+                time.sleep(0.3)
+            if _status.get("phase") == "done":
+                from . import engine
+                with contextlib.suppress(Exception):
+                    engine.get().restart(why)
+        threading.Thread(target=_then_restart, name="card-adopt-restart", daemon=True).start()
+    return st
+
+
 # les étapes d'un changement, dites au musicien (le message « déjà en cours », l'écran)
 PHASE_LABEL = {"starting": "starting", "waiting_for_reaper": "waiting for REAPER to close",
                "writing": "writing the settings", "verifying": "reopening REAPER on the new settings"}

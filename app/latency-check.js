@@ -64,7 +64,10 @@ export function LatencyCheck({ onClose, onSaved }) {
   const res = st.results || [];
   const prog = st.progress || [0, 0];
   const message = err || st.error || '';
-  const asio = st.backend === 'asio';               // Windows : ASIO tourne toujours en double tampon, pas de « périodes »
+  // Windows (ASIO) et macOS (Core Audio) : un tampon par sens, pas de « périodes » ; le pilote ou Core Audio déclarent
+  // leur latence, la colonne la montre à côté de la mesure
+  const asio = st.backend === 'asio' || st.backend === 'coreaudio';
+  const says = st.backend === 'coreaudio' ? 'Core Audio says' : 'Driver says';
 
   const body = () => {
     if (ph === 'stopping') return html`<div class="lc-wait">⏳ Stopping the sound and freeing the card…</div>`;
@@ -106,7 +109,7 @@ export function LatencyCheck({ onClose, onSaved }) {
       <p class="muted">${prog[0]} / ${prog[1]} settings</p>`;
     return html`
       <table class="lc-tbl">
-        <tr><th>${asio ? 'Buffer' : 'Buffer × periods'}</th><th>Round trip</th><th>Buffers</th><th>Card</th>${asio ? html`<th>Driver says</th>` : ''}</tr>
+        <tr><th>${asio ? 'Buffer' : 'Buffer × periods'}</th><th>Round trip</th><th>Buffers</th><th>Card</th>${asio ? html`<th>${says}</th>` : ''}</tr>
         ${res.map(r => html`<tr class=${cls(r.error && 'lc-x')}>
           <td>${asio ? r.period : `${r.period} × ${r.periods}`}</td>
           ${r.error ? html`<td colspan=${asio ? 4 : 3}>${r.error.startsWith('xrun') ? 'drops out' : esc(r.error)}</td>`

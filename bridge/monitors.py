@@ -424,16 +424,25 @@ _WIN_LAT = {"measured": False, "split": None}
 
 def _asio_measured(sr, buf, overridden):
     """Windows : l'aller-retour MESURÉ AU CÂBLE (bridge/roundtrip_asio.py, config/cards/asio/<pilote>.json) au buffer
-    ouvert, ou None. Jamais quand le pilote impose son propre buffer (ce qui tourne n'est pas `buf`)."""
-    if sys.platform != "win32" or overridden or not sr or not buf:
+    ouvert, ou None. Jamais quand le pilote impose son propre buffer (ce qui tourne n'est pas `buf`).
+    macOS (2026-11-29, codé à l'aveugle) : la même chose en Core Audio (bridge/roundtrip_coreaudio.py,
+    config/cards/coreaudio/<périphérique>.json), clé « <buffer>x2 » comme ASIO — un tampon par sens."""
+    if sys.platform not in ("win32", "darwin") or overridden or not sr or not buf:
         return None
-    from . import desktop_audio, roundtrip_asio
-    rt = roundtrip_asio.profile(desktop_audio.settings().get("driver") or "") or {}
+    from . import desktop_audio
+    if sys.platform == "darwin":
+        from . import cards, roundtrip_coreaudio
+        # le périphérique que REAPER a OUVERT (reaper.ini + sa télémétrie, sans inventaire Core Audio : ce chemin tourne
+        # à chaque tick) — débranché, REAPER retombe sur le micro du Mac, et la mesure de la carte ne vaut plus
+        rt = roundtrip_coreaudio.profile(cards.mac_opened_input() or "") or {}
+    else:
+        from . import roundtrip_asio
+        rt = roundtrip_asio.profile(desktop_audio.settings().get("driver") or "") or {}
     f = (rt.get("frames") or {}).get(f"{int(buf)}x2") if rt.get("rate") == int(sr) else None
     if not isinstance(f, int):
         return None
     total = round(f / int(sr) * 1000, 1)
-    _WIN_LAT["split"] = split_of(total, 2 * int(buf) / int(sr) * 1000)   # ASIO : toujours deux buffers
+    _WIN_LAT["split"] = split_of(total, 2 * int(buf) / int(sr) * 1000)   # ASIO, Core Audio : toujours deux buffers
     return total
 
 
@@ -455,7 +464,7 @@ def _read_latency_ms():
             return m if m is not None else eng["latency_ms"]
         from . import desktop_audio
         declared = desktop_audio.latency_ms()[0]
-        if sys.platform == "win32" and declared is not None:
+        if declared is not None:                 # Windows (ASIO) et macOS (Core Audio) : la mesure au câble d'abord
             actual = desktop_audio._public_actual() or {}
             with contextlib.suppress(KeyError, TypeError, ValueError):
                 m = _asio_measured(int(actual["SRATE"]), int(actual["BSIZE"]), desktop_audio.driver_override(actual))

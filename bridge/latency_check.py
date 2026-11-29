@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """L'écran guidé « Measure latency » (Settings ▸ Gear ▸ Soundcard) : la latence aller-retour mesurée au câble.
 
-Une SÉANCE, une seule à la fois, sur la carte active — Linux (ALSA, bridge/roundtrip.py) ou Windows (le pilote ASIO de
-golem, bridge/roundtrip_asio.py : même interface, buffers « 128x2 », la mesure dans un processus à part) :
+Une SÉANCE, une seule à la fois, sur la carte active — Linux (ALSA, bridge/roundtrip.py), Windows (le pilote ASIO de
+golem, bridge/roundtrip_asio.py : même interface, buffers « 128x2 », la mesure dans un processus à part) ou macOS (le
+périphérique Core Audio de golem, bridge/roundtrip_coreaudio.py : la même chose qu'ASIO, CODÉ À L'AVEUGLE 2026-11-29) :
   start   -> le moteur est ARRÊTÉ (intention posée : ni la relance après plantage, ni la récupération audio ne le
              relancent pendant la séance) ; la carte est libre.
   level   -> un son de test sur la sortie choisie, la crête reçue par chaque entrée : trouver l'entrée bouclée, régler
@@ -43,17 +44,21 @@ def status():
 
 
 def _rt():
-    """Le cœur de la mesure de cette plateforme : ALSA (Linux) ou ASIO (Windows). Même interface."""
+    """Le cœur de la mesure de cette plateforme : ALSA (Linux), ASIO (Windows) ou Core Audio (macOS). Même interface."""
     if sys.platform == "win32":
         from . import roundtrip_asio
         return roundtrip_asio
+    if sys.platform == "darwin":
+        from . import roundtrip_coreaudio
+        return roundtrip_coreaudio
     from . import roundtrip
     return roundtrip
 
 
 def _dev(card):
-    """Ce que le cœur ouvre : « hw:<id ALSA> » sous Linux, le nom du pilote ASIO sous Windows."""
-    return card if sys.platform == "win32" else f"hw:{card}"
+    """Ce que le cœur ouvre : « hw:<id ALSA> » sous Linux, le nom du pilote ASIO (Windows) ou du périphérique Core
+    Audio (macOS) ailleurs."""
+    return card if sys.platform in ("win32", "darwin") else f"hw:{card}"
 
 
 def _asio_driver():
@@ -61,13 +66,34 @@ def _asio_driver():
     return desktop_audio.settings().get("driver") or None
 
 
+def _coreaudio_card():
+    """macOS : (périphérique, None) — celui que golem a choisi pour l'entrée ET la sortie —, ou (None, pourquoi)."""
+    from . import desktop_audio
+    st = desktop_audio.settings()
+    dev_in, dev_out = st.get("input_device") or "", st.get("output_device") or ""
+    if not dev_in or dev_in == desktop_audio.DEFAULT_DEVICE:
+        return None, "Choose the sound card itself in Configure CoreAudio… first (not the system default devices)."
+    if dev_in != dev_out:
+        return None, (f"The cable loops one card: choose {dev_in} for the output too in Configure CoreAudio… "
+                      "(golem now plays on another output).")
+    return dev_in, None
+
+
+def _desktop_card():
+    """La carte que la séance mesure sous Windows / macOS (le nom que le cœur ouvre), ou None."""
+    return _asio_driver() if sys.platform == "win32" else _coreaudio_card()[0]
+
+
 def _available():
     if sys.platform == "win32":
         if not _asio_driver():
             return False, "No ASIO driver is chosen: Settings ▸ Audio first."
         return True, None
+    if sys.platform == "darwin":
+        card, why = _coreaudio_card()
+        return (True, None) if card else (False, why)
     if sys.platform != "linux":
-        return False, "Measuring on this computer is not available yet: Linux and Windows only for now."
+        return False, "Measuring on this computer is not available yet."
     from . import config as C
     if not C.alsa_card():
         return False, "No sound card is active."
@@ -105,7 +131,8 @@ def start():
             raise ValueError("A measurement is already open.")
         from . import config as C
         from . import cards
-        card = _asio_driver() if sys.platform == "win32" else C.alsa_card()
+        desktop = sys.platform in ("win32", "darwin")
+        card = _desktop_card() if desktop else C.alsa_card()
         rec = cards.known(card) or {}
         if sys.platform == "win32" and not rec.get("inputs"):
             # le pilote ne se sonde pas tant que le moteur le tient : les canaux que REAPER a ouverts, en attendant
@@ -113,11 +140,18 @@ def start():
             from . import desktop_audio
             st = desktop_audio.settings()
             rec = {**rec, "inputs": st.get("input_last", 1) + 1, "outputs": st.get("output_last", 1) + 1}
+        if sys.platform == "darwin" and not rec.get("inputs"):
+            # les canaux que REAPER a ouverts (sa télémétrie), en attendant ceux du périphérique (_desktop_free)
+            from . import desktop_audio
+            actual = desktop_audio._public_actual() or {}
+            with contextlib.suppress(KeyError, TypeError, ValueError):
+                rec = {**rec, "inputs": int(actual["INPUT_COUNT"]), "outputs": int(actual["OUTPUT_COUNT"])}
         _S.clear()
         _SEQ[0] += 1
         _S.update(_id=_SEQ[0], phase="stopping", card=card, card_name=rec.get("name") or card,
                   inputs=rec.get("inputs"), outputs=rec.get("outputs"), levels=None, results=[], progress=None,
-                  error=None, saved=False, backend="asio" if sys.platform == "win32" else "alsa")
+                  error=None, saved=False,
+                  backend={"win32": "asio", "darwin": "coreaudio"}.get(sys.platform, "alsa"))
         _touch()
     threading.Thread(target=_stop_engine, name="latency-stop", daemon=True).start()
     threading.Thread(target=_watchdog, args=(_S["_id"],), name="latency-watchdog", daemon=True).start()
@@ -133,8 +167,8 @@ def _stop_engine():
         if not eng.stop():
             raise RuntimeError("the audio engine did not stop")
         time.sleep(0.5)                                       # la carte se libère
-        if sys.platform == "win32":
-            _asio_free()
+        if sys.platform in ("win32", "darwin"):
+            _desktop_free()
         log.info(f"latence : moteur arrêté, carte {_S.get('card')} libre pour la mesure")
         _set(phase="ready")
     except Exception as e:
@@ -143,10 +177,10 @@ def _stop_engine():
         finish()
 
 
-def _asio_free():
-    """Windows : attendre que REAPER / le Golem Engine aient lâché le pilote (8 s au plus), puis lui demander ses
-    vrais canaux (le pilote, pas la plage que REAPER a ouverte)."""
-    from . import roundtrip_asio as RA
+def _desktop_free():
+    """Windows / macOS : attendre que REAPER (et sous Windows le Golem Engine) ait lâché la carte (8 s au plus), puis
+    lui demander ses vrais canaux (le pilote ou le périphérique, pas la plage que REAPER a ouverte)."""
+    RA = _rt()
     end = time.time() + 8
     while RA.held() and time.time() < end:
         time.sleep(0.3)
@@ -206,7 +240,7 @@ def _run(out_ch, in_ch, plan):
             _set(progress=[i + 1, len(plan)])
         if _S.get("phase") != "measuring":
             return
-        if sys.platform == "win32":
+        if sys.platform in ("win32", "darwin"):
             saved = bool(frames) and RT.save(_S["card"], frames, inputs=_S.get("inputs"),
                                              outputs=_S.get("outputs")) is not None
         else:

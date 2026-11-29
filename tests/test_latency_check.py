@@ -94,8 +94,9 @@ def test_refusee_pendant_une_prise_et_hors_linux(lab, monkeypatch):
     with pytest.raises(ValueError, match="take"):
         LC.start()
     monkeypatch.setattr(state, "perf", {})
-    monkeypatch.setattr(sys, "platform", "darwin")             # Windows mesure en ASIO (test_latency_asio.py)
-    with pytest.raises(ValueError, match="Linux and Windows only"):
+    # Windows mesure en ASIO (test_latency_asio.py), macOS en Core Audio (test_latency_coreaudio.py) : un autre système
+    monkeypatch.setattr(sys, "platform", "freebsd")
+    with pytest.raises(ValueError, match="not available yet"):
         LC.start()
     assert not LC.active()
 

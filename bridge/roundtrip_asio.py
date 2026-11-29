@@ -182,9 +182,10 @@ def _buffer_info(sd, idx):
         return None
 
 
-def _duplex(sd, idx, period, nin, nout, play, n):
+def _duplex(sd, idx, period, nin, nout, play, n, extra=None):
     """Joue `play` (n × nout, float32) et enregistre nin entrées dans le MÊME callback. (rec n × nin, None) ou
-    (None, « xrun … »)."""
+    (None, « xrun … »). `extra` : les réglages propres à l'API hôte (sd.CoreAudioSettings sous macOS,
+    bridge/roundtrip_coreaudio.py) ; rien sous ASIO."""
     import numpy as np
     rec = np.zeros((n, nin), np.float32)
     pos, bad, calls = [0], [], [0]
@@ -203,8 +204,9 @@ def _duplex(sd, idx, period, nin, nout, play, n):
         pos[0] = p + frames
         if pos[0] >= n:
             raise sd.CallbackStop
+    kw = {"extra_settings": extra} if extra is not None else {}
     with sd.Stream(device=(idx, idx), samplerate=RATE, blocksize=period, channels=(nin, nout), dtype="float32",
-                   latency=period / RATE, callback=cb, prime_output_buffers_using_stream_callback=False) as st:
+                   latency=period / RATE, callback=cb, prime_output_buffers_using_stream_callback=False, **kw) as st:
         lat = st.latency
         while st.active:
             sd.sleep(50)

@@ -194,6 +194,9 @@ open_shell() {   # $1 = query (?d=…), $2 = coquille (device|phone), $3 = large
   [ "${FULLSCR:-0}" = 1 ] && extra=(--start-fullscreen)
   warn_reuse
   wait_bridge
+  # une fenêtre neuve = une session neuve : les dropouts d'avant la fermeture de la fenêtre (✕ laisse golem jouer)
+  # ne s'affichent plus (bridge/monitors.py xruns_new_session, 2026-11-29)
+  curl -sf -o /dev/null --max-time 2 -X POST "http://localhost:${PORT}/api/system/session-open" || true
   ("$b" --app="$u" --user-data-dir="$APPDIR" "${extra[@]}" \
         --no-first-run --no-default-browser-check >/dev/null 2>&1 &)
 }

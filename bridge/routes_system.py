@@ -505,6 +505,17 @@ def engine_switch_status():
     return switch.status()
 
 
+@router.post("/api/system/session-open")
+async def session_open():
+    """Le lanceur vient d'ouvrir une fenêtre golem neuve (`golem desktop` / `golem window`, l'icône) : les dropouts
+    d'avant la fermeture de la fenêtre ne comptent plus (monitors.xruns_new_session)."""
+    from . import monitors
+    from .app import _broadcast
+    monitors.xruns_new_session()
+    await _broadcast()
+    return {"ok": True}
+
+
 @router.post("/api/system/xruns-clear")
 async def xruns_clear():
     """Acquitte les dropouts audio (bouton de la tuile) : l'écran repasse au vert, le cumul du

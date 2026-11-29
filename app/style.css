@@ -2132,7 +2132,16 @@ html.tiles-still .lpad .lcy-it{animation:none}
 .sc-audio-dialog .da-page p{margin:8px 0}
 .buf-chip:disabled{opacity:.55; cursor:default}
 .buf-chip.buf-off{opacity:.3} .buf-chip.buf-off b{text-decoration:line-through}   /* le pilote ASIO ne l'offre pas (bridge/asio_probe.py) */
-.dash-buf-hint{min-height:18px; font-size:12px}
+.dash-buf-hint{min-height:18px; font-size:12px; display:flex; align-items:center; justify-content:space-between; gap:14px}
+.dash-buf-head .dash-lat{color:var(--text); font-size:14px}
+/* buffers + carte d'un aller-retour mesuré (page-system.js LatencySplit) */
+.dash-split{display:flex; align-items:center; gap:10px; white-space:nowrap; color:var(--muted)}
+.dash-split .ds-bar{display:flex; width:150px; height:8px; border-radius:4px; overflow:hidden; gap:2px}
+.dash-split .ds-bar i{display:block; min-width:3px}
+.dash-split i.ds-buf{background:#4fc3a1} .dash-split i.ds-card{background:#e8a13c}
+.dash-split .ds-leg{display:flex; align-items:center; gap:5px}
+.dash-split .ds-leg i{width:8px; height:8px; border-radius:2px; display:inline-block}
+.dash-split .ds-leg b{color:var(--text)}
 /* onglet Pedalboard (flash FCB1010) */
 .pedalboard{height:100%; display:flex; flex-direction:column; gap:14px; padding:0 22px 16px; overflow:hidden}   /* top 0 (collé) ; 22 latéral (contenu uniforme) */
 .pedalboard .warn{color:#ffb4a6}
@@ -2854,9 +2863,6 @@ html.tiles-still .lpad .lcy-it{animation:none}
 .sc-pin.veto{opacity:.42}
 .sc-pin.pair::after{content:"⛓"; position:absolute; right:-7px; top:12px; font-size:9px; color:var(--funk); background:var(--panel); border-radius:6px; padding:0 1px; z-index:1}
 .sc-pin.pair2{border-style:dashed}
-.sc-waitgrp{flex:1; justify-content:center; padding-left:18px}
-.sc-wait{display:flex; align-items:center; gap:10px; padding:6px 12px; border:1px dashed var(--line); border-radius:10px; color:var(--muted); font-size:12px}
-.sc-wait b{color:#e8a13c} .sc-wait .mini{margin-left:auto; white-space:nowrap}
 .sc-dhead{display:flex; align-items:baseline; gap:14px}
 .sc-dhead b{font-size:15px}
 .sc-status{font-size:12px; color:var(--muted)}

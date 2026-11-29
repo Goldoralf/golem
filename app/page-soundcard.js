@@ -9,9 +9,6 @@ import { DesktopAudioPage } from './page-desktop-audio.js';
 import { LatencyCheck } from './latency-check.js';
 import { setupRows, chipLabel } from './card-setups-model.mjs';
 
-// « hw:V276 », « V276 », « ALSA V276 » : la même carte — on compare l'identifiant nu, sans préfixe ni casse
-const sameCard = (a, b) => { const n = x => String(x || '').replace(/^(ALSA\s+)?(hw:)?/i, '').trim().toLowerCase(); return !!n(a) && n(a) === n(b); };
-
 // — glyphes SVG (stroke=currentColor : gris au repos, vert quand actif) —
 const G = {
   combo: html`<svg viewBox="0 0 64 64" class="sc-g xl"><circle cx="32" cy="32" r="28" fill="none" stroke="currentColor" stroke-width="3"/>
@@ -360,7 +357,7 @@ export function SoundcardPage({ rig }) {
       </div>`)}
       <div class="sc-head">
         <b>${sc && sc.card && sc.card.present ? (sc.card.name || sc.card.alsa) : 'soundcard not detected'}</b>
-        <span class="muted">${sc && sc.card ? `${sc.card.backend || 'ALSA'} ${sc.card.alsa}` : ''}${desktop && sc.card.inputs != null ? ` · ${nIn} enabled in / ${nOut} enabled out` : ''}${sc && sc.bsize ? ` · ${sc.bsize} smp` : ''}${lat != null ? ` · ${lat} ms${desktop ? (sc.engine === 'ardour' ? ' Golem Engine' : ' REAPER') : ''}` : ''}</span>
+        <span class="muted">${sc && sc.card ? `${sc.card.backend || 'ALSA'} ${sc.card.alsa}` : ''}${desktop && sc.card.inputs != null ? ` · ${nIn} enabled in / ${nOut} enabled out` : ''}${sc && sc.bsize ? ` · ${sc.bsize} smp` : ''}${lat != null ? ` · ${lat} ms${desktop ? (sc.engine === 'ardour' ? ' Golem Engine' : ' REAPER') : ''}` : ''}${/* la part de la CARTE dans l'aller-retour mesuré (monitors.split_of) : une propriété de la carte, elle vit ici */''}${s.latency_split ? html` · <span title="what this card adds to the round-trip (converters, USB, driver), measured with a cable at this buffer">card adds <b>${s.latency_split.card_ms} ms</b></span>` : ''}</span>
         ${desktop ? html`<button class="mini" onClick=${() => setAudioOpen(true)}>Configure ${sc.card.backend || 'audio'}…</button>` : ''}
         ${sc && sc.card && sc.card.present && (!desktop || sc.card.backend === 'ASIO') ? html`<button class="mini" onClick=${() => setLatOpen(true)}
           title="the real round trip, with a jack cable from an output to an input of the card">Measure latency…</button>` : ''}
@@ -456,13 +453,6 @@ export function SoundcardPage({ rig }) {
                           desktop ? outputNames[c - 1] : null); }),
                ...(desktop ? [] : [J('phones', G.phones, 'PHONES', pb, null, 'mirrors main')])], nOut > 6 && 'pins')}
           ${nOut > 6 && !desktop ? Group('', [J('phones', G.phones, 'PHONES', pb, null, 'mirrors main')]) : ''}
-          ${modeSt.card && sc && sc.card && !sc.card.backend && !sameCard(sc.card.alsa, modeSt.card) ? html`<div class="sc-group sc-waitgrp">
-            <div class="sc-wait">
-              <span>⏳</span>
-              <span><b>${esc(modeSt.name)} prefers « ${esc(String(modeSt.card).replace(/^hw:/, ''))} »</b> — not connected${sc.card.present ? ', using the ' + esc(sc.card.name || sc.card.alsa) : ''}. Lanes bound to its inputs wait.</span>
-              <button class="mini" title="name the inputs of that card now — the patch is ready when it is plugged in"
-                onClick=${() => { try { sessionStorage.setItem('golem.openInputs', '1'); } catch (e) {} go('system/mode'); }}>Prepare its patch →</button>
-            </div></div>` : ''}
         </div>
         <div class="sc-row">
           ${/* Windows/macOS aussi depuis le 2026-10-02 (« je n'ai pas de 2e ligne USB et MIDI ») :

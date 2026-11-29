@@ -191,8 +191,6 @@ export function ModePanel({ rig, desktop, platform, view }) {
   // Gig sur la 8×8 = IN 1 Guitar 1 … IN 7 Keys. Le patch appartient à la CARTE (input-map.md) ; le
   // mode la déclare et NOMME ses entrées — éditable même débranchée (/api/inputmap?card=).
   const [ioOpen, setIoOpen] = useState(false);
-  // « Prepare its patch → » sur Soundcard (rangée CARD, carte attendue par le mode) : on arrive ici la feuille ouverte
-  useEffect(() => { try { if (sessionStorage.getItem('golem.openInputs')) { sessionStorage.removeItem('golem.openInputs'); setIoOpen(true); } } catch (e) {} }, []);
   const [ioMap, setIoMap] = useState(null);
   const ioCard = cur2 && cur2.card ? cur2.card.replace(/^hw:/, '') : (patchSt.card || '').replace(/^hw:/, '');
   const loadIo = () => ioCard && fetch('/api/inputmap?card=' + encodeURIComponent(ioCard)).then(r => r.json()).then(setIoMap).catch(() => setIoMap(null));
@@ -503,6 +501,20 @@ function ModeCompare({ modes, curId, spaceName, lists, patchCard, onOpen }) {
 
 
 // ── sous-onglet Dashboard ─────────────────────────────────────────────────────
+// OÙ PASSENT LES MILLISECONDES (2026-11-29) : l'aller-retour mesuré au câble, coupé en ce que golem règle (les buffers)
+// et ce que la carte ajoute (convertisseurs, USB, pilote) — monitors.split_of. Rien quand le total n'est pas une
+// mesure : une estimation ne se décompose pas. La chaîne (plugins à anticipation) n'y est pas encore : le câble ne la
+// voit pas, et le moteur ne la publie pas.
+export function LatencySplit({ split }) {
+  if (!split || split.buffers_ms == null || split.card_ms == null) return '';
+  const b = split.buffers_ms, c = split.card_ms;
+  return html`<span class="dash-split" title=${'round-trip ' + (Math.round((b + c) * 10) / 10) + ' ms = golem buffers ' + b + ' ms (the buffer you choose here) + sound card ' + c + ' ms (converters, USB, driver: fixed for this card and setting, measured with a cable)'}>
+    <span class="ds-bar"><i class="ds-buf" style=${'flex:' + b} /><i class="ds-card" style=${'flex:' + c} /></span>
+    <span class="ds-leg"><i class="ds-buf" />golem <b>${b} ms</b></span>
+    <span class="ds-leg"><i class="ds-card" />card <b>${c} ms</b></span>
+  </span>`;
+}
+
 const fmtUp = s => s == null ? '—' : s >= 86400 ? Math.floor(s / 86400) + 'd ' + Math.floor(s % 86400 / 3600) + 'h'
   : s >= 3600 ? Math.floor(s / 3600) + 'h ' + Math.floor(s % 3600 / 60) + 'm' : Math.floor(s / 60) + 'm';
 
@@ -745,7 +757,7 @@ function DashboardPanel({ rig, admin, acts }) {
         <div class="dash-buf">
           <div class="dash-buf-head">
             <b>Audio buffer</b>
-            <span class="muted" title=${desktopAudio ? null : LATENCY_WHY[s.latency_source] || null}>${desktopAudio ? 'device latency' : 'round-trip'} — ${desktopAudio ? (latencySource === 'measured' ? 'measured with a cable' : latencySource === 'reaper' ? 'REAPER reports' : latencySource === 'driver' ? 'the driver reports' : 'nominal estimate') : s.latency_source === 'measured' ? 'measured with a cable' : s.latency_source === 'estimated' ? 'estimated' : 'buffers only'}: ${lat != null ? html`<b>${desktopAudio ? lat + ' ms' : latencyLabel({ ...s, latency_ms: lat })}</b>` : '—'}${desktopAudio ? '' : ` · xruns ${xr}`}</span>
+            <span class="muted" title=${desktopAudio ? null : LATENCY_WHY[s.latency_source] || null}>${lat != null ? html`<b class="dash-lat">${desktopAudio ? lat + ' ms' : latencyLabel({ ...s, latency_ms: lat })}</b> ` : '— '}${desktopAudio ? 'device latency' : 'round-trip'} · ${desktopAudio ? (latencySource === 'measured' ? 'measured with a cable' : latencySource === 'reaper' ? 'REAPER reports' : latencySource === 'driver' ? 'the driver reports' : 'nominal estimate') : s.latency_source === 'measured' ? 'measured with a cable' : s.latency_source === 'estimated' ? 'estimated' : 'buffers only'}${desktopAudio ? '' : ` · ${xr} dropout${xr === 1 ? '' : 's'}`}</span>
           </div>
           <div class="dash-buf-chips">
             ${sizes.map(sz => { const off = !!(okSizes && !okSizes.includes(sz) && sz !== bsize);
@@ -760,7 +772,8 @@ function DashboardPanel({ rig, admin, acts }) {
           <div class="dash-buf-hint">
             ${!audioReady && desktopAudio ? html`<span class="dash-hint">Restart the golem desktop launcher to load Windows audio controls.</span>`
               : applying ? html`<span class="dash-hint">⏳ applying ${applying} — audio engine restarting (~10 s)…</span>`
-              : html`<span class="muted">${bsize ? `${bsize} smp — ${BUF_HINT[bsize] || ''}` : '…'}${!desktopAudio && xr > 0 ? ' · ⚠ xruns > 0 : step the buffer UP' : ''}</span>`}
+              : html`<span class="muted">${bsize ? `${bsize} smp — ${BUF_HINT[bsize] || ''}` : '…'}${!desktopAudio && xr > 0 ? ' · ⚠ dropouts: step the buffer UP' : ''}</span>`}
+            ${!applying ? html`<${LatencySplit} split=${s.latency_split} />` : ''}
             ${/* LE PILOTE GARDE LA MAIN (2026-10-18) : sa latence ne suit pas le buffer demandé — le réglage vit dans son
                   panneau (Focusrite Control, ASIO Configuration de REAPER…), pas ici */''}
             ${desktopAudio && !applying && data && data.audio_driver_override ? html`<span class="dash-hint warn">

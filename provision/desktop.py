@@ -871,6 +871,17 @@ def start_golem_engine():
         print(f"Golem Engine not started: {exc}")
 
 
+def session_open(port):
+    """Une fenêtre neuve = une session neuve : les dropouts d'avant la fermeture de la fenêtre (✕ laisse golem jouer)
+    ne s'affichent plus (bridge/monitors.py xruns_new_session, 2026-11-29). Jamais bloquant, jamais fatal."""
+    try:
+        req = urllib.request.Request(f"http://127.0.0.1:{port}/api/system/session-open", data=b"{}", method="POST",
+                                     headers={"Content-Type": "application/json"})
+        urllib.request.urlopen(req, timeout=2).close()
+    except (OSError, ValueError):
+        pass
+
+
 def open_window(port, shell="device", reset=False, fullscreen=False):
     """Ouvre GoleM dans sa fenêtre applicative. Sans Chromium : le navigateur par défaut, et on le dit."""
     query, width, height = SHELLS[shell]
@@ -904,6 +915,7 @@ def open_window(port, shell="device", reset=False, fullscreen=False):
         extra.append(f"--force-device-scale-factor={dsf}")
     args = [browser, f"--app={url}", f"--user-data-dir={profile}", *extra,
             "--no-first-run", "--no-default-browser-check", "--disable-features=Translate"]
+    session_open(port)
     return subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                             creationflags=NO_WINDOW)
 

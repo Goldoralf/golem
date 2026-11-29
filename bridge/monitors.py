@@ -358,7 +358,7 @@ _DESKTOP_XRUN = {"stamp": None, "clock": 0, "count": 0}
 
 
 # d'où vient state.latency_ms sous Linux ("measured" | "estimated" | "buffers"), et ce que la carte a vraiment ouvert
-_LAT = {"source": None, "period": None, "nper": None}
+_LAT = {"source": None, "period": None, "nper": None, "split": None}
 
 
 def _alsa_hw(path):
@@ -369,6 +369,16 @@ def _alsa_hw(path):
         return None
     return {"period": int(got["period_size"].group(1)), "buffer": int(got["buffer_size"].group(1)),
             "rate": int(got["rate"].group(1))}
+
+
+def split_of(total_ms, buffers_ms):
+    """LA DÉCOMPOSITION D'UN ALLER-RETOUR MESURÉ (2026-11-29, Dashboard ▸ Audio buffer) : {buffers_ms, card_ms} —
+    ce que golem règle (le tampon de lecture entier, comme l'écran de mesure le sépare) et ce que la carte ajoute
+    (convertisseurs, USB, pilote). Les deux s'additionnent au total affiché. None quand la part carte sort négative
+    (un pilote ASIO qui ne tient pas « deux buffers » : l'iTwo à 512, 20,7 ms < 21,3) : seul le total est vrai."""
+    b = round(buffers_ms, 1)
+    c = round(total_ms - b, 1)
+    return {"buffers_ms": b, "card_ms": c} if c >= 0 else None
 
 
 def latency_from_hw(play, cap, profile):
@@ -409,7 +419,7 @@ def latency_table(sizes, rate=48000):
             for sz in sizes}
 
 
-_WIN_LAT = {"measured": False}
+_WIN_LAT = {"measured": False, "split": None}
 
 
 def _asio_measured(sr, buf, overridden):
@@ -420,7 +430,11 @@ def _asio_measured(sr, buf, overridden):
     from . import desktop_audio, roundtrip_asio
     rt = roundtrip_asio.profile(desktop_audio.settings().get("driver") or "") or {}
     f = (rt.get("frames") or {}).get(f"{int(buf)}x2") if rt.get("rate") == int(sr) else None
-    return round(f / int(sr) * 1000, 1) if isinstance(f, int) else None
+    if not isinstance(f, int):
+        return None
+    total = round(f / int(sr) * 1000, 1)
+    _WIN_LAT["split"] = split_of(total, 2 * int(buf) / int(sr) * 1000)   # ASIO : toujours deux buffers
+    return total
 
 
 def _read_latency_ms():
@@ -432,7 +446,7 @@ def _read_latency_ms():
         # ce buffer : le pilote déclare ~2 ms de moins (sans les convertisseurs, Volt 2026-11-25)
         from . import cards
         eng = cards.engine_card()
-        _WIN_LAT["measured"] = False
+        _WIN_LAT["measured"], _WIN_LAT["split"] = False, None
         if eng is not None:
             if not eng["present"]:
                 return None
@@ -461,6 +475,7 @@ def _read_latency_ms():
                 return None                      # 'closed' -> le moteur ne tient pas la carte
         from . import cards
         ms, _LAT["source"] = latency_from_hw(hw["p"], hw["c"], (cards.known(card) or {}).get("roundtrip"))
+        _LAT["split"] = split_of(ms, hw["p"]["buffer"] / hw["p"]["rate"] * 1000) if _LAT["source"] == "measured" else None
         _LAT["period"], _LAT["nper"] = hw["p"]["period"], max(1, round(hw["p"]["buffer"] / hw["p"]["period"]))
         return ms
     except Exception as _e:
@@ -955,6 +970,21 @@ def xruns_clear():
     state.touch()
 
 
+def xruns_new_session():
+    """UNE NOUVELLE FENÊTRE, UNE NOUVELLE SESSION (2026-11-29) : fermer la fenêtre (✕) laisse le bridge et le moteur
+    tourner — c'est voulu, le son ne se coupe pas — et les dropouts d'avant restaient affichés quand on la rouvrait
+    (156 au compteur, « ⚠ 4 » sur Live, pour une soirée qui jouait propre). Le lanceur (provision/golem, desktop.py)
+    l'appelle quand il ouvre une fenêtre neuve : tout repart de zéro — le récent ET le cumul « since start ». Chaque
+    source garde son dernier relevé brut ; seul ce qui s'y ajoute ensuite compte."""
+    global _AUDIO_START
+    _AUDIO_START = time.strftime("%Y-%m-%d %H:%M:%S")          # le journal du noyau : depuis maintenant
+    _ENGINE_XRUN["acc"] = 0                                    # le moteur : son compteur continue, la base avance
+    _DESKTOP_XRUN["count"] = 0                                 # Windows/macOS : la télémétrie de REAPER
+    _XRUN_EVENTS.clear()
+    state.xruns, state.xruns_recent, state.xruns_last = 0, 0, None
+    state.touch()
+
+
 async def _monitor_audio():
     loop = asyncio.get_running_loop()
     while True:
@@ -1047,6 +1077,15 @@ async def _monitor_audio():
         src, per = (_LAT["source"], _LAT["period"]) if linux else (None, None)
         if (src, per) != (getattr(state, "latency_source", None), getattr(state, "latency_period", None)):
             state.latency_source, state.latency_period = src, per; changed = True
+        # buffers + carte, seulement quand le total vient du câble (jamais une estimation présentée comme mesure)
+        if lat is None:
+            split = None
+        elif sys.platform in ("win32", "darwin"):
+            split = _WIN_LAT.get("split") if _WIN_LAT.get("measured") else None
+        else:
+            split = _LAT.get("split") if _LAT.get("source") == "measured" else None
+        if split != getattr(state, "latency_split", None):
+            state.latency_split = split; changed = True
         if sys.platform in ("win32", "darwin"):
             from . import desktop_audio
             actual = await loop.run_in_executor(None, desktop_audio._public_actual)

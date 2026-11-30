@@ -120,6 +120,7 @@ to contribute), [`../CLAUDE.md`](../CLAUDE.md) (the briefing for AI coding agent
 | [windows-test-2026-11-28.md](windows-test-2026-11-28.md) | RESULTS IN (2026-11-29) | Handoff note for the first Windows test of the output stage (bus, limiter, reverb and delay returns, the take's limiter) under REAPER, then the Golem Engine; deleted once done |
 | [update.md](update.md) | CODED | The "Update to …" button of Settings ▸ About, installs from an archive, and how to cut a release |
 | [release-checklist.md](release-checklist.md) | FIXED | The checklist followed for every release: pins against the latest published, what an update brings, the whole suite, the notes |
+| [release-dependencies.md](release-dependencies.md) | FIXED | One checklist per entity of the snapshot (golem, Golem Engine, REAPER, golem-fx, golem-binaries, factory content, empty shell, golem-site, third-party plugins, golem.fm): when, steps, tool, check, pitfalls |
 | [release-tool-plan.md](release-tool-plan.md) | CODED | The guided release tool, the snapshot page of every golem entity, and the scripted empty shell: the audit of the publication chain and the build order |
 | [network.md](network.md) | CODED (macOS reads only) | How a tablet or phone reaches the rack: station, access point |
 | [connect.md](connect.md) | CODED (rack side) | Joining the rack without typing an address |

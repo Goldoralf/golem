@@ -116,7 +116,10 @@ def test_la_page_montre_chaque_entite_et_echappe_le_texte(tmp_path):
     for e in data["entities"]:
         assert f'id="{e["id"]}"' in page
     assert "Before the next release" in page and "9.9-g10" in page
-    assert "http://" not in page and "https://" not in page                # autonome : aucune ressource externe
+    # autonome : aucune RESSOURCE externe (un lien cliquable vers la doc, « How to update », n'en charge aucune)
+    import re
+    assert not re.search(r'(src|srcset)="https?://', page) and not re.search(r'<link[^>]+href="https?://', page)
+    assert "@import" not in page and "url(http" not in page
 
 
 def test_le_fichier_des_retards_voulus_est_lisible():
@@ -331,3 +334,15 @@ def test_le_graphe_dit_ce_que_l_inventaire_lit():
     page = snap.render({"made": "2026-11-30 10:00", "last_release": "v0.7.5", "counts": {"bad": 1, "warn": 0, "ok": 1},
                         "todo": [], "entities": ents})
     assert 'id="v-levels"' in page and 'id="v-graph"' in page and "<svg" in page
+
+
+def test_chaque_panneau_mene_a_sa_checklist():
+    # docs/release-dependencies.md : une section par entité ; l'ancre GitHub = le titre en minuscules, sans ponctuation
+    import re
+    doc = open(os.path.join(ROOT, "docs", "release-dependencies.md"), encoding="utf-8").read()
+    anchors = {re.sub(r"[^a-z0-9 -]", "", h.lower()).replace(" ", "-") for h in re.findall(r"^## (.+)$", doc, re.M)}
+    ids = {i for _k, _t, _w, group in snap.TIERS for i in group}
+    assert ids <= set(snap.HOWTO), ids - set(snap.HOWTO)
+    assert set(snap.HOWTO.values()) <= anchors, set(snap.HOWTO.values()) - anchors
+    page = snap.card(_ent("engine", "Golem Engine"))
+    assert 'href="' + snap.DOC_URL + '#golem-engine"' in page

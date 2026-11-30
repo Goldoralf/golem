@@ -116,6 +116,8 @@ td.v small{display:block;font:400 12px var(--ui);color:var(--muted);margin-top:1
 .graph .tier{fill:var(--muted);font:600 11px var(--ui);letter-spacing:.08em;text-transform:uppercase}
 .graph .tierline{stroke:var(--line);stroke-dasharray:2 6}
 .gnote{color:var(--muted);font-size:12.5px;margin:10px 4px 0}
+.howto{margin:-4px 14px 12px;align-self:flex-end;color:var(--muted);font-size:12px;text-decoration:none}
+.howto:hover{color:var(--accent)}
 """
 
 # LE BOUTON ↻ (2026-11-28, demandé par le mainteneur) : servie par `--serve`, la page relance l'inventaire elle-même. Ouverte en
@@ -159,6 +161,13 @@ def _e(s):
     return html.escape(str(s if s is not None else ""))
 
 
+# LA CHECKLIST DE CHAQUE ENTITÉ (2026-11-30) : docs/release-dependencies.md, une section par entité, dans le dépôt public
+DOC_URL = "https://github.com/Goldoralf/golem/blob/main/docs/release-dependencies.md"
+HOWTO = {"golem": "golem", "engine": "golem-engine", "reaper": "reaper", "fx": "golem-fx", "binaries": "golem-binaries",
+         "factory": "factory-content", "shell": "empty-shell", "site": "golem-site", "third": "third-party-plugins",
+         "fm": "golemfm"}
+
+
 def card(ent):
     def line(r):
         note = f"<small>{_e(r['note'])}</small>" if r["note"] else ""
@@ -169,9 +178,11 @@ def card(ent):
     fixes = [r["fix"] for r in ent["rows"] if r["fix"] and r["status"] in ("bad", "warn")]
     todo = ('<div class="todo"><ul>' + "".join(f"<li>{_e(f)}</li>" for f in fixes) + "</ul></div>") if fixes else \
         '<div class="todo none">Nothing to do.</div>'
+    howto = (f'<a class="howto" href="{DOC_URL}#{HOWTO[ent["id"]]}" target="_blank" rel="noopener">How to update ›</a>'
+             if ent["id"] in HOWTO else "")
     return (f'<article class="card s-{ent["status"]}" id="{_e(ent["id"])}"><div class="ch"><div><h3>{_e(ent["name"])}</h3>'
             f'<span class="role">{_e(ent["role"])}</span></div><span class="pill {ent["status"]}">{PILL[ent["status"]]}</span></div>'
-            f'<div class="tbl"><table>{rows}</table></div>{todo}</article>')
+            f'<div class="tbl"><table>{rows}</table></div>{todo}{howto}</article>')
 
 
 # ── VUE 1 : PAR NIVEAUX (2026-11-30, demandé par le mainteneur) ────────────────────────────────────────────────────────

@@ -1121,6 +1121,11 @@ def _labels(files, man):
             # libellés bruts (« DI-Sandbox-Input-1 ») au lieu de « Guitar DI ».
             roles = {str(i.get("ch")): i.get("label") or i.get("role")
                      for i in ((state.inputmap or {}).get("inputs") or []) if i.get("ch")}
+    # l'instrument PRÉCIS (take.json `played`, 2026-12-01) passe devant le libellé du rôle À L'AFFICHAGE :
+    # « Trumpet DI » plutôt que « Line DI ». Le manifeste n'est pas touché.
+    played = ((man or {}).get("played")) or {}
+    if isinstance(played, dict) and played:
+        roles = {**roles, **{str(k): v["label"] for k, v in played.items() if isinstance(v, dict) and v.get("label")}}
     return {f: _track_label(f, roles or {}) for f in files}
 
 

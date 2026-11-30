@@ -598,7 +598,8 @@ export const toLanesV2 = (p, roleOf) => { p.lanes = normLanes(p, roleOf); p.lane
 // audio (le module sonne), et on doit pouvoir basculer SANS détruire la chaîne. `cur` garde l'option
 // courante visible même si elle n'est plus proposée (port générique « usb » d'un brouillon de patch).
 export const inOptsOf = (patch, cur) => [
-  ...((patch && patch.inputs) || []).map(e => [String(e.ch), 'IN ' + e.ch + (e.name ? ' · ' + e.name : (e.person_name ? ' · ' + e.person_name : '')), e.name || null]),
+  // libellé = `title` (« Trumpet 1 », l'instrument précis, 2026-12-01) ; la 3e valeur reste `name`, la clé de liaison
+  ...((patch && patch.inputs) || []).map(e => [String(e.ch), 'IN ' + e.ch + ((e.title || e.name) ? ' · ' + (e.title || e.name) : (e.person_name ? ' · ' + e.person_name : '')), e.name || null]),
   ...((patch && patch.usb) || []).filter(u => u.bound && u.role && u.role !== 'none')
      .map(u => [String(u.ch), 'USB ' + u.port + (u.name ? ' · ' + u.name : ''), u.name || null]),
   ...(String(cur || '') === 'usb' ? [['usb', 'USB · auto (by role)', null]] : []),

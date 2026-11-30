@@ -434,6 +434,15 @@ def _enrich(e, table, people=None):
     role = e.get("role") or "none"
     name = f"{it['name']} {e['nth']}" if e.get("nth") is not None and role not in ("none", "other") else None
     out = {**e, "label": it["name"], "icon": it["icon"], "name": name}
+    # L'INSTRUMENT PRÉCIS de l'entrée (2026-12-01, bridge/instruments.py) : AFFICHAGE seulement. `name` reste
+    # « Line 1 », la clé (rôle, nth) qui lie les lanes ; `title` = « Trumpet 1 », ce que l'écran et la prise montrent.
+    if e.get("instrument") and role not in ("none", "other"):
+        from . import instruments
+        lbl = instruments.describe(e["instrument"])["label"]
+        out["instrument_label"] = lbl
+        out["title"] = f"{lbl} {e['nth']}" if e.get("nth") is not None else lbl
+    elif name:
+        out["title"] = name
     # la PERSONNE est une propriété de l'ENTRÉE (docs/patches.md §4 bis, Lot 5) : on la libelle
     # depuis le roster ; une personne sortie du groupe garde son id (l'attribution ne casse pas)
     if e.get("person") and people is not None:
@@ -573,7 +582,12 @@ def set_role(kind, ch, role, device=None):
         items.append(e)
     if (e.get("role") or "none") != role:
         e.pop("nth", None)                       # le numéro appartenait à l'ancien instrument
+        if kind == "input":                      # l'instrument précis aussi — la personne en propose un autre
+            e.pop("instrument", None)
+            e.pop("instrument_auto", None)
     e["role"] = role
+    if kind == "input":
+        _prefill(e)
     _save(raw)
     return current(device)
 
@@ -640,5 +654,51 @@ def set_person(ch, person, device=None):
         e["person"] = str(person)
     else:
         e.pop("person", None)
+    if "instrument_auto" in e:                   # posé d'office (ou « aucun ») pour l'ANCIENNE personne : part avec elle
+        e.pop("instrument", None)
+        e.pop("instrument_auto", None)
+    _prefill(e)
+    _save(raw)
+    return current(device)
+
+
+def _prefill(e):
+    """Une entrée qui a une personne et pas d'instrument reçoit le premier instrument de cette personne qui a le
+    rôle de l'entrée (roster de golem.fm, `person.instruments`). Marqué `instrument_auto` : un choix fait à la main
+    (set_instrument) n'est jamais remplacé, un pré-remplissage suit la personne."""
+    if e.get("instrument") or e.get("instrument_auto") is False or not e.get("person") \
+            or (e.get("role") or "none") in ("none", "other"):
+        return
+    try:
+        from . import instruments, roster
+        iid = instruments.prefill(e.get("role"), roster.person(e["person"]))
+    except Exception as _e:
+        _swallowed(_e)
+        return
+    if iid:
+        e["instrument"] = iid
+        e["instrument_auto"] = True
+
+
+def set_instrument(ch, instrument, device=None):
+    """L'instrument PRÉCIS d'une entrée audio (« Trumpet » sur une entrée Line) — un id de la liste de golem.fm,
+    None = retirer. Libre par rapport au rôle (une trompette sur une entrée Voice est un choix légitime) : le rôle
+    de l'entrée reste la vérité, l'instrument n'est qu'un nom. Pas sur un port USB (registre des appareils)."""
+    from . import instruments
+    if _is_usb(ch):
+        raise ValueError("a USB port names its device, not an instrument")
+    raw = _load(device)
+    items = raw.setdefault("inputs", [])
+    e = next((x for x in items if str(x.get("ch")) == str(ch)), None)
+    if e is None or (e.get("role") or "none") in ("none", "other"):
+        raise ValueError(f"input {ch} has no role — choose what it is first")
+    if instrument in (None, ""):
+        e.pop("instrument", None)
+        e["instrument_auto"] = False             # « aucun » choisi à la main : le pré-remplissage ne revient pas
+    elif not instruments.valid_id(instrument):
+        raise ValueError(f"unknown instrument: {instrument}")
+    else:
+        e["instrument"] = instrument
+        e.pop("instrument_auto", None)           # un choix à la main n'est jamais remplacé
     _save(raw)
     return current(device)

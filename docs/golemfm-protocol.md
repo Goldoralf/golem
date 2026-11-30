@@ -104,7 +104,8 @@ Every field (any probe that fails is simply absent — the push still leaves):
 **Response fields the rack reads** (`rigstatus.push`): `serial` → `serial.record` (written once to
 `config/serial.json`, read-only; a different number is kept aside as a conflict; a non-production server
 only gives a *provisional* number, `serial.is_prod`), and `genres_version` → if newer than the local
-taxonomy, `GET /api/ext/genres` (§5), and `factory_store: {kinds: [...], rack_commit}` (2026-11-21) → the kinds
+taxonomy, `GET /api/ext/genres` (§5), `instruments_version` → the same for `GET /api/ext/instruments`
+(2026-12-01, [input-map.md](input-map.md) §3 bis), and `factory_store: {kinds: [...], rack_commit}` (2026-11-21) → the kinds
 golem.fm serves from its own factory store; for those the rack no longer pushes `factory-*` documents nor renders a
 listen for one; absent = everything is pushed, as before ([factory.md](factory.md) §3 bis). Nothing else in the answer is read. **`catalog_version` does not
 trigger anything on the rack**: the full catalogue only leaves when golem.fm queues a `push-catalog` job (§3);
@@ -201,7 +202,7 @@ any network or disk write.
 | `groove-pack` | rig | `sha`, `name?` | imports a `.groovepack` zip (`pack.json` + `grooves/*.mid`), partial tolerated | `name, grooves[], skipped[], song?` | `_groove_pack` Since 2026-11-18 each groove of `pack.json` may carry `use` and `remap`, with the meaning they have in `groove-install`; a groove whose `use` or `remap` is invalid is skipped with its reason, the pack goes on |
 | `sample-pack` | rig | `sha`, `name?` | imports a samples zip and its ordered sample set | `name, samples[], skipped[], slug?` | `_sample_pack` |
 | `rig-status` | rig | — | — | `rigstatus.full()` | `_rig_status` |
-| `inputmap-set` | rig | `card`, `entries[{slot, role?, nth?, person?}]`, `outputs[{slot, role?, person?, type?}]`, `pairs[]` | writes a card's patch, all-or-nothing; refused on the active card during a take, a song or a locked mode | `card, applied, cards, patch_version` | `_inputmap_set` |
+| `inputmap-set` | rig | `card`, `entries[{slot, role?, nth?, person?, instrument?}]`, `outputs[{slot, role?, person?, type?}]`, `pairs[]` | writes a card's patch, all-or-nothing; refused on the active card during a take, a song or a locked mode | `card, applied, cards, patch_version` | `_inputmap_set` |
 | `mode-set` | rig | `mode`, `space?`, mode fields (`name, icon, desc, services, inputs_off, card, band, click_mode, live_view`…) | edits a mode, all-or-nothing, same validation as the rack sheet; some fields never remote (`modes.NEVER_REMOTE`) | `mode, modes, modes_version` | `_mode_set` |
 | `recorder-set` | rig | `in<N>?`, `usb?`, `mode?`, `mix?`, `transcribe?`, `count_in?` | global recorder config; any other key refused; refused during a take | `recorder, modes_version` | `_recorder_set` |
 | `diagnostic-report` | rig | `detail?` | builds and sends an `event` report, then acks; refused if reports are disabled | `report_id, sha256, size` | `_diagnostic_report` |
@@ -310,6 +311,7 @@ All carry the Bearer token except the two pairing calls.
 | `/api/ext/karaoke/{id}` | GET | karaoke:fetch, _load | song info + stem URLs for a karaoke load |
 | `/api/ext/band` | GET | golemfm:band_fetch (roster:sync) | all spaces and rosters of the token's owner |
 | `/api/ext/genres` | GET | genres:sync | genre taxonomy |
+| `/api/ext/instruments` | GET | instruments:sync | precise-instrument list (input-map.md §3 bis) |
 | `/api/ext/keys` | GET | signatures:refresh_keys | public Ed25519 keys to verify signed originals |
 | `/api/ext/anim-packs/{id}` | GET | tones_jobs:_anim_pack_install | `{pack, css}` |
 | `/api/ext/backups` | POST `?filename=&kind=&sha256=` (zip body) / GET | golemfm:_push_worker / list_remote, pull_backup | vault upload / listing |
@@ -383,6 +385,7 @@ The rack decides when to pull. Every pull is a GET of §4.
 | Karaoke | WS `karaoke-prefetch` / `karaoke-load` (§6) | `/api/ext/karaoke/{id}` + its stems | `assets/backing/k-<id>/` (50 songs max, least recently played evicted) |
 | Band / roster | every heartbeat tick, at boot, before redeeming a connect ticket | `/api/ext/band` — only `bands[]`, `default`, `synced` are read; the current space is never switched by a sync | `config/.band.json`, avatars in `config/avatars/` |
 | Genres | heartbeat answer `genres_version` > local | `/api/ext/genres` | remote taxonomy file (`genres.REMOTE_FILE`) |
+| Instruments | heartbeat answer `instruments_version` > local | `/api/ext/instruments` | remote list file (`instruments.REMOTE_FILE`, input-map.md §3 bis) |
 | Tone packs | `install` job, patch captures, `t3k-install` | `/api/ext/tones/manifest?trashed=1`, `/api/ext/tones/assets/{sha}` | `assets/…`, `library/catalog/tones-index.json` |
 | Animation packs | `anim-pack-install` job | `/api/ext/anim-packs/{id}` | animation packs store |
 | Backups | `fetch-backup` job or Settings | `/api/ext/backups`, `/api/ext/backups/{id}/download` | `backups/` (restore stays manual) |

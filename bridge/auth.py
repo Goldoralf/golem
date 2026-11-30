@@ -57,6 +57,8 @@ SENSITIVE_GET = ("/api/network/qr", "/api/auth/qr", "/api/auth/devices", "/api/b
 SENSITIVE_GET_PREFIX = ("/api/backup/", "/api/loop", "/api/take/", "/api/backing/asset/",
                         "/api/state", "/api/sandbox", "/api/preset", "/api/patch", "/api/setlist",
                         "/api/mode", "/api/inputmap", "/api/song", "/api/roster", "/api/band",
+                        # les instruments précis : avec ?person= ce que joue un membre du roster (2026-12-01)
+                        "/api/instruments",
                         # …et les PAQUETS DE DIAGNOSTIC (lot 8) : scrubbés, mais un état complet de la machine
                         "/api/diag",
                         # les moteurs de séparation : chemins et commandes saisis (docs/separation.md §1)

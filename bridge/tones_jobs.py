@@ -1322,6 +1322,8 @@ def _inputmap_set(job):
                     inputmap.set_nth(ch, e.get("nth"), dev)
                 if "person" in e:
                     inputmap.set_person(ch, e.get("person"), dev)
+                if "instrument" in e:            # l'instrument précis (2026-12-01) : facultatif, après la personne
+                    inputmap.set_instrument(ch, e.get("instrument"), dev)
                 applied.append(slot)
             except ValueError as ex:
                 refused.append({"slot": slot, "why": str(ex)})

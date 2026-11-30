@@ -803,6 +803,11 @@ def push(payload=None, with_modes=False):
             from . import genres
             if genres.sync(ans.get("genres_version")):
                 log.info(f"genres : liste de golem.fm reçue (version {genres.version()})")
+        # la LISTE DES INSTRUMENTS PRÉCIS (bridge/instruments.py) : même mécanique que les genres
+        if isinstance(ans, dict) and ans.get("instruments_version"):
+            from . import instruments
+            if instruments.sync(ans.get("instruments_version")):
+                log.info(f"instruments : liste de golem.fm reçue (version {instruments.version()})")
     except Exception as e:
         log.warning(f"serial du battement illisible : {e}")
     return status, None

@@ -100,7 +100,9 @@ def _entry(b):
 #: Ce qu'on garde d'une personne : l'identité, ses instruments, ses DROITS dans cet espace
 #: (owner | admin | member, servis depuis le 2026-09-16) et ses RÉGLAGES personnels, plats et
 #: opaques — tout ce qu'on ne comprend pas est gardé sans être lu (contrat §8.1).
-PERSON_KEYS = ("id", "name", "roles", "gear", "rights", "prefs", "pending", "avatar")
+PERSON_KEYS = ("id", "name", "roles", "instruments", "gear", "rights", "prefs", "pending", "avatar")
+# `instruments` (2026-12-01, golem.fm) : [{id, family, role}] — l'instrument précis ou sa famille, avec un rôle par
+# défaut parmi les 8 rôles d'entrée. AFFICHAGE seulement : le rôle qui compte reste celui de l'ENTRÉE (inputmap.py).
 # `avatar` (2026-10-03, docs/private/exchanges/message-maestrium-avatars.md) : l'URL de la photo du membre sur golem.fm —
 # chemin relatif au serveur (`/api/ext/…`, lu avec le jeton du rack) ou URL absolue. Le rack la TÉLÉCHARGE
 # à la synchro (config/avatars/) : sur scène il n'y a pas d'Internet, la photo doit déjà être là.

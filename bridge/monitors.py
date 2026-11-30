@@ -2132,6 +2132,12 @@ def _take_manifest(cur):
             "people": {str(i.get("ch")): i["person"]
                        for i in ((state.inputmap or {}).get("inputs") or [])
                        if i.get("ch") and i.get("person")} or None,
+            # l'INSTRUMENT PRÉCIS de chaque entrée (2026-12-01, bridge/instruments.py) : {ch: {id, label}}, gelé comme
+            # les rôles. PARALLÈLE à `roles`, qui garde ses libellés de rôle (« Line ») : reamp.take_role en relit le
+            # rôle, golem.fm aussi. Absent = aucune entrée ne nommait son instrument.
+            "played": {str(i.get("ch")): {"id": i["instrument"], "label": i.get("instrument_label") or i["instrument"]}
+                       for i in ((state.inputmap or {}).get("inputs") or [])
+                       if i.get("ch") and i.get("instrument")} or None,
             # ── UN .mid SANS SON ALPHABET NE SE RELIT PAS (docs/drums-kit.md lot 3, 2026-09-18) ──
             # Le MIDI capté est le flux BRUT du module : ses notes ne veulent dire « caisse claire »
             # ou « charleston » qu'à travers le DESCRIPTEUR en service ce jour-là (config/drumkits/).

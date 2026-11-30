@@ -4,6 +4,7 @@
 GET  /api/inputmap  → input map enrichie de la carte active + catalogues d'icônes
 POST /api/inputmap  → {kind:"input"|"output", ch, role} assigne un instrument/destination
 POST /api/inputmap/pair → {kind, a, b, linked} maillon stéréo ⛓ (2 ports = 1 connecteur)
+GET  /api/instruments   → la liste des instruments précis de golem.fm ; ?role=&person= = les choix d'une entrée
 Chaque mutation re-pousse state.inputmap (WS) → les labels suivent partout (Designer…).
 """
 from fastapi import APIRouter
@@ -96,6 +97,15 @@ async def set_inputmap(body: dict):
             return JSONResponse({"error": str(e)}, status_code=400)
         _refresh(reemit=True)
         return {"ok": True, "inputmap": p}
+    # l'INSTRUMENT PRÉCIS d'une entrée (2026-12-01) : body {kind:'input', ch, instrument} SANS role — un nom
+    # seulement, le rig ne change pas : pas de rappel rejoué
+    if kind == "input" and "instrument" in (body or {}) and "role" not in (body or {}):
+        try:
+            p = inputmap_mod.set_instrument((body or {}).get("ch"), (body or {}).get("instrument"), dev)
+        except ValueError as e:
+            return JSONResponse({"error": str(e)}, status_code=400)
+        _refresh()
+        return {"ok": True, "inputmap": p}
     # attribution de PERSONNE (Lot 5) : body {kind:'input', ch, person} SANS role
     if kind == "input" and "person" in (body or {}) and "role" not in (body or {}):
         p = inputmap_mod.set_person((body or {}).get("ch"), (body or {}).get("person"), dev)
@@ -111,6 +121,17 @@ async def set_inputmap(body: dict):
         midi_out.warm()
     _refresh(reemit=True)
     return {"ok": True, "inputmap": p}
+
+
+@router.get("/api/instruments")
+def get_instruments(role: str = None, person: str = None):
+    """La liste des instruments précis de golem.fm (bridge/instruments.py) — vide tant qu'elle n'est pas reçue.
+    Avec `role` : ce qu'on propose sur une entrée de ce rôle, les instruments de `person` (roster) en tête."""
+    from . import instruments, roster
+    if role:
+        return {"version": instruments.version(),
+                "choices": instruments.for_role(role, roster.person(person) if person else None)}
+    return instruments.load()
 
 
 @router.post("/api/inputmap/pair")

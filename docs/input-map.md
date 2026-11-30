@@ -1,6 +1,6 @@
 # Input map — physical connectors → named instruments, per card
 
-> **Status: PARTLY CODED** — per-card input/output maps, numbered instruments, lane binding by (role, number), USB ports as rack inputs, stereo pairs, unmounted lanes and mode vetoes are built; a permanent badge for output fallback and selecting a MIDI input by device name in REAPER are not.
+> **Status: PARTLY CODED** — per-card input/output maps, numbered instruments, lane binding by (role, number), USB ports as rack inputs, stereo pairs, unmounted lanes, mode vetoes and the precise instrument of an input (§3 bis, CODED 2026-12-01) are built; a permanent badge for output fallback and selecting a MIDI input by device name in REAPER are not.
 
 The input map is wiring only. ("Patch" means the musician's sound, see [patches.md](patches.md); the
 module was renamed from "patch" and `inputmap._migrate()` moves an old `config/patches/` folder to
@@ -110,6 +110,37 @@ reopening an old preset is feedback on stage.
 Changing an input's role or number re-runs the current recall 1 s after the last write
 (`routes_inputmap._reemit_later`) so the rig follows, not only the screen.
 
+## 3 bis. The precise instrument of an input (CODED 2026-12-01)
+
+Decided with the maintainer on 2026-12-01, with golem.fm. A musician can say "trumpet", not only "line".
+
+- **Two levels.** The **role** of the input (the 8 ids above) stays the truth: it mounts lanes, picks
+  blocks and is the binding key ("Line 1"). An input may also carry an optional `instrument`: an id
+  from golem.fm's list (a precise instrument or a family alone). It is a **name only**: the screen
+  shows "Trumpet 1" (`title`, `instrument_label` in `current()`), `name` stays "Line 1", and changing
+  it never re-runs the recall.
+- **Free against the role.** A trumpet on a Voice input, or an electric violin on a Guitar input, is a
+  legitimate choice made where it is plugged in. golem.fm never changes a role: each instrument in its
+  list carries a **default** role, and the input decides.
+- **Prefilled from the roster.** The roster gives `person.instruments: [{id, family, role}]` (kept since
+  `roster.PERSON_KEYS`, 2026-12-01). When a person is assigned to an input that has no instrument, the
+  first of that person's instruments whose role matches the input's role is set, marked
+  `instrument_auto` (`inputmap._prefill`). That prefill follows the person: it goes away with them, and
+  a new person brings their own. A choice made by hand (`set_instrument`), including "none"
+  (`instrument_auto: false`), is never replaced. Changing the input's role clears it.
+- **The list** belongs to golem.fm: `GET /api/ext/instruments` (`{version, families:[{id, label, role,
+  instruments:[{id, label, role, tier, aliases?}]}]}`), re-read when the heartbeat announces a newer
+  `instruments_version`, kept in `config/instruments.remote.json` (local state) — same mechanism as the
+  genres (`bridge/instruments.py`). No copy is shipped: without the list, only the roster's
+  instruments are offered, labelled from their id, and any clean id is accepted.
+- **Frozen in the take**: `take.json` `played: {ch: {id, label}}`, parallel to `roles`, which keeps its
+  role labels (`reamp.take_role` and golem.fm read the role from them). The Recordings labels prefer
+  it ("Trumpet DI").
+- **Screens**: Soundcard ▸ an input ▸ **Plays** (the person's instruments first, marked ★, then the
+  list's `core` ones for that role, the rest behind *More…*; never free text); the connector tag and
+  the Designer's input labels show the title.
+- **Not built**: an instrument on a USB port (its name is the device's), and a search in the long list.
+
 ## 4. USB ports are rack inputs, not card inputs
 
 The MIDI controller is plugged into the golem server and is there whatever the audio card.
@@ -144,6 +175,8 @@ same applies to outputs.
 | `POST /api/inputmap {kind:"input", ch, role, card?}` | assign an instrument (`set_role`; also `midi_in` / `midi_out` kinds; `midi_out` re-arms the Whammy line) |
 | `POST /api/inputmap {kind:"input", ch, nth, card?}` | set the number within the role (`set_nth`) |
 | `POST /api/inputmap {kind:"input", ch, person, card?}` | assign a person (`set_person`; USB ports included) |
+| `POST /api/inputmap {kind:"input", ch, instrument, card?}` | the precise instrument (`set_instrument`, §3 bis; `null` = none; audio inputs only) |
+| `GET /api/instruments[?role=&person=]` | golem.fm's instrument list; with `role`, the choices for an input (`instruments.for_role`) |
 | `POST /api/inputmap {kind:"output", ch, person?, type?, card?}` | declare a return (`set_out_person`) |
 | `POST /api/inputmap/pair {kind, a, b, linked}` | stereo link (active card only) |
 

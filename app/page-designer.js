@@ -525,7 +525,7 @@ export function DesignerPage({ rig, sub }) {
       const u = (pt.usb || []).find(x => Number(x.port) === parseInt(m[1], 10)); return u ? (u.name || u.label) : ((pt.midi || {}).label || null); }
     const e = (pt.inputs || []).find(x => (L.in_role && x.role === L.in_role && Number(x.nth) === Number(L.in_nth))
       || String(x.ch) === String(L.in_sel) || String(x.ch).split('-').includes(String(L.in_sel).split('-')[0]));
-    return e ? (e.name || e.label || null) : null; };
+    return e ? (e.title || e.name || e.label || null) : null; };   // `title` : « Trumpet 1 » (instrument précis)
   const laneTitle = L => (L && L.name && !GENERIC_NAME.test(L.name.trim())) ? L.name : (inputNameOf(L) || (L && L.name) || (L && L.id) || '');
   const chainName = id => { const L = lanes.find(x => x.id === id); return L ? laneTitle(L) : id; };   // le nom de la lane (lot 3)
   const setChainName = (i, v) => upd(n => { n.names = n.names || {}; n.names[i] = v; });

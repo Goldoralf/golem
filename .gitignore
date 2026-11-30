@@ -42,6 +42,7 @@ config/.mode.json
 config/engine.json
 config/golem-engine.json
 config/genres.remote.json
+config/instruments.remote.json
 config/.desktop.json
 config/.band.json
 config/.card-setups.json

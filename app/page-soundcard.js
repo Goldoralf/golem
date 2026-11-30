@@ -27,6 +27,31 @@ const G = {
     <path d="M20 14a12 12 0 0 1 24 0" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/></svg>`,
 };
 
+// ── l'INSTRUMENT PRÉCIS d'une entrée (2026-12-01, bridge/instruments.py) : un NOM seulement (« Trumpet 1 » au lieu
+// de « Line 1 »), le rôle de l'entrée reste ce qui monte les lanes. Ceux de la personne de l'entrée d'abord (roster
+// golem.fm), puis ceux de la liste qui ont ce rôle — « core » d'abord. UNE ligne, par pages de 7 (« More… » passe à la
+// suivante, puis revient) : déplié sur plusieurs lignes, il poussait la ligne Person hors de l'écran. Jamais de saisie.
+const INST_PAGE = 7;
+function InstrumentRow({ e, onDone }) {
+  const [page, setPage] = useState(0);
+  const { data } = useAsync(() => fetch(`/api/instruments?role=${encodeURIComponent(e.role)}${e.person ? '&person=' + encodeURIComponent(e.person) : ''}`)
+    .then(r => r.json()), [e.role, e.person]);
+  const all = (data && data.choices) || [];
+  // l'instrument posé reste visible même s'il n'est pas dans la liste du rôle (une trompette sur une entrée Voice)
+  const cur = e.instrument && !all.some(c => c.id === e.instrument) ? [{ id: e.instrument, label: e.instrument_label || e.instrument }] : [];
+  const pages = Math.max(1, Math.ceil(all.length / INST_PAGE));
+  const shown = [...cur, ...all.slice(page * INST_PAGE, (page + 1) * INST_PAGE)];
+  const set = async id => { await post('/api/inputmap', { kind: 'input', ch: e.ch, instrument: id }).catch(() => {}); onDone && onDone(); };
+  if (!all.length && !cur.length) return '';
+  return html`<div class="sc-drow sc-roles sc-inst"><span>Plays</span>
+    <button class=${cls('sc-chip', !e.instrument && 'onn')} title=${'just ' + e.label} onClick=${() => set(null)}>·</button>
+    ${shown.map(c => html`<button class=${cls('sc-chip', e.instrument === c.id && 'onn')}
+      title=${c.mine ? 'one of ' + (e.person_name || 'their') + '’s instruments' : 'shown as ' + c.label + ' ' + (e.nth || '')}
+      onClick=${() => set(c.id)}>${esc(c.label)}${c.mine ? ' ★' : ''}</button>`)}
+    ${pages > 1 ? html`<button class="sc-chip off" onClick=${() => setPage((page + 1) % pages)}>${page + 1 < pages ? `More… ${page + 1}/${pages}` : 'Back'}</button>` : ''}
+  </div>`;
+}
+
 // une prise v2 — hiérarchie (haut -> bas) : TAG de l'input map (instrument, icône SVG + nom, AU-DESSUS
 // de l'icône), glyphe du connecteur, nom TECHNIQUE dessous (INPUT 1...), sous-titre optionnel.
 // Le slot tag est toujours rendu (nbsp) pour garder les prises d'un groupe alignées.
@@ -130,7 +155,7 @@ export function SoundcardPage({ rig }) {
   </div>`;
   // tag = icône SVG + label du rôle (rendu AU-DESSUS du connecteur)
   const roleTag = e => e && e.role && e.role !== 'none'
-    ? html`<${Icon} id=${e.role} fallback=${e.icon} /> ${e.label}` : null;
+    ? html`<${Icon} id=${e.role} fallback=${e.icon} /> ${e.instrument_label || e.label}` : null;
   const dinCur = k => (imap && imap[k]) || {};
   const dinName = k => { const e = dinCur(k); return e.role === 'none' ? '· off' : roleTag(e); };
   // tag USB : le rôle du binding (Keys / Pads / Keys + Pads) — le nom du périphérique
@@ -150,6 +175,7 @@ export function SoundcardPage({ rig }) {
           title=${`link inputs ${a}+${a + 1} as ONE stereo instrument (e.g. a drum module L/R)`}><${Icon} id="link" /> IN ${a}+${a + 1} ${linked ? 'linked' : 'unlinked'}</button>` : '';
     return html`
       ${RoleChips('input', (e && e.ch) || ch, e && e.role, imap && imap.instruments)}
+      ${e && e.role && e.role !== 'none' ? html`<${InstrumentRow} e=${e} onDone=${reloadImap} />` : ''}
       <div class="sc-drow sc-roles"><span>Person</span>
         ${(band && band.people && band.people.length) ? html`
           <button class=${cls('sc-chip', !(e && e.person) && 'onn')} title="no one — solo rig"

@@ -28,7 +28,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import golem_inventory as inv                                            # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
-PILL = {"ok": "aligned", "warn": "to watch", "bad": "behind", "na": "not read"}
+PILL = {"ok": "aligned", "warn": "to watch", "bad": "behind", "info": "for information", "na": "not read"}
 PORT = 8779
 HEADER = "X-Golem-Snapshot"          # en-tête maison : un autre site ne peut pas l'envoyer sans pré-vol CORS, auquel on ne répond pas
 
@@ -67,7 +67,7 @@ header.top{display:flex;flex-wrap:wrap;gap:18px 32px;align-items:flex-end;justif
 .ch .role{display:block;color:var(--muted);font-size:12px;margin-top:1px}
 .pill{flex:none;font:600 11px var(--ui);letter-spacing:.04em;text-transform:uppercase;border-radius:999px;padding:3px 9px;white-space:nowrap}
 .pill.ok{background:rgba(46,204,113,.16);color:var(--ok)}.pill.warn{background:rgba(255,159,67,.16);color:var(--warn)}
-.pill.bad{background:rgba(255,77,77,.18);color:var(--bad)}.pill.na{background:rgba(93,102,117,.25);color:var(--muted)}
+.pill.bad{background:rgba(255,77,77,.18);color:var(--bad)}.pill.na{background:rgba(93,102,117,.25);color:var(--muted)}.pill.info{background:rgba(93,102,117,.25);color:var(--muted)}
 .tbl{overflow-x:auto;padding:0 14px}
 table{width:100%;border-collapse:collapse;font-size:13px}
 td{text-align:left;padding:5px 6px;border-top:1px solid var(--line);vertical-align:top}
@@ -76,7 +76,7 @@ td.l{color:var(--muted);white-space:nowrap}
 td.v{font-family:var(--mono);font-size:12.5px;overflow-wrap:anywhere}
 td.v small{display:block;font:400 12px var(--ui);color:var(--muted);margin-top:1px}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-top:5px}
-.dot.ok{background:var(--ok)}.dot.warn{background:var(--warn)}.dot.bad{background:var(--bad)}.dot.na{background:var(--na)}
+.dot.ok{background:var(--ok)}.dot.warn{background:var(--warn)}.dot.bad{background:var(--bad)}.dot.na{background:var(--na)}.dot.info{background:var(--na)}
 .todo{margin:10px 14px 14px;padding:9px 11px;background:var(--panel2);border-radius:6px;font-size:12.5px}
 .todo.none{color:var(--muted)}.todo ul{margin:0;padding-left:16px}.todo li{margin:2px 0}
 .foot{margin-top:22px;color:var(--muted);font-size:12px;display:flex;flex-wrap:wrap;gap:6px 18px;justify-content:space-between}
@@ -177,16 +177,33 @@ def write(data, out=None):
 # Ce n'est PAS une route du bridge : le snapshot ne veut dire quelque chose que sur le poste du mainteneur (dépôts voisins,
 # gh connecté) et marche golem éteint. Un seul geste exposé, en lecture seule : refaire l'inventaire. Gardes : écoute sur
 # 127.0.0.1 seulement, Host local exigé (rebinding DNS), POST avec l'en-tête maison (un autre site ne peut pas l'envoyer).
+def _fresh():
+    """Ce fichier et l'inventaire RELUS depuis le disque (2026-11-30). Un serveur lancé le matin gardait le code du matin :
+    les règles changées dans la journée ne se voyaient qu'après l'avoir relancé, et ↻ Refresh montrait l'ancien verdict."""
+    import importlib
+    import importlib.util
+    importlib.reload(inv)
+    spec = importlib.util.spec_from_file_location("golem_snapshot_fresh", __file__)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
 def make_server(port=PORT, offline=False, out=None, collect=None):
-    collect = collect or (lambda off: inv.collect(inv.Ctx(offline=off)))
     lock = threading.Lock()
     state = {"page": None}
 
     def refresh(off):
         with lock:
-            data = collect(off)
-            write(data, out)
-            state["page"] = render(data)
+            if collect:                                  # les tests passent leur inventaire, avec le code chargé
+                data = collect(off)
+                write(data, out)
+                state["page"] = render(data)
+                return data
+            mod = _fresh()                               # le code du jour, pas celui du lancement
+            data = mod.inv.collect(mod.inv.Ctx(offline=off))
+            mod.write(data, out)
+            state["page"] = mod.render(data)
             return data
 
     class Handler(BaseHTTPRequestHandler):

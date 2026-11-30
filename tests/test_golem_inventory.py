@@ -256,3 +256,49 @@ def test_un_arbre_de_dev_dont_seul_le_veilleur_a_change_n_est_pas_perime(tmp_pat
     here = {r["label"]: r for r in inv.read_engine(ctx)["rows"]}["Here"]
     assert here["status"] == "ok" and not here["note"]
     assert asked and all(":(exclude)golem" in c for c in asked)
+
+
+def _golem_ctx(tmp_path, *, dirty="", behind="0", since="3", runs=None):
+    root = tmp_path / "golem"
+    (root / "library" / "catalog").mkdir(parents=True, exist_ok=True)
+    (root / "library" / "catalog" / "effects.json").write_text('{"catalog_version": 52}')
+
+    def sh(cmd, cwd=None):
+        if cmd[:2] == ["gh", "run"]:
+            return json.dumps(runs if runs is not None else [])
+        if cmd[:2] == ["gh", "api"]:
+            return "v0.7.5"
+        if cmd[0] == "git":
+            a = cmd[3:]
+            if a[:1] == ["status"]:
+                return dirty
+            if a[:2] == ["rev-list", "--count"]:
+                return behind if a[2].startswith("HEAD..") else since
+            if a[:2] == ["describe", "--tags"]:
+                return "v0.7.5" if "--abbrev=0" in a else "v0.7.5-3-gabc"
+            if a[:1] == ["rev-parse"]:
+                return "abc123"
+        return None
+    return inv.Ctx(root=root, home=tmp_path / "home", sh=sh, http=lambda url: None)
+
+
+def test_ce_qui_est_normal_entre_deux_releases_ne_colore_pas_golem(tmp_path):
+    # 2026-11-30 : « on vient de publier et golem est en TO WATCH, c'est trop contraignant »
+    runs = [{"headSha": "abc123", "name": "CI", "status": "in_progress", "conclusion": ""},      # relancée par le tag
+            {"headSha": "abc123", "name": "CI", "status": "completed", "conclusion": "success"}]
+    e = inv.read_golem(_golem_ctx(tmp_path, dirty=" M provision/pins-held.json", runs=runs))
+    rows = {r["label"]: r for r in e["rows"]}
+    assert rows["Here"]["status"] == "info" and "clean tree" in rows["Here"]["note"]
+    assert rows["Not released"]["status"] == "info"
+    assert rows["CI of HEAD"]["status"] == "ok"                              # une exécution verte suffit
+    assert e["status"] == "ok"
+
+
+def test_ce_qui_demande_d_agir_reste_visible(tmp_path):
+    e = inv.read_golem(_golem_ctx(tmp_path, behind="2"))
+    assert {r["label"]: r for r in e["rows"]}["Here"]["status"] == "warn"   # en retard sur origin : tirer
+    failed = [{"headSha": "abc123", "name": "CI", "status": "completed", "conclusion": "failure"}]
+    e = inv.read_golem(_golem_ctx(tmp_path, runs=failed))
+    assert e["status"] == "bad"
+    running = [{"headSha": "abc123", "name": "CI", "status": "in_progress", "conclusion": ""}]
+    assert {r["label"]: r for r in inv.read_golem(_golem_ctx(tmp_path, runs=running))["rows"]}["CI of HEAD"]["status"] == "info"

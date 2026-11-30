@@ -30,7 +30,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 BINARIES = "Goldoralf/golem-binaries"
 GOLEM = "Goldoralf/golem"
-ORDER = {"bad": 3, "warn": 2, "ok": 1, "na": 0}
+ORDER = {"bad": 3, "warn": 2, "ok": 1, "info": 0, "na": 0}   # info : un fait normal, dit sans rien colorer (2026-11-30)
 
 
 # ── le contexte : où sont les dépôts, comment on lit ────────────────────────────────────────────────────────────────
@@ -193,23 +193,30 @@ def read_golem(ctx):
     last = ctx.git(ctx.root, "describe", "--tags", "--abbrev=0")
     since = ctx.git(ctx.root, "rev-list", "--count", f"{last}..HEAD") if last else None
     head = ctx.git(ctx.root, "rev-parse", "HEAD")
-    rows = [row("Here", _state_text(desc, dirty, behind), "warn" if dirty or behind else "ok")]
+    # CE QUI EST NORMAL ENTRE DEUX RELEASES N'EST PAS À SURVEILLER (2026-11-30, le mainteneur : « on vient de publier et
+    # golem est en TO WATCH, c'est trop contraignant ») : des fichiers locaux, des commits pas encore publiés, une CI qui
+    # tourne. Ce sont des informations (statut « info », gris) ; release.py exige l'arbre propre et la CI verte au moment de publier.
+    # Restent orange ou rouge : le retard sur origin (tirer), une CI en échec.
+    rows = [row("Here", _state_text(desc, dirty, behind), "warn" if behind else ("info" if dirty else "ok"),
+                note="local changes: release.py wants a clean tree when you publish" if dirty and not behind else "")]
     if since and since != "0":
-        rows.append(row("Not released", f"{since} commit{'s' if since != '1' else ''} since {last}", "warn",
-                        fix="the next release carries them"))
+        rows.append(row("Not released", f"{since} commit{'s' if since != '1' else ''} since {last}", "info",
+                        note="the next release carries them"))
     runs = ctx.sh("gh", "run", "list", "-R", GOLEM, "-L", "30", "--json", "headSha,name,conclusion,status", net=True)
     ci = None
     try:
-        ci = next((r for r in json.loads(runs or "[]") if r["headSha"] == head and r["name"] == "CI"), None)
-    except ValueError:
+        mine = [r for r in json.loads(runs or "[]") if r["headSha"] == head and r["name"] == "CI"]
+        # UNE exécution verte suffit : le tag relance la CI sur le même commit, et cette relance, en cours, passait devant
+        ci = next((r for r in mine if r.get("conclusion") == "success"), mine[0] if mine else None)
+    except (ValueError, KeyError, TypeError):
         pass
     if ci:
         ok = ci.get("conclusion") == "success"
-        rows.append(row("CI of HEAD", ci.get("conclusion") or ci.get("status"), "ok" if ok else
-                        ("warn" if ci.get("status") != "completed" else "bad"),
-                        fix="" if ok or ci.get("status") != "completed" else "fix CI before anything else"))
+        running = ci.get("status") != "completed"
+        rows.append(row("CI of HEAD", ci.get("conclusion") or ci.get("status"), "ok" if ok else ("info" if running else "bad"),
+                        fix="" if ok or running else "fix CI before anything else"))
     else:
-        rows.append(row("CI of HEAD", None if runs is None else "no run for this commit", "na" if runs is None else "warn"))
+        rows.append(row("CI of HEAD", None if runs is None else "no run for this commit", "info"))
     pub = ctx.sh("gh", "api", f"repos/{GOLEM}/releases/latest", "-q", ".tag_name", net=True)
     rows.append(row("Published", pub and f"{pub} · Latest", "ok" if pub and pub == last else ("na" if not pub else "warn"),
                     note="" if not pub or pub == last else f"the last local tag is {last}"))

@@ -14,8 +14,8 @@
  },
  "shell": {
   "pinned": "60b5277c",
-  "latest": "v0.7.4",
-  "date": "2026-11-28",
-  "reason": "the shell online on golem.fm is kept for v0.7.4: the app changes since (REAPER card on Windows) are small, decided by the maintainer"
+  "latest": "v0.7.5",
+  "date": "2026-11-30",
+  "reason": "the shell online on golem.fm is kept for v0.7.5 too: no new demo or showcase for this release, decided by the maintainer"
  }
 }

@@ -1393,7 +1393,7 @@ async def _poll_click():
 
 # ── Windows : la carte configurée est absente, une autre est branchée (2026-11-29) ──────────────────────────────────
 # La Volt débranchée, l'iTwo branchée : le Golem Engine s'arrêtait sur « carte introuvable », l'écran disait « Plug it
-# back in » et ne proposait rien. Décision (Raph) : UNE seule autre carte branchée -> golem bascule tout seul et le
+# back in » et ne proposait rien. Décision (le mainteneur) : UNE seule autre carte branchée -> golem bascule tout seul et le
 # dit ; plusieurs -> « Use … » ; l'ancienne revenue -> proposée en retour.
 # SEULEMENT AU DÉMARRAGE : tant que la carte configurée n'a pas été vue présente depuis le départ du bridge (installation
 # neuve, carte changée entre deux sessions). Débranchée PENDANT le jeu, le bandeau propose, rien ne bascule seul —

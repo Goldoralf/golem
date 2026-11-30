@@ -143,7 +143,7 @@ function FootSelect({ fs }) {
 // geste est le « Switch to it » de Settings ▸ Gear ▸ Soundcard (probe, reaper.ini, redémarrage du
 // moteur ~10 s), jamais un basculement automatique — sur scène, une sortie qui change toute
 // seule de carte est pire qu'un silence qu'on voit.
-// SAUF AU DÉMARRAGE (Windows, 2026-11-29, décision de Raph) : la carte configurée jamais vue depuis le départ de golem
+// SAUF AU DÉMARRAGE (Windows, 2026-11-29, décision du mainteneur) : la carte configurée jamais vue depuis le départ de golem
 // (installation neuve, carte changée entre deux sessions) et UNE seule autre branchée -> golem la prend et le dit
 // (`switched`) ; l'ancienne rebranchée est proposée en retour (`back`). Pendant le jeu, rien ne change (monitors._CARD_AUTO).
 function CardMissing({ cards }) {

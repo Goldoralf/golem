@@ -1229,7 +1229,11 @@ def stop():
     if not bridge_answers(port):
         closed = close_app_windows()
         forced = _close_hung_reaper() if reaper_running() else 0
-        left = reaper_running() and _close_leftover_reaper()   # un REAPER de golem vivant, resté seul : fermé poliment
+        # un REAPER de golem vivant, resté seul : fermé poliment. « Fermé » seulement s'il y en AVAIT un (2026-11-30) :
+        # _close_leftover_reaper rend True aussi quand aucun ne tourne, et un REAPER ouvert à la main faisait dire
+        # « The REAPER golem left open was closed » alors qu'on n'y avait pas touché
+        left = (reaper_running() and sys.platform in ("win32", "darwin") and bool(_golem_reaper_pids())
+                and _close_leftover_reaper())
         print("golem is not running." + (f" {closed} golem window process(es) closed." if closed else "")
               + (" REAPER had stopped responding and was closed." if forced else "")
               + (" The REAPER golem left open was closed." if left else ""))

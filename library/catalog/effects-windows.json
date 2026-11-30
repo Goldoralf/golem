@@ -1,7 +1,7 @@
 {
  "_comment": "REAPER Windows x64: exact scanned plugin names. Only loaded by golem_rig.lua on Windows. Unsupported entries prevent a Linux alias or numeric parameter fallback from selecting the wrong DSP.",
  "_unmapped_comment": "Revision 2 (2026-10-02): `unmapped` makes the table COMPLETE — every catalog type is in `effects` (mapped or unsupported) or here, so “absent” means nothing anymore. golem_rig and the bridge do NOT read this section (an entry under `effects` would switch the block to strict Windows resolution). `family` states where the code comes from, NOT a measured sound: reaper-jsfx = a JSFX shipped with REAPER, golem-jsfx = a JSFX shipped in this repository (same file on every OS, run by REAPER itself); reaper-plugin = a Cockos plugin shipped with REAPER; core = amp/cab core, played by the official NAM VST3 on Windows (see docs/audit-2026-10-01-parite-coeurs-os.md — A2 captures don't play); no-plugin = MIDI hardware or a GoleM service; installed-plugin = a third-party plugin the GoleM installer puts on Windows (`note` says which, and what is still missing); untested = never tried on Windows (`why`).",
- "revision": 11,
+ "revision": 12,
  "effects": {
   "piano": {
    "plugin": "VST3i: sfizz (SFZTools)",
@@ -48,18 +48,6 @@
      "max": 40
     }
    }
-  },
-  "reverb": {
-   "plugin": "VST3: Dragonfly Hall Reverb (Michael Willis and Rob vd Berg)",
-   "param_mode": "norm"
-  },
-  "reverb-plate": {
-   "plugin": "VST3: Dragonfly Plate Reverb (Michael Willis)",
-   "param_mode": "norm"
-  },
-  "reverb-room": {
-   "plugin": "VST3: Dragonfly Room Reverb (Michael Willis)",
-   "param_mode": "norm"
   },
   "granular": {
    "plugin": "VST3: ZamGrains (Damien Zammit) (mono)",
@@ -346,6 +334,18 @@
   },
   "whammy-dt": {
    "family": "no-plugin"
+  },
+  "reverb": {
+   "family": "installed-plugin",
+   "note": "golem-fx (installed by golem on every system) plays it. No fallback since 2026-11-30: the Dragonfly row pointed at a plugin no installer has placed since 2026-11-27"
+  },
+  "reverb-plate": {
+   "family": "installed-plugin",
+   "note": "golem-fx (installed by golem on every system) plays it. No fallback since 2026-11-30: the Dragonfly row pointed at a plugin no installer has placed since 2026-11-27"
+  },
+  "reverb-room": {
+   "family": "installed-plugin",
+   "note": "golem-fx (installed by golem on every system) plays it. No fallback since 2026-11-30: the Dragonfly row pointed at a plugin no installer has placed since 2026-11-27"
   }
  }
 }

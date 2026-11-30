@@ -57,7 +57,8 @@ def test_bridge_reads_the_table_of_its_os(monkeypatch):
     monkeypatch.setattr(blockstatus.sys, "platform", "darwin")
     assert blockstatus.desktop_table().endswith("effects-macos.json")
     e = blockstatus.effects()
-    assert e["reverb"]["windows_strict"] and e["reverb"]["plugin"].startswith("VST3: Dragonfly")
+    assert e["granular"]["windows_strict"] and e["granular"]["plugin"].startswith("VST3: ZamGrains")
+    assert "windows_strict" not in e["reverb"]                     # golem-fx la joue ; plus de repli Dragonfly (2026-11-30)
     assert blockstatus.candidates("detune") == []                  # guitarix : unsupported, pas d'alias Linux (les autres sont joues par un JSFX golem depuis le 2026-10-22)
     monkeypatch.setattr(blockstatus.sys, "platform", "linux")
     assert "windows_strict" not in blockstatus.effects()["reverb"]

@@ -256,16 +256,18 @@ def test_un_plugin_absent_est_dit_et_le_reste_de_la_chaine_tient(tmp_path):
     """Un bloc dont le plugin manque n'emporte pas sa lane : les autres blocs sont posés, et .rig-plugins.json
     nomme le type qui a échoué (ce que lit blockstatus et la quarantaine)."""
     import copy
-    lab = Lab(tmp_path, os_name="Win64")                      # Dragonfly est un VST3 sous Windows : pas dans l'inventaire factice
+    # ZamGrains est un VST3 sous Windows : pas dans l'inventaire factice. (C'était la reverb Dragonfly jusqu'au
+    # 2026-11-30 : sa ligne Windows est partie, golem-fx la joue, et le nom Linux est dans l'inventaire factice.)
+    lab = Lab(tmp_path, os_name="Win64")
     patch = copy.deepcopy(PATCH)
-    patch["lanes"][0]["chain"]["post"].append({"id": "verb", "type": "reverb-room", "foot": 10})
+    patch["lanes"][0]["chain"]["post"].append({"id": "verb", "type": "granular", "foot": 10})
     lab.compile(patch)
     lab.run(action="rig_recall", preset="ci-engine", scene="A")
     live = lab.livemap()
     assert BLOCK_IDS <= set(live["blocks"]), lab.log()
     assert "verb" not in live["blocks"]
     seen = json.loads((lab.root / "presets/.rig-plugins.json").read_text(encoding="utf-8"))["types"]
-    assert seen["reverb-room"]["ok"] is False, seen
+    assert seen["granular"]["ok"] is False, seen
     assert seen["delay"]["ok"] is True and seen["gate"]["ok"] is True
 
 

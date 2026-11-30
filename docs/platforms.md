@@ -313,11 +313,13 @@ installed Proteus (`install-system.ps1 -Proteus`). On macOS the elevated step in
 `delay-tape-aw`) were retired in catalog v48 (`docs/golem-fx-migration.md`).
 **2026-11-27:** Dragonfly left the installers too (Windows `provision/dragonfly.py` deleted, macOS `--dragonfly`
 removed), with the ZamAudio and Spectral Compressor manual pins on macOS: golem-fx plays `reverb`, `reverb-plate`,
-`reverb-room`, `granular` and `spectral-comp`. Their names stay in the tables below as the fallback a machine plays
-when it has the plugin and not golem-fx.
+`reverb-room`, `granular` and `spectral-comp`. The ZamGrains and Spectral Compressor names stay in the tables below as
+the fallback a machine plays when it has the plugin and not golem-fx. **2026-11-30:** the three Dragonfly rows left both
+tables (`effects-windows.json` revision 12, `effects-macos.json` revision 7; the types are now under `unmapped`,
+family `installed-plugin`, golem-fx): nothing installs Dragonfly any more, so the row pointed at an absent plugin.
 
-**Mapped on both:** the NAM-based `pedal-nam`, `preamp-nam`, `comp-nam`, the
-Dragonfly reverbs, `granular` (ZamGrains), `spectral-comp`, `stretch`, and the MDA
+**Mapped on both:** the NAM-based `pedal-nam`, `preamp-nam`, `comp-nam`,
+`granular` (ZamGrains), `spectral-comp`, `stretch`, and the MDA
 `ringmod`, `bitcrusher`, `rezfilter` (`boost`, `pitch-spectral` and `delay-tape-aw` were retired in catalog v48).
 
 ## 6. The VST Host block

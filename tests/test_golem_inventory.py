@@ -302,3 +302,32 @@ def test_ce_qui_demande_d_agir_reste_visible(tmp_path):
     assert e["status"] == "bad"
     running = [{"headSha": "abc123", "name": "CI", "status": "in_progress", "conclusion": ""}]
     assert {r["label"]: r for r in inv.read_golem(_golem_ctx(tmp_path, runs=running))["rows"]}["CI of HEAD"]["status"] == "info"
+
+
+# ── les deux vues de la page (2026-11-30) ─────────────────────────────────────────────────────────────────────────────
+
+def _ent(eid, name, status="ok", rows=()):
+    return {"id": eid, "name": name, "role": name, "status": status,
+            "rows": [{"label": l, "value": v, "status": st, "note": "", "fix": ""} for l, v, st in rows]}
+
+
+def test_les_niveaux_rangent_chaque_entite_et_n_en_perdent_aucune():
+    ents = [_ent(i, i) for i in ("golem", "engine", "reaper", "fx", "binaries", "factory", "shell", "site", "third", "fm",
+                                 "nouveau")]
+    got = {k: [e["id"] for e in es] for k, _t, _w, es in snap.bands({"entities": ents})}
+    assert got["core"] == ["golem"] and got["apart"] == ["fm"]
+    assert got["required"] == ["engine", "reaper", "fx", "binaries"]
+    assert got["companions"][:4] == ["factory", "shell", "site", "third"] and "nouveau" in got["companions"]
+
+
+def test_le_graphe_dit_ce_que_l_inventaire_lit():
+    ents = [_ent("golem", "golem"),
+            _ent("engine", "Golem Engine", "bad", [("Pinned · Linux", "9.9-g8", "bad")]),
+            _ent("binaries", "golem-binaries", "ok", [("golem-engine", "9.9-g10 / 9.9-g10", "ok")])]
+    svg = snap.graph_svg({"entities": ents})
+    assert '<g class="edge bad">' in svg and "pins 9.9-g8" in svg            # l'épingle en retard : rouge, avec sa valeur
+    assert "published 9.9-g10" in svg                                      # « publié / épinglé » : la valeur publiée
+    assert "REAPER" not in svg                                             # une entité absente : ni bloc ni flèche
+    page = snap.render({"made": "2026-11-30 10:00", "last_release": "v0.7.5", "counts": {"bad": 1, "warn": 0, "ok": 1},
+                        "todo": [], "entities": ents})
+    assert 'id="v-levels"' in page and 'id="v-graph"' in page and "<svg" in page

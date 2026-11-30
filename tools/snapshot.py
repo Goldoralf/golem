@@ -87,11 +87,55 @@ td.v small{display:block;font:400 12px var(--ui);color:var(--muted);margin-top:1
 .refresh label{display:flex;align-items:center;gap:5px;cursor:pointer}
 .refresh code{font:12px var(--mono);color:var(--text);background:var(--panel2);padding:3px 7px;border-radius:4px}
 .refresh .err{color:var(--bad)}
+.tabs{display:flex;gap:6px;margin:0 0 16px}
+.tabs a{color:var(--muted);text-decoration:none;font:600 13px var(--ui);padding:7px 14px;border-radius:6px;border:1px solid var(--line)}
+.tabs a.on{color:var(--text);background:var(--panel2);border-color:var(--accent)}
+.view{display:none}.view.on{display:block}
+.band{margin:0 0 22px}
+.band-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;margin:0 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+.band-h h2{margin:0;font:600 15px var(--ui)}
+.band-h .why{color:var(--muted);font-size:12.5px}
+.band-h .bsum{margin-left:auto;font:12px var(--mono);color:var(--muted)}
+.band-h .bsum b.bad{color:var(--bad)}.band-h .bsum b.warn{color:var(--warn)}.band-h .bsum b.ok{color:var(--ok)}
+.band.core .grid{grid-template-columns:minmax(360px,620px)}
+.band.apart{opacity:.92}
+.graph{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px;overflow-x:auto}
+.graph svg{display:block;width:100%;min-width:900px;height:auto}
+.graph .node rect{fill:var(--panel2);stroke:var(--na);stroke-width:2}
+.graph .node.s-ok rect{stroke:var(--ok)}.graph .node.s-warn rect{stroke:var(--warn)}.graph .node.s-bad rect{stroke:var(--bad)}
+.graph .node.core rect{stroke-width:3}
+.graph .node text{fill:var(--text);font:600 15px var(--ui)}
+.graph .node text.st{fill:var(--muted);font:500 11px var(--ui);text-transform:uppercase;letter-spacing:.04em}
+.graph a:hover rect{fill:#232a34}
+.graph .edge path{fill:none;stroke-width:2}
+.graph .edge.ok path{stroke:rgba(46,204,113,.55)}.graph .edge.warn path{stroke:var(--warn)}
+.graph .edge.bad path{stroke:var(--bad);stroke-width:3}.graph .edge.na path,.graph .edge.info path{stroke:var(--na);stroke-dasharray:5 4}
+.graph .edge rect{fill:var(--bg)}
+.graph .edge text{font:12px var(--mono);fill:var(--muted)}
+.graph .edge.warn text{fill:var(--warn)}.graph .edge.bad text{fill:var(--bad)}
+.graph .tier{fill:var(--muted);font:600 11px var(--ui);letter-spacing:.08em;text-transform:uppercase}
+.graph .tierline{stroke:var(--line);stroke-dasharray:2 6}
+.gnote{color:var(--muted);font-size:12.5px;margin:10px 4px 0}
 """
 
 # LE BOUTON ↻ (2026-11-28, demandé par le mainteneur) : servie par `--serve`, la page relance l'inventaire elle-même. Ouverte en
 # file://, aucun navigateur ne laisse une page lancer un script : elle montre la commande à la place du bouton.
 JS = """
+(function(){
+  function show(v){
+    document.querySelectorAll('.view').forEach(function(e){e.classList.toggle('on',e.id==='v-'+v);});
+    document.querySelectorAll('.tabs a').forEach(function(a){a.classList.toggle('on',a.dataset.v===v);});
+  }
+  document.querySelectorAll('.tabs a').forEach(function(a){
+    a.addEventListener('click',function(ev){ev.preventDefault();show(a.dataset.v);history.replaceState(null,'','#'+a.dataset.v);});
+  });
+  // un bloc du graphe mène à son panneau dans la vue par niveaux
+  document.querySelectorAll('.graph a[data-ent]').forEach(function(a){
+    a.addEventListener('click',function(ev){ev.preventDefault();show('levels');
+      var el=document.getElementById(a.dataset.ent);if(el){el.scrollIntoView({behavior:'smooth',block:'center'});}});
+  });
+  show(location.hash==='#graph'?'graph':'levels');
+})();
 (function(){
   var box=document.getElementById('refresh');
   if(location.protocol==='file:'){
@@ -130,6 +174,144 @@ def card(ent):
             f'<div class="tbl"><table>{rows}</table></div>{todo}</article>')
 
 
+# ── VUE 1 : PAR NIVEAUX (2026-11-30, demandé par le mainteneur) ────────────────────────────────────────────────────────
+# Dix panneaux de même poids ne disaient pas ce qui compte pour une release. Quatre bandes : golem ; ce qu'il installe
+# (obligatoire : un rouge ici bloque une release) ; ce qui l'accompagne (à surveiller) ; golem.fm, à part (son propre
+# produit, son propre cycle). Une entité que la liste ne connaît pas va dans « ce qui l'accompagne » : jamais perdue.
+TIERS = [
+    ("core", "golem", "the rack: what is released", ["golem"]),
+    ("required", "What golem installs", "required: a red line here blocks a release", ["engine", "reaper", "fx", "binaries"]),
+    ("companions", "What comes with it", "watched; it rarely blocks a release", ["factory", "shell", "site", "third"]),
+    ("apart", "Apart", "golem.fm: its own product and its own cycle", ["fm"]),
+]
+
+
+def bands(data):
+    """[(clé, titre, pourquoi, [entités])] dans l'ordre des niveaux ; une entité inconnue rejoint « companions »."""
+    by = {e["id"]: e for e in data["entities"]}
+    placed = {i for _k, _t, _w, ids in TIERS for i in ids}
+    out = []
+    for key, title, why, ids in TIERS:
+        ents = [by[i] for i in ids if i in by]
+        if key == "companions":
+            ents += [e for e in data["entities"] if e["id"] not in placed]
+        if ents:
+            out.append((key, title, why, ents))
+    return out
+
+
+def _count(ents):
+    return {st: sum(1 for e in ents for r in e["rows"] if r["status"] == st) for st in ("bad", "warn", "ok")}
+
+
+def band_html(key, title, why, ents):
+    c = _count(ents)
+    bits = " · ".join(f'<b class="{st}">{c[st]}</b> {lab}' for st, lab in (("bad", "behind"), ("warn", "to watch"),
+                                                                          ("ok", "aligned")) if c[st] or st == "ok")
+    return (f'<section class="band {key}"><div class="band-h"><h2>{_e(title)}</h2><span class="why">{_e(why)}</span>'
+            f'<span class="bsum">{bits}</span></div><div class="grid">{"".join(card(e) for e in ents)}</div></section>')
+
+
+# ── VUE 2 : LE GRAPHE DES DÉPENDANCES ──────────────────────────────────────────────────────────────────────────────────
+# Une flèche A → B : A dépend de B. Ce qui y circule et son état viennent des LIGNES de l'inventaire (une épingle, une
+# release hébergée, la coquille servie) : le graphe dit ce que l'inventaire lit, jamais une version écrite ici. Positions
+# FIXES (dix blocs) : un placement automatique ferait bouger les blocs d'une lecture à l'autre.
+NODES = {   # id: (x, y) du centre, dans une toile de 1200 × 650 ; les bandes de la vue 1, de haut en bas
+    "binaries": (600, 45),
+    "reaper": (1040, 165), "fx": (360, 165), "engine": (840, 165),
+    "golem": (600, 290),
+    "factory": (150, 455), "shell": (460, 455), "site": (770, 455), "third": (1060, 455),
+    "fm": (460, 600),
+}
+NODE_W, NODE_H = 190, 54
+EDGES = [   # (de, vers, entité lue, libellé de ligne ou None pour l'état de l'entité, texte ; {v} = la valeur de la ligne)
+    ("golem", "engine", "engine", "Pinned · Linux", "pins {v}"),
+    ("golem", "reaper", "reaper", "Pinned · Linux", "pins {v}"),
+    ("golem", "fx", "fx", "Pinned · 3 OS", "pins {v}"),
+    ("golem", "third", "third", None, "pins the plugins"),
+    ("golem", "binaries", "binaries", "linux-plugins", "Linux plugins {v}"),
+    ("engine", "binaries", "binaries", "golem-engine", "published {v}"),
+    ("fx", "binaries", "binaries", "golem-fx", "published {v}"),
+    ("golem", "factory", "factory", "Pinned by golem", "{v}"),
+    ("factory", "fx", "factory", "Rendered with", "rendered with {v}"),
+    ("shell", "golem", "shell", "Target", "app of {v}"),
+    ("fm", "shell", "shell", "golem.fm runs", "runs {v}"),
+    ("site", "shell", "shell", "golem-site runs", "runs {v}"),
+    ("fm", "factory", "factory", "Served by golem.fm", "serves {v}"),
+    ("site", "fm", "site", "Its docs", "docs"),
+]
+
+
+def _row(by, eid, label):
+    e = by.get(eid)
+    if not e:
+        return None
+    if label is None:
+        return {"value": "", "status": e["status"]}
+    return next((r for r in e["rows"] if r["label"] == label), None)
+
+
+def _short(v):
+    v = str(v or "")
+    v = v.replace("factory-demos-", "demos ").replace(" · catalogue ", ", cat. ").replace("golem-fx ", "fx ")
+    v = v.split(" / ")[0].split(" · ")[0]
+    return v.replace("shell ", "") if v.startswith("shell ") else v
+
+
+def _anchor(a, b):
+    """Le point du bord du bloc `a` tourné vers le centre de `b`."""
+    (ax, ay), (bx, by_) = NODES[a], NODES[b]
+    dx, dy = bx - ax, by_ - ay
+    if dx == 0 and dy == 0:
+        return ax, ay
+    sx = (NODE_W / 2) / abs(dx) if dx else float("inf")
+    sy = (NODE_H / 2) / abs(dy) if dy else float("inf")
+    k = min(sx, sy)
+    return ax + dx * k, ay + dy * k
+
+
+def graph_svg(data):
+    by = {e["id"]: e for e in data["entities"]}
+    W, H = 1200, 650
+    parts = [f'<svg viewBox="0 0 {W} {H}" role="img" aria-label="golem and what it depends on">',
+             '<defs>' + "".join(
+                 f'<marker id="ar-{st}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">'
+                 f'<path d="M0,0 L10,5 L0,10 z" fill="{col}"/></marker>'
+                 for st, col in (("ok", "rgba(46,204,113,.75)"), ("warn", "#ff9f43"), ("bad", "#ff4d4d"),
+                                 ("na", "#5d6675"), ("info", "#5d6675"))) + '</defs>']
+    # les niveaux, en fond : ce que golem installe en haut, ce qui l'accompagne en bas, golem.fm à part
+    for y, txt in ((12, "what golem installs"), (382, "what comes with it"), (540, "apart: golem.fm")):
+        parts.append(f'<text class="tier" x="12" y="{y + 12}">{txt}</text>')
+    for y in (374, 532):
+        parts.append(f'<line class="tierline" x1="0" x2="{W}" y1="{y}" y2="{y}"/>')
+    # les flèches d'abord (les blocs passent dessus)
+    for a, b, eid, label, text in EDGES:
+        if a not in NODES or b not in NODES or a not in by or b not in by:
+            continue
+        r = _row(by, eid, label)
+        st = (r or {}).get("status") or "na"
+        val = _short((r or {}).get("value"))
+        txt = text.format(v=val).strip() if r else "?"
+        (x1, y1), (x2, y2) = _anchor(a, b), _anchor(b, a)
+        mx, my = (x1 + x2) / 2, (y1 + y2) / 2
+        tw = 7.4 * len(txt) + 12
+        parts.append(f'<g class="edge {st}"><path d="M{x1:.0f},{y1:.0f} L{x2:.0f},{y2:.0f}" marker-end="url(#ar-{st})"/>'
+                     f'<rect x="{mx - tw / 2:.0f}" y="{my - 10:.0f}" width="{tw:.0f}" height="19" rx="4"/>'
+                     f'<text x="{mx:.0f}" y="{my + 4:.0f}" text-anchor="middle">{_e(txt)}</text></g>')
+    for nid, (x, y) in NODES.items():
+        e = by.get(nid)
+        if not e:
+            continue
+        core = " core" if nid == "golem" else ""
+        parts.append(f'<a href="#{_e(nid)}" data-ent="{_e(nid)}"><g class="node s-{e["status"]}{core}">'
+                     f'<title>{_e(e["role"])}</title>'
+                     f'<rect x="{x - NODE_W / 2:.0f}" y="{y - NODE_H / 2:.0f}" width="{NODE_W}" height="{NODE_H}" rx="10"/>'
+                     f'<text x="{x}" y="{y - 3}" text-anchor="middle">{_e(e["name"])}</text>'
+                     f'<text class="st" x="{x}" y="{y + 15}" text-anchor="middle">{_e(PILL[e["status"]])}</text></g></a>')
+    parts.append("</svg>")
+    return "".join(parts)
+
+
 def render(data):
     """La page entière, autonome, depuis l'inventaire (tools/golem_inventory.collect)."""
     c = data["counts"]
@@ -150,7 +332,11 @@ def render(data):
 <div class="refresh" id="refresh"><button id="rf" type="button">↻ Refresh</button>
 <label><input type="checkbox" id="rf-off"{" checked" if data.get("offline") else ""}> offline</label><span id="rf-s"></span></div></header>
 <section class="target"><h2>Before the next release</h2>{target}</section>
-<div class="grid">{"".join(card(e) for e in data["entities"])}</div>
+<nav class="tabs"><a href="#levels" data-v="levels" class="on">By level</a><a href="#graph" data-v="graph">Dependencies</a></nav>
+<div class="view on" id="v-levels">{"".join(band_html(*b) for b in bands(data))}</div>
+<div class="view" id="v-graph"><div class="graph">{graph_svg(data)}</div>
+<p class="gnote">An arrow A → B: A depends on B; on the arrow, what flows between them, as the inventory reads it.
+Green: aligned · orange: to watch, or behind on purpose · red: behind · grey dashes: not read. Click a block to open its panel.</p></div>
 <div class="foot"><div class="legend"><span><span class="dot ok"></span>aligned</span>
 <span><span class="dot warn"></span>to watch, or behind on purpose</span>
 <span><span class="dot bad"></span>behind: fix before the release</span><span><span class="dot na"></span>not read, or not applicable</span></div>

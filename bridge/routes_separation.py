@@ -7,6 +7,7 @@ from fastapi.responses import JSONResponse
 
 from . import separation as S
 from . import separation_batch as SB
+from . import separation_install as SI
 
 router = APIRouter()
 
@@ -183,6 +184,65 @@ async def api_separation_browse(path: str = "", want: str = "program"):
 async def api_separation_program_help(body: dict):
     """Ce que le programme dit de lui-même (`--help`, sinon `-h`) — affiché à l'étape Command, jamais journalisé."""
     return await asyncio.to_thread(S.program_help, (body or {}).get("program"))
+
+
+# ── §4.3 : installer un programme libre, puis les poids que SON catalogue propose ─────────────────────────────────────
+@router.get("/api/separation/program-install")
+async def api_separation_program_install_state(id: str = ""):
+    return await asyncio.to_thread(SI.status, id or None)
+
+
+@router.post("/api/separation/program-install")
+async def api_separation_program_install(body: dict):
+    """{id, variant?} — lance l'installation (un travail à la fois) ; l'état se lit en GET."""
+    try:
+        return await asyncio.to_thread(SI.install, (body or {}).get("id") or "", (body or {}).get("variant") or None)
+    except S.SeparationError as ex:
+        return _err(ex)
+
+
+@router.post("/api/separation/program-install/cancel")
+async def api_separation_program_install_cancel():
+    return SI.cancel()
+
+
+@router.delete("/api/separation/program-install/{rid}")
+async def api_separation_program_uninstall(rid: str):
+    try:
+        return await asyncio.to_thread(SI.uninstall, rid)
+    except S.SeparationError as ex:
+        return _err(ex)
+
+
+@router.post("/api/separation/models")
+async def api_separation_models(body: dict):
+    """{id, program?, models_dir?, fresh?} — la liste du programme, telle qu'il la rend, marquée de ce qui est là."""
+    b = body or {}
+    try:
+        return {"ok": True, **(await asyncio.to_thread(SI.catalogue, b.get("id") or "", b.get("program"),
+                                                       b.get("models_dir"), bool(b.get("fresh"))))}
+    except S.SeparationError as ex:
+        return _err(ex)
+
+
+@router.post("/api/separation/models/download")
+async def api_separation_models_download(body: dict):
+    b = body or {}
+    try:
+        return await asyncio.to_thread(SI.download, b.get("id") or "", b.get("filename") or "", b.get("program"),
+                                       b.get("models_dir"))
+    except S.SeparationError as ex:
+        return _err(ex)
+
+
+@router.post("/api/separation/models/remove")
+async def api_separation_models_remove(body: dict):
+    b = body or {}
+    try:
+        return await asyncio.to_thread(SI.remove_model, b.get("id") or "", b.get("filename") or "", b.get("program"),
+                                       b.get("models_dir"))
+    except S.SeparationError as ex:
+        return _err(ex)
 
 
 # ── « Combine two of my engines » (mockups/separation-combine.html) ─────────────────────────────────────────────────

@@ -20,10 +20,12 @@ outputs.
 1. **One code path for every engine.** No code specific to an engine, no weight format read other than
    ONNX, no "if engine X". Two engines of different architectures go through exactly the same path (the
    test engines in `tests/separation_engines.py`).
-2. **The rack names no model.** golem neither names, hosts, downloads by itself nor recommends any
-   separation model — in the UI, `docs/`, code comments, error messages and logs. A free-licence
-   **program** (the plumbing) may be named, documented, detected and pre-filled (§4.2); the **model** it
-   loads (its weights, or the file that designates them) never: that field is always left to the user.
+2. **The rack names no model.** golem neither names, hosts nor recommends any separation model — in
+   `docs/`, code comments, recipes, error messages and logs. A free-licence **program** (the plumbing) may
+   be named, documented, detected, pre-filled (§4.2) and **installed** (§4.3); the **model** it loads is
+   always the user's choice. One exception, decided by the maintainer on 2026-11-30 (§4.3): when a program
+   **publishes its own catalogue**, golem shows that catalogue on this machine's screen as the program gives
+   it — no sorting, ranking or advice — and runs the **program's own** download for the line the user taps.
 3. **A listed engine installs in one gesture**, and is always simpler to install than one added by hand.
 
 What this means outside the screen:
@@ -151,6 +153,43 @@ executables or `.onnx` only) → *Command* → *Try it* → *Name* → *Test*. O
   second returns that is already kept joins `other`, so the stems still sum to the song. Same test.
   Removing an engine removes the combinations that use it (the screen says so first). This replaces any
   wrapper script.
+
+### 4.3 Installing a program and the models of its catalogue — CODED 2026-11-30
+
+> Decided by the maintainer on 2026-11-30: "the weights are already available through the program; we only
+> show what it offers, and install what we want." `bridge/separation_install.py`, `app/separation-models.js`.
+
+- **The recipe declares it, as data.** `install: {pip, variants[]}` — the pip package (`{variant}` = the
+  variant's id) and the variants: `id`, `label`, `size_gb`, `systems` (absent = all), `when: "nvidia"`
+  (offered only when `nvidia-smi -L` answers), `extra_index` per system. `models: {list, download}` — the
+  arguments that make the program print its catalogue as JSON, and those that download one model
+  (`{model}`, `{models_dir}`). No code knows a program by its name.
+- **The program** is installed in golem's own folder: `assets/separation/programs/<id>/venv` (a venv of the
+  bridge's base Python), git-ignored and outside backups. It is created under its final name (a venv keeps
+  its path in its scripts) and a `complete` file says it finished; detection (`detect_programs`) takes this
+  copy first (`managed: true`). One job at a time, refused while golem is busy (`reamp.busy_reason`), with a
+  disk check (`size_gb` + 1 GB) and Cancel.
+- **The catalogue** is read from the program (`models.list`), parsed without knowing it: every entry that
+  carries a `filename` is a model, its key the displayed name, the key above it its group, plus `stems` and
+  `download_files` when present. Kept in the program's order; cached an hour per program file.
+- **A model** is downloaded by the program itself (`models.download`) into the models folder — by default
+  `assets/separation/programs/<id>/models`, or the folder the user typed. Only a filename that is in the
+  program's list is accepted. "Installed" = all its files are in the folder; Remove deletes those files only.
+  **Use** fills `{model}` and `{models_dir}`; the usual steps follow (Try it, Name, the responsibility box,
+  the test §6).
+- **Logs**: the bridge says "separation program installed by golem" or the error's type, never a model.
+  pip's and the program's output go to `presets/.separation/install.log`, which `bridge/diag.py` does not
+  read.
+- **Routes**: `GET/POST /api/separation/program-install` (`{id, variant?}`), `POST …/program-install/cancel`,
+  `DELETE …/program-install/{id}`, `POST /api/separation/models` (`{id, program?, models_dir?, fresh?}`),
+  `POST /api/separation/models/download`, `POST /api/separation/models/remove` (`{id, filename, …}`).
+- **Verified on Linux (2026-11-30)**: the CPU variant installed by the screen's route (1.6 GB, PyTorch from
+  the CPU index), the catalogue read (169 models in 4 groups), one model downloaded by the program, then
+  *Try it* on the excerpt: two stems in 12 s. The startup check runs the catalogue command, not `--help`:
+  audio-separator 0.49.0 imports `audioread` without declaring it — the recipe adds it to `pip`.
+- **Not verified**: the NVIDIA variant (Linux and Windows — on Windows its PyTorch index), Windows and macOS.
+- **Not built**: updating or removing the installed program from the screen (the route
+  `DELETE …/program-install/{id}` exists).
 
 ## 5. The executor — the same for all
 

@@ -939,11 +939,15 @@ def _find_program(find):
 def detect_programs():
     """Les programmes de séparation libres DÉTECTÉS sur cette machine — un acte technique neutre (avis du 2026-10-14).
     Rend la recette et le chemin trouvé ; jamais journalisé."""
+    from . import separation_install as SI
     out = []
     for r in program_recipes():
-        p = _find_program(r.get("find"))
-        if p:
-            out.append({k: r.get(k) for k in ("id", "name", "licence", "url", "args", "fields")} | {"path": p})
+        mine = SI.managed_path(r)                      # celui que golem a installé passe d'abord (§4.3)
+        other = _find_program(r.get("find"))
+        for p in dict.fromkeys(x for x in (mine, other) if x):
+            out.append({k: r.get(k) for k in ("id", "name", "licence", "url", "args", "fields")}
+                       | {"path": p, "managed": p == mine, "lists_models": bool(r.get("models")),
+                          "models_dir": SI.models_dir(r["id"]) if p == mine else None})
     return out
 
 

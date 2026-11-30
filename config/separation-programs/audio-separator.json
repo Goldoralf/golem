@@ -15,6 +15,50 @@
       "~/*/Scripts/audio-separator.exe"
     ]
   },
+  "install": {
+    "pip": [
+      "audio-separator[{variant}]",
+      "audioread"
+    ],
+    "variants": [
+      {
+        "id": "gpu",
+        "label": "With the NVIDIA graphics card",
+        "when": "nvidia",
+        "systems": [
+          "linux",
+          "windows"
+        ],
+        "size_gb": 8,
+        "extra_index": {
+          "windows": "https://download.pytorch.org/whl/cu128"
+        }
+      },
+      {
+        "id": "cpu",
+        "label": "On the processor",
+        "size_gb": 3,
+        "extra_index": {
+          "linux": "https://download.pytorch.org/whl/cpu",
+          "windows": "https://download.pytorch.org/whl/cpu"
+        }
+      }
+    ]
+  },
+  "models": {
+    "list": [
+      "--list_models",
+      "--list_format",
+      "json"
+    ],
+    "download": [
+      "--model_filename",
+      "{model}",
+      "--model_file_dir",
+      "{models_dir}",
+      "--download_model_only"
+    ]
+  },
   "args": [
     "{input}",
     "--model_filename",

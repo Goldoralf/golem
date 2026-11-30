@@ -5,6 +5,7 @@
 // apporte ; l'exemple est fictif ; les aides par symptôme sont génériques (avis de l'avocat du 2026-10-12, separation.md §4 ter).
 import { html, useState, useEffect, useRef, post, del, cls, saveFile } from './lib.js';
 import { fillFields, fieldsMissing } from './separation-fields.js';
+import { ProgramInstall, ModelPicker } from './separation-models.js';
 
 const STEM_CHOICES = ['', 'vocals', 'drums', 'bass', 'guitar', 'piano', 'keys', 'strings', 'wind', 'other'];
 const FLOWS = {
@@ -118,6 +119,7 @@ export function AddStepper({ excerpt, engines = [], onExcerpt, onClose, onDone }
   const [recipe, setRecipe] = useState(null);             // la recette choisie : sa plomberie + ses CHAMPS
   const [vals, setVals] = useState({});                   // ce que l'utilisateur tape dans les champs (le modèle…)
   const [fieldBrowse, setFieldBrowse] = useState(null);   // le champ dont on parcourt les fichiers
+  const [models, setModels] = useState(false);            // §4.3 : la liste DU PROGRAMME ouverte
   const [probe, setProbe] = useState(null);
   const [map, setMap] = useState({});
   const [source, setSource] = useState('');
@@ -153,9 +155,15 @@ export function AddStepper({ excerpt, engines = [], onExcerpt, onClose, onDone }
       .catch(() => setHelp({ program, ok: false, why: 'the help could not be read' }));
   }, [checks && checks.ok, program]);
   // ② les programmes libres trouvés sur ce golem (lus une fois)
+  const pickFound = f => { setProgram(f.path); setRecipe(f); setArgs(f.args); setVals({}); setProbe(null); if (!licence) setLicence(f.licence); };
+  const readFound = pick => fetch('/api/separation/programs').then(r => r.json()).then(d => {
+    const l = d.programs || []; setFound(l);
+    const mine = pick && l.find(f => f.managed);         // §4.3 : celui que golem vient d'installer est choisi
+    if (mine) pickFound(mine);
+  }).catch(() => setFound([]));
   useEffect(() => {
     if (step !== 'program' || found) return;
-    fetch('/api/separation/programs').then(r => r.json()).then(d => setFound(d.programs || [])).catch(() => setFound([]));
+    readFound(false);
   }, [step]);
   // ② le programme : vérifié à chaque changement (léger délai)
   useEffect(() => {
@@ -336,10 +344,11 @@ export function AddStepper({ excerpt, engines = [], onExcerpt, onClose, onDone }
       ${browse ? html`<${Browser} want="program" start=${program ? program.replace(/\/[^/]*$/, '') : ''}
           onPick=${p => { setProgram(p); setBrowse(null); }} onClose=${() => setBrowse(null)} />` : html`
         ${(found || []).length ? html`<div class="sw-found">${found.map(f => html`<button class=${cls('sw-eng', recipe && recipe.id === f.id && program === f.path && 'on')}
-            onClick=${() => { setProgram(f.path); setRecipe(f); setArgs(f.args); setVals({}); setProbe(null); if (!licence) setLicence(f.licence); }}>
-            <span class="sw-rad"></span><b>${f.name}</b><span class="muted">found on this golem · ${f.licence}</span>
+            onClick=${() => pickFound(f)}>
+            <span class="sw-rad"></span><b>${f.name}</b><span class="muted">${f.managed ? 'installed by golem' : 'found on this golem'} · ${f.licence}</span>
             <span class="sw-eng__st muted">${f.path}</span></button>`)}
           <small class="muted">golem fills in how to call it. You choose the model yourself, on the next step.</small></div>` : ''}
+        <${ProgramInstall} found=${found} onInstalled=${() => readFound(true)} />
         <div class="sep-row"><input class="sw-field" spellcheck="false" placeholder="/path/to/separate-tool" value=${program} onInput=${e => setProgram(e.target.value)} />
           <button class="mini" onClick=${() => setBrowse('program')}>Browse…</button></div>
         ${checks ? html`<div class="sw-checks">
@@ -350,6 +359,12 @@ export function AddStepper({ excerpt, engines = [], onExcerpt, onClose, onDone }
         <small class="muted">golem starts it directly — never through a shell — with a low priority, and stops it if golem gets busy.</small>`}`;
     nav = html`<button class="chip" onClick=${() => go('what')}>← Back</button><span class="grow"></span>
       <button class="primary" disabled=${!(checks && checks.ok)} onClick=${() => go('command')}>Next</button>`;
+  } else if (step === 'command' && models) {
+    body = html`<span class="sw-q">Which model? <small class="muted">— the list of ${recipe.name}</small></span>
+      <${ModelPicker} recipeId=${recipe.id} program=${program} modelsDir=${vals['{models_dir}'] || recipe.models_dir || ''}
+        onUse=${(fn, dir) => { setVals({ ...vals, '{model}': fn, ...(args.includes('{models_dir}') ? { '{models_dir}': dir } : {}) }); setProbe(null); setModels(false); }}
+        onClose=${() => setModels(false)} />`;
+    nav = html`<button class="chip" onClick=${() => setModels(false)}>← Back to the command</button><span class="grow"></span>`;
   } else if (step === 'command') {
     body = html`<span class="sw-q">How do you call it?</span>
       ${fieldBrowse ? html`<${Browser} want=${fieldBrowse.browse} start=${fieldStart(fieldBrowse)}
@@ -357,6 +372,7 @@ export function AddStepper({ excerpt, engines = [], onExcerpt, onClose, onDone }
       : fields.filter(f => args.includes(f.token)).map(f => html`<div class="sw-fld"><b>${f.label}${f.required ? ' *' : ''}</b>
         <span class="sep-row"><input class="sw-field" spellcheck="false" placeholder=${f.placeholder || ''} value=${vals[f.token] || ''}
           onInput=${e => { setVals({ ...vals, [f.token]: e.target.value }); setProbe(null); }} />
+          ${f.token === '{model}' && recipe && recipe.lists_models ? html`<button class="mini primary" onClick=${() => setModels(true)}>Program's list…</button>` : ''}
           ${f.browse ? html`<button class="mini" onClick=${() => setFieldBrowse(f)}>Browse…</button>` : ''}</span>
         <small class="muted">${f.help || ''}</small></div>`)}
       <${ArgTags} args=${args} setArgs=${a => { setArgs(a); setProbe(null); }} />

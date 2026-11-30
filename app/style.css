@@ -7415,6 +7415,20 @@ button.linkish{white-space:nowrap}
 .sw-warn{display:flex; align-items:center; gap:10px; font-size:12.5px} .sw-warn .mini{flex:none}
 .sw-found{display:flex; flex-direction:column; gap:5px}
 .sw-found .sw-eng__st{font-family:var(--mono, monospace); font-size:11px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:45%; display:block}
+/* §4.3 : installer un programme, puis un modèle de SA liste */
+.sw-inst{display:flex; flex-direction:column; gap:5px}
+.sw-inst__it{flex-wrap:wrap; cursor:default}
+.sw-inst__go{margin-left:auto; display:flex; gap:6px; align-items:center; flex-wrap:wrap}
+.sw-job{display:flex; align-items:center; gap:8px; width:100%; min-width:0}
+.sw-job__ph{font-size:12.5px; white-space:nowrap}
+.sw-job__ln{flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:11px; color:var(--muted)}
+.sw-models__g{flex-wrap:wrap; gap:5px}
+.sw-models__list{max-height:250px}
+.sw-model{display:flex; align-items:center; gap:6px; padding:4px 8px; border-radius:6px}
+.sw-model:hover{background:var(--panel2)} .sw-model.on .sw-model__n b{color:var(--ok, #2ecc71)}
+.sw-model__n{flex:1; min-width:0; display:flex; flex-direction:column}
+.sw-model__n b{font-size:12.5px; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.sw-model__n small{font-size:11px}
 .sw-fld{display:grid; grid-template-columns:auto 1fr; align-items:center; gap:2px 10px}
 .sw-fld > b{font-size:12.5px} .sw-fld > small{grid-column:2}
 .sw-st{font-size:11.5px; padding:2px 9px; border-radius:999px; border:1px solid var(--line); color:var(--muted); background:none; font-family:inherit}

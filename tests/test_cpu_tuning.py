@@ -76,6 +76,7 @@ def test_sans_droit_sur_le_fichier_rien_ne_casse(sysfs, monkeypatch):
     assert not st["awake"]["held"] and not st["awake"]["available"]
 
 
+@pytest.mark.skipif(not hasattr(os, "SCHED_OTHER"), reason="Linux scheduler: the pinning of real-time threads is Linux only")
 def test_seuls_les_fils_temps_reel_du_moteur_sont_epingles(sysfs, monkeypatch):
     task = sysfs / "proc" / "4242" / "task"
     for tid in (4242, 4243, 4244, 4245):

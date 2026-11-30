@@ -120,10 +120,13 @@ _json_cache = {}
 
 
 def _read_json(path):
+    # LA DATE À LA NANOSECONDE ET LA TAILLE (2026-11-30) : sous Windows deux écritures rapprochées gardaient la même
+    # date de modification, et le cache rendait l'ancien contenu (CI de nuit, windows-2025, test de la télémétrie)
     try:
-        mt = os.path.getmtime(path)
+        st = os.stat(path)
     except OSError:
         return None
+    mt = (st.st_mtime_ns, st.st_size)
     c = _json_cache.get(path)
     if c and c[0] == mt:
         return c[1]

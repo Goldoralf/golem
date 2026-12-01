@@ -135,3 +135,15 @@ test('carte absente : le moteur dit laquelle, sans « Restart » inutile ; la ba
   assert.equal(sw.state, 'on');
   assert.match(sw.text, /switching to AudioBox ASIO Driver/);
 });
+
+test('premier démarrage (aucun démarrage mesuré) : le moteur en retard dit pourquoi, et pas de « Restart » 10 min', () => {
+  const first = (now) => { const s = st(now, {}); s.boot.last_took = null; return s; };
+  const r = bootRows(first(90));
+  assert.equal(r.rows[1].state, 'late');
+  assert.match(r.rows[1].text, /first start checks your plugins first/);
+  assert.deepEqual(r.rows[1].actions, ['wait']);                               // relancer recommencerait le passage
+  assert.deepEqual(bootRows(first(700)).rows[1].actions, ['restart', 'wait']); // au-delà de 10 min, on peut relancer
+  const known = bootRows(st(90, {}));                                          // un démarrage déjà mesuré : rien de tel
+  assert.doesNotMatch(known.rows[1].text, /first start/);
+  assert.deepEqual(known.rows[1].actions, ['restart', 'wait']);
+});

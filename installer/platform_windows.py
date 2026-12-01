@@ -58,8 +58,8 @@ def phases(S):
     gb = f"about {mb / 1024:.1f} GB" if mb >= 1024 else f"about {mb} MB"
     return [
         {"id": "source", "step": "source", "label": "Copy golem to its folder", "est": 5},
-        {"id": "system", "step": "system", "label": "Windows permission, then REAPER's plugins", "est": 105, "learn": False},
-        {"id": "bridge", "step": "bridge", "label": "golem itself", "est": 60},
+        {"id": "system", "step": "system", "label": "Windows permission, then the plugins", "est": 105, "learn": False},
+        {"id": "bridge", "step": "bridge", "label": "golem itself", "est": 150},
         {"id": "sounds", "step": "sounds", "label": f"Sounds — {gb}" if mb else "Sounds", "est": round(mb / SOUNDS_MB_S),
          "learn": False},
         {"id": "profile", "step": "profile", "label": "Shortcuts: golem and golem Server", "est": 5},
@@ -90,8 +90,8 @@ def ui():
             ["", "Settings ▸ Calibration", ": the pedalboard and your MIDI pedals — your interface's own driver must expose its MIDI ports (a Universal Audio Volt needs the UA driver)."],
             ["warn", "A2 amp captures", " don't play on Windows yet: the official NAM plugin cannot read that format. golem marks those blocks and offers a non-A2 capture."],
         ],
-        "first_run": "golem starts when you close the installer below. The first start takes a minute or two (Reaper scans your plugins). Until Reaper is licensed, it shows its « About REAPER » evaluation window at every start — close it; golem keeps running behind it.",
-        "done_note": "Only the Visual C++ runtime, Reaper, the plugins golem plays (NAM, AVL Drumkits, Vitalium) and one firewall rule (Reaper accepts nothing from the network) were installed with administrator rights. golem itself runs as you, in its folder.",
+        "first_run": "golem starts when you close the installer below. The first start takes a minute or two. When golem plays on REAPER: until REAPER is licensed, it shows its « About REAPER » evaluation window at every start — close it; golem keeps running behind it.",
+        "done_note": "Only the Visual C++ runtime, Reaper, the plugins golem plays (NAM, AVL Drumkits, Vitalium) and two firewall rules (Reaper and the Golem Engine accept nothing from the network) were installed with administrator rights. golem itself runs as you, in its folder.",
         # la carte Vital de l'écran Done (vital_status, re-vérifiée en direct)
         "vital": True,
     }
@@ -396,6 +396,12 @@ def bridge_python():
     return py if os.path.isfile(py) else base
 
 
+def engine_exe():
+    """Le programme du Golem Engine une fois posé (provision/golem_engine.py, ~/opt/golem-engine) : ce que la règle
+    « no inbound network » vise. Le nom suit la version majeure d'Ardour (ardour9-lua.exe) — à suivre à la 10."""
+    return os.path.join(os.path.expanduser("~"), "opt", "golem-engine", "build", "luasession", "ardour9-lua.exe")
+
+
 def finish(ctx):
     """Lance GoleM exactement comme l'icône du Bureau : pythonw, sans console, fenêtre applicative.
     DÉTACHÉ : il survit à l'installateur, qui se ferme juste après."""
@@ -457,7 +463,7 @@ def run_step(sid, ctx):
         # l'état VST3 : docs/drums-kit.md §8) ; l'interrupteur existait sans que l'installeur le passe
         # -Proteus : plus passé (2026-11-15) — le bloc boost est retiré (catalogue v48)
         switches = ["-Vcredist", "-Nam", "-Avldrums", "-Vitalium", "-Sfizz", "-Firewall",
-                    "-BridgePython", bridge_python()]
+                    "-BridgePython", bridge_python(), "-EngineExe", engine_exe()]
         # OÙ EST REAPER, dit au script élevé (il ne regardait que Program Files) : le pare-feu vise CE reaper.exe,
         # et une installation demandée ici va dans le dossier choisi à l'écran
         found = reaper_detect(src)

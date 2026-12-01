@@ -316,7 +316,7 @@ def test_script_eleve_exporte_avant_de_supprimer():
     exp = s[s.index("function Export-Rule"):s.index("\n}\n", s.index("function Export-Rule"))]
     for field in ("name", "displayname", "program", "direction", "action", "profile", "protocol", "ports", "enabled"):
         assert re.search(rf"\b{field} = ", exp), field
-    for rule in ("$name", "$bname", "$mname"):
+    for rule in ("$name", "$ename", "$bname", "$mname"):
         assert f"Rcpt-Append 'firewall.added' {rule}" in s, rule
 
 
@@ -576,3 +576,18 @@ def test_script_eleve_note_les_dossiers_communs_avant_tout_composant():
     i = s.index('Rcpt-Prior "common_dirs.$k"')
     assert "foreach ($k in 'VST3', 'LV2', 'CLAP')" in s and "Join-Path $env:CommonProgramFiles $k" in s
     assert i < s.index("try {\n    # ── RETOUR") and i < s.index('Install $ri @(\'/S\', "/D=$rdir")')
+
+
+def test_le_golem_engine_n_accepte_rien_du_reseau_et_la_desinstallation_le_sait():
+    """VM Windows 11 neuve, 2026-12-01 : Windows demandait « Allow public and private networks? — ardour9-lua » au
+    premier démarrage du moteur. Une règle de blocage entrant, posée d'avance comme pour REAPER, sur le chemin que
+    l'installateur donne (le moteur est posé APRÈS l'étape élevée), et connue du désinstalleur."""
+    s = _ps(PS_SYSTEM)
+    i = s.index("$ename = 'GoleM - Golem Engine, no inbound network'")
+    block = s[i:i + 900]
+    assert "-Program $EngineExe -Action Block" in block and "-Direction Inbound" in block
+    uw = (PROV / "uninstall_win.py").read_text(encoding="utf-8")
+    fixed = uw[uw.index("FIREWALL_FIXED = ("):uw.index(")", uw.index("FIREWALL_FIXED = ("))]
+    assert '"GoleM - Golem Engine, no inbound network"' in fixed
+    pw = (ROOT / "installer" / "platform_windows.py").read_text(encoding="utf-8")
+    assert '"-EngineExe", engine_exe()' in pw and '"luasession", "ardour9-lua.exe"' in pw

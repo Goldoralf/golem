@@ -293,6 +293,13 @@ async def _remount_after_restart(pid):
     await asyncio.sleep(2.0)                                # le SETTLE du chargement du projet
     from . import recall as recall_mod
     pid_preset, scene = state.preset_id, state.scene_id
+    # AUCUN PRESET ENCORE (2026-12-01) : un moteur arrivé trop tard pour le démarrage, puis relancé (« Restart Golem
+    # Engine » sur l'écran de chargement) — rien à remonter, et rien ne rappelait l'accueil non plus : l'écran restait
+    # sur « bank 00 is still loading ». C'est le démarrage qui n'a pas eu lieu : on le fait (sauf s'il attend encore).
+    if not pid_preset and not recall_mod.boot_recall_running():
+        log_reaper.info(f"moteur relancé (pid {pid}) sans preset : l'accueil part maintenant")
+        await recall_mod.boot_recall()
+        return
     if not pid_preset or recall_mod.rig_is_live(pid_preset):
         log_reaper.info(f"moteur relancé (pid {pid}) : rien à remonter ({pid_preset or 'aucun preset'}"
                         f"{', rig déjà posé' if pid_preset else ''})")

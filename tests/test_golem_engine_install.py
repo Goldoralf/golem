@@ -184,3 +184,38 @@ def test_reaper_absent_se_dit_et_l_installateur_le_propose_quand_meme(monkeypatc
     (tmp_path / "opt" / "REAPER").mkdir(parents=True)
     (tmp_path / "opt" / "REAPER" / "reaper").write_text("")
     assert {e["id"]: e["available"] for e in engines.descriptors(str(ROOT), "linux")}["reaper"] is True
+
+
+def _fake_engine(tmp_path, body):
+    d = tmp_path / "engine"
+    (d / "golem" / "engine").mkdir(parents=True)
+    (d / "golem" / "engine" / "run.py").write_text(body, encoding="utf-8")
+    return d
+
+
+def test_le_passage_des_vst3_a_l_installation_utilise_le_code_du_moteur_installe(tmp_path):
+    """2026-12-01 : le premier démarrage sous Windows attendait 2 min 30 que le lanceur scanne les VST3 — l'installation
+    le fait d'avance, avec le run.py DU MOTEUR (importé dans un enfant Python), pas une copie qui divergerait."""
+    mark = tmp_path / "scanned.txt"
+    d = _fake_engine(tmp_path, f"""
+import os
+TOP = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+def engine_env(top): return {{"TOP": top}}
+def vst3_dirs(env): return ["a", "b"]
+def vst3_bundles(dirs): return ["x.vst3", "y.vst3", "z.vst3"]
+def scan_vst3(top, env):
+    open({str(mark)!r}, "w").write(env["TOP"])
+    return 2
+""")
+    lines = []
+    assert G.prescan(log=lines.append, d=d) == 2
+    assert mark.read_text() == str(d)                       # TOP du moteur, calculé par son run.py
+    assert any("2 new VST3 plugin(s) checked, of 3" in x for x in lines)
+
+
+def test_un_moteur_sans_ce_qu_il_faut_ou_absent_ne_bloque_pas_l_installation(tmp_path):
+    lines = []
+    assert G.prescan(log=lines.append, d=tmp_path / "nothing") is None and lines == []
+    old = _fake_engine(tmp_path, "TOP = '.'\n")
+    assert G.prescan(log=lines.append, d=old) is None
+    assert any("does it at its first start" in x for x in lines)

@@ -72,6 +72,8 @@ _loop = None               # boucle asyncio principale (attach_loop, au startup)
 # ── sérialisation ────────────────────────────────────────────────────────────────────────────
 _RECALL_LOCK = threading.RLock()
 _EXEC = ThreadPoolExecutor(max_workers=1, thread_name_prefix="golem-recall")
+# combien de temps boot_recall attend le moteur avant de dire qu'il n'a pas démarré (voir boot_recall)
+BOOT_ENGINE_WAIT_S = 15 * 60
 
 # switch (6-10) du bloc backing-track du preset courant — posé au recall, lu par le dispatch
 # du pied (app._on_stomp_edge / _do_stomp). Vivait en global dans app.py ; il suit le moteur.
@@ -1028,7 +1030,26 @@ def _restore_arrival():
         _swallowed(_e)
 
 
+_boot_running = False
+
+
+def boot_recall_running():
+    """boot_recall attend-il encore le moteur (ou rappelle-t-il) ? — monitors._remount_after_restart ne double pas."""
+    return _boot_running
+
+
 async def boot_recall():
+    global _boot_running
+    if _boot_running:
+        return
+    _boot_running = True
+    try:
+        await _boot_recall()
+    finally:
+        _boot_running = False
+
+
+async def _boot_recall():
     _restore_arrival()                                     # avant tout retour anticipé
     """Au démarrage, charger un preset TOUT SEUL : sinon /live est vide et le rig est muet tant
     que personne n'a ouvert un navigateur pour cliquer. Or le rack démarre sans clavier.
@@ -1044,15 +1065,22 @@ async def boot_recall():
     """
     from . import backing as backing_mod
     global backing_sw
-    for _ in range(120):                                   # ~60 s de patience, puis on renonce
-        if state.reaper_running:
-            break
+    # LA PATIENCE (2026-12-01, docs/windows-test-2026-12-01-setup-exe.md) : 60 s puis on renonçait — et rien ne
+    # rappelait la bank 00 quand le moteur arrivait après. Or un premier démarrage peut être long : le lanceur du Golem
+    # Engine passe d'abord chaque VST3 neuf au scanner (2 min 30 sur un Windows neuf, en VM). L'écran de chargement dit
+    # lui-même « en retard » à son délai (app/boot-model.mjs) ; ici on attend le moteur jusqu'à BOOT_ENGINE_WAIT_S, et
+    # le premier preset part dès qu'il répond.
+    t0 = time.time()
+    while not state.reaper_running:
+        if time.time() - t0 > BOOT_ENGINE_WAIT_S:
+            name = ((getattr(state, "engine", None) or {}).get("name")) or "the audio engine"
+            log_boot.warning(f"moteur absent après {BOOT_ENGINE_WAIT_S // 60} min — aucun preset chargé au démarrage")
+            from . import boot_progress
+            boot_progress.fail(f"{name} did not start within {BOOT_ENGINE_WAIT_S // 60} min")
+            return
         await asyncio.sleep(0.5)
-    else:
-        log_boot.warning("Reaper absent après 60 s — aucun preset chargé au démarrage")
-        from . import boot_progress
-        boot_progress.fail("REAPER did not start within 60 s")
-        return
+    if time.time() - t0 > 60:
+        log_boot.info(f"moteur arrivé après {round(time.time() - t0)} s — le premier preset part maintenant")
     await asyncio.sleep(1.5)                               # laisse le projet finir de s'ouvrir
     from . import boot_progress
     if state.preset_id:

@@ -58,7 +58,7 @@ STARTUP_HOOK = "-- GoleM desktop startup hook"          # la 1re ligne du __star
 # que si son nom est ici ou dans le reçu (firewall.added) : un nom qui commence par « golem » ne suffit pas — la VM de
 # test avait sa propre règle « GoleM sshd », que le premier passage a supprimée (2026-10-16, SSH perdu). Les autres
 # règles « golem* » sont listées DÉCOCHÉES, d'origine inconnue
-FIREWALL_FIXED = ("GoleM - Reaper, no inbound network", "GoleM - bridge", "GoleM - bridge, private networks",
+FIREWALL_FIXED = ("GoleM - Reaper, no inbound network", "GoleM - Golem Engine, no inbound network", "GoleM - bridge", "GoleM - bridge, private networks",
                   "GoleM - bridge, mobile hotspot", "GoleM - golem.local (mDNS)")
 
 # les programmes tiers que l'installation peut poser, chacun par l'installeur de son éditeur (§9.3, groupe programs) :

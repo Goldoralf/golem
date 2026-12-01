@@ -24,6 +24,9 @@ param(
     # le Python qui fait tourner le bridge (celui du venv n'est qu'un relais : c'est le Python de base
     # qui ouvre le port) — la règle « GoleM ouvert au réseau » vise CE programme sur CE port
     [string]$BridgePython = '', [int]$Port = 8770,
+    # le programme du Golem Engine (2026-12-01) : posé APRÈS cette étape, par le setup non élevé — son chemin vient de
+    # l'appelant (installer/platform_windows.py), la règle peut viser un fichier qui n'existe pas encore
+    [string]$EngineExe = '',
     # MISE À JOUR DU MOTEUR depuis Licenses ▸ Reaper (bridge/desktop_reaper.py) : l'installeur officiel
     # déjà téléchargé ET vérifié par le bridge, re-vérifié ici après copie dans un dossier d'admin
     [switch]$ReaperUpdate, [string]$Installer = '', [string]$Sha256 = '', [string]$Version = '',
@@ -463,6 +466,19 @@ try {
             New-NetFirewallRule -DisplayName $name -Direction Inbound -Program $rexe -Action Block -Profile Any | Out-Null
             Rcpt-Append 'firewall.added' $name
             Say "✓ inbound blocked for $rexe"
+        }
+        # ── LE GOLEM ENGINE N'ACCEPTE RIEN DU RÉSEAU (2026-12-01) : comme REAPER. Sans règle, Windows demandait
+        # « Allow public and private networks to access this app? — ardour9-lua, Publisher Unknown » au premier
+        # démarrage du moteur (VM Windows 11 neuve) ; golem ne lui parle qu'en local (OSC sur 127.0.0.1), que la
+        # règle ne filtre pas.
+        $ename = 'GoleM - Golem Engine, no inbound network'
+        if (-not $EngineExe) {
+            Say '→ Golem Engine path not given — skipped'
+        } else {
+            Get-NetFirewallRule -DisplayName $ename -ErrorAction SilentlyContinue | Remove-NetFirewallRule
+            New-NetFirewallRule -DisplayName $ename -Direction Inbound -Program $EngineExe -Action Block -Profile Any | Out-Null
+            Rcpt-Append 'firewall.added' $ename
+            Say "✓ inbound blocked for $EngineExe"
         }
         # ── GoleM OUVERT AU RÉSEAU (2026-10-03) : la tablette et les téléphones du groupe le rejoignent,
         # comme le rack. Le port du bridge, pour SON programme, sur les réseaux PRIVÉS seulement — un WiFi

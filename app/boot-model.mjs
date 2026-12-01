@@ -37,6 +37,11 @@ export const bootRows = (st, extra) => {
   if (osc != null) { s2 = 'ok'; t2 = E + ' started · talking (OSC)'; ms2 = fmt(osc); }
   else if (rp != null) { t2 = E + ' started · waiting for it to answer…'; if (now - rp > dl.osc + (extra.osc || 0)) { s2 = 'late'; t2 = E + ' started but is not answering (OSC silent for ' + Math.round(now - rp) + ' s)'; } }
   else if (now > dl.reaper + (extra.reaper || 0)) { s2 = 'late'; t2 = E + ' has not started after ' + Math.round(now) + ' s'; }
+  // LE PREMIER DÉMARRAGE (2026-12-01) : aucun démarrage mesuré (last_took absent) = le premier sur cette machine, où le
+  // lanceur du moteur passe d'abord les plugins au scanner (2 min 30 sur un Windows neuf). On le DIT, et on n'offre pas
+  // « Restart » pendant les 10 premières minutes : relancer le moteur recommençait ce passage depuis le début.
+  const firstStart = !boot.last_took && rp == null && osc == null && s2 === 'late' && !boot.failed;
+  if (firstStart) t2 += ' — a first start checks your plugins first, it can take a few minutes';
   if (boot.failed && s2 !== 'ok') { s2 = 'late'; t2 = boot.failed; }
   // LA CARTE ABSENTE N'EST PAS UN MOTEUR MUET (2026-11-29) : la Volt débranchée, le Golem Engine s'arrêtait sur « carte
   // introuvable » et l'écran disait « not answering (OSC silent) » en proposant « Restart » — qui ne pouvait rien.
@@ -44,7 +49,7 @@ export const bootRows = (st, extra) => {
   const cards = st.cards || {};
   const cardName = cards.active_name || cards.active;
   const cardGone = cards.active_present === false && !!cardName;
-  let act2 = s2 === 'late' ? ['restart', 'wait'] : [];
+  let act2 = s2 === 'late' ? (firstStart && now < 600 ? ['wait'] : ['restart', 'wait']) : [];
   if (osc == null && cards.switched) { s2 = 'on'; t2 = cards.switched.from + ' is not plugged in — switching to ' + cards.switched.to + '…'; act2 = []; }
   else if (osc == null && cardGone) { s2 = 'late'; t2 = E + ' stopped — ' + cardName + ' is not plugged in' + ((cards.candidates || []).length ? ': pick another card below' : ': plug it in'); act2 = ['wait']; }
   rows.push({ id: 'reaper', name: 'Audio engine', state: s2, text: t2, ms: ms2, actions: act2 });

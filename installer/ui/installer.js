@@ -151,7 +151,9 @@ function ConnectLive({ open }) {
   const fmChip = pair ? html`<span class="chip accentchip">waiting for approval</span>`
     : fm.authed ? html`<span class="chip okchip">✓ paired</span>`
     : fm.paired && fm.reachable ? html`<span class="chip warnchip">token refused</span>`
-    : fm.configured && !fm.reachable ? html`<span class="chip warnchip">unreachable</span>`
+    // UNREACHABLE SEULEMENT APPAIRÉ (2026-12-01) : sans jeton, bridge/golemfm.status() ne sonde pas golem.fm (rien ne
+    // part) et rend reachable:false — chaque installation neuve disait « unreachable, check the Internet connection »
+    : fm.paired && !fm.reachable ? html`<span class="chip warnchip">unreachable</span>`
     : html`<span class="chip">not paired</span>`;
   const f = fac || {}, dl = f.download || {};
   const running = dl.phase === 'running';
@@ -179,7 +181,7 @@ function ConnectLive({ open }) {
           <div class="row"><button class="btn primary" disabled=${busy === 'pair'} onClick=${pairStart}>${busy === 'pair' ? '⏳ asking golem.fm…' : fm.paired ? '↻ Pair this golem again' : 'Pair this golem'}</button></div>
           <p class="muted small">You sign in (or sign up) on golem.fm in your browser — golem never sees your password.</p>
           ${fm.paired && fm.reachable ? html`<p class="warn small">The saved token was refused (revoked?) — pair again.</p>` : ''}
-          ${fm.configured && !fm.reachable ? html`<p class="warn small">golem.fm does not answer at ${srv.host} — check the Internet connection, then ↻.</p>` : ''}
+          ${fm.paired && !fm.reachable ? html`<p class="warn small">golem.fm does not answer at ${srv.host} — check the Internet connection, then ↻.</p>` : ''}
           ${fm.error ? html`<p class="warn small">${fm.error}</p>` : ''}`}
         ${fmMsg ? html`<p class="bad small">${fmMsg}</p>` : ''}
       </div>
@@ -367,7 +369,7 @@ function InstallRun({ st, uac, U, starting, onStart, onRetryItem, onStop, onRepo
       : fresh ? html`<h1>Install <small>${st.dir}</small></h1>` : html`<h1>Installing <small>${st.dir}</small></h1>`}
     ${fresh && uac ? html`<div class="card">${U.permission
       ? html`<p>${U.permission[0]}</p><p class="muted">${U.permission[1]}</p>`
-      : html`<p>Installing needs <b>Windows' permission, once</b>: a Windows prompt asks you to allow the setup to install the Visual C++ runtime, Reaper and the plugins golem plays (NAM, AVL Drumkits, Vitalium) in Program Files, and one firewall rule so Reaper accepts nothing from the network. Approve it when it appears — it may blink in the taskbar.</p>
+      : html`<p>Installing needs <b>Windows' permission, once</b>: a Windows prompt asks you to allow the setup to install the Visual C++ runtime, Reaper and the plugins golem plays (NAM, AVL Drumkits, Vitalium) in Program Files, and two firewall rules so Reaper and the Golem Engine accept nothing from the network. Approve it when it appears — it may blink in the taskbar.</p>
         <p class="muted">That is the only part that runs as administrator. golem itself is copied to your folder and always runs as you; no password is asked or kept.</p>`}</div>` : ''}
     ${fresh ? html`<div class="eta"><b>${I.total_est ? cap(about(I.total_est)) : 'Ready'}</b>
         <span class="muted">${I.total_est ? 'for everything below · you can use the computer meanwhile' : 'each step below shows its time'}</span>

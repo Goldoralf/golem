@@ -55,8 +55,26 @@ def test_pas_de_remontee_tant_que_le_veilleur_lua_n_a_pas_demarre(monkeypatch, f
     assert _remount(monkeypatch, [222], watch_ready=False) == []
 
 
-def test_sans_preset_en_cours_rien_a_remonter(monkeypatch, fast):
-    assert _remount(monkeypatch, [222], preset=None) == []
+def test_sans_preset_en_cours_l_accueil_part(monkeypatch, fast):
+    """Le moteur est arrivé trop tard pour le démarrage puis a été relancé (VM Windows neuve, 2026-12-01) : rien à
+    remonter, mais le démarrage n'a jamais eu lieu — on le fait (l'écran restait sur « bank 00 is still loading »)."""
+    booted = []
+
+    async def boot():
+        booted.append(1)
+    monkeypatch.setattr(recall, "boot_recall", boot)
+    monkeypatch.setattr(recall, "boot_recall_running", lambda: False)
+    assert _remount(monkeypatch, [222], preset=None) == [] and booted == [1]
+
+
+def test_sans_preset_mais_le_demarrage_attend_encore_rien_ne_part(monkeypatch, fast):
+    booted = []
+
+    async def boot():
+        booted.append(1)
+    monkeypatch.setattr(recall, "boot_recall", boot)
+    monkeypatch.setattr(recall, "boot_recall_running", lambda: True)
+    assert _remount(monkeypatch, [222], preset=None) == [] and booted == []
 
 
 def test_le_veilleur_se_reconnait_a_sa_ligne_de_demarrage(monkeypatch, tmp_path):

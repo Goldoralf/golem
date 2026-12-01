@@ -55,7 +55,7 @@ def phases(S):
     gb = f"about {mb / 1024:.1f} GB" if mb >= 1024 else f"about {mb} MB"
     return [
         {"id": "source", "step": "source", "label": "Copy golem to its folder", "est": 5},
-        {"id": "system", "step": "system", "label": "macOS permission, then REAPER's plugins", "est": 105, "learn": False},
+        {"id": "system", "step": "system", "label": "macOS permission, then the plugins", "est": 105, "learn": False},
         {"id": "bridge", "step": "bridge", "label": "golem itself", "est": 60},
         {"id": "sounds", "step": "sounds", "label": f"Sounds — {gb}" if mb else "Sounds", "est": round(mb / SOUNDS_MB_S),
          "learn": False},
@@ -116,7 +116,7 @@ def ui():
             ["", "Settings ▸ Calibration", ": the pedalboard and your MIDI pedals (CoreMIDI sees class-compliant devices without a driver)."],
             ["warn", "A2 amp captures", " don't play on macOS yet: the official NAM plugin cannot read that format. golem marks those blocks and offers a non-A2 capture."],
         ],
-        "first_run": "golem starts when you close the installer below. The first start takes a minute or two (Reaper scans your plugins). Until Reaper is licensed, it shows its evaluation window at every start — close it; golem keeps running behind it. macOS may ask once whether Python may control « System Events » (to hide Reaper): allow it.",
+        "first_run": "golem starts when you close the installer below. The first start takes a minute or two. When golem plays on REAPER: until REAPER is licensed, it shows its evaluation window at every start — close it; golem keeps running behind it. macOS may ask once whether Python may control « System Events » (to hide Reaper): allow it.",
         "done_note": "Only Reaper (in /Applications) and the plugins golem plays (NAM, AVL Drumkits, sfizz, Vitalium, in /Library/Audio/Plug-Ins) were installed with administrator rights. golem itself runs as you, in its folder.",
         "vital": True,
         "vital_installer": "macOS installer",

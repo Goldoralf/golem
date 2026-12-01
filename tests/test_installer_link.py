@@ -164,3 +164,15 @@ def test_linux_n_affiche_plus_l_app_dans_un_cadre():
     # la page ne parle qu'à son serveur : aucun fetch vers :8770 (le seul :8770 restant = l'adresse affichée/ouverte à la fin)
     assert "fetch('http" not in js and 'fetch("http' not in js
     assert "ConnectLive" in js and "/api/link" in js
+
+
+def test_golemfm_non_appaire_n_est_jamais_dit_injoignable():
+    """VM Ubuntu neuve, 2026-12-01 : l'écran Connect disait « unreachable — check the Internet connection » sur chaque
+    installation neuve. Sans jeton, bridge/golemfm.status() ne sonde pas golem.fm (reachable reste false) : la mise en
+    garde ne vaut que pour un golem APPAIRÉ."""
+    js = open(os.path.join(ROOT, "installer", "ui", "installer.js"), encoding="utf-8").read()
+    assert "fm.configured && !fm.reachable" not in js
+    assert js.count("fm.paired && !fm.reachable") == 2
+    src = open(os.path.join(ROOT, "bridge", "golemfm.py"), encoding="utf-8").read()
+    status = src[src.index("def status():"):src.index("\ndef ", src.index("def status():") + 1)]
+    assert "if not token:" in status and status.index("if not token:") < status.index('_req("/api/health"')

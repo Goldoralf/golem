@@ -214,7 +214,52 @@ def install(fetch=None, log=print, dest=None, platform=None):
     return place(data, dest=dest, log=log)
 
 
+# LE PASSAGE DES VST3 À L'INSTALLATION (2026-12-01, docs/windows-test-2026-12-01-setup-exe.md) : le lanceur du moteur
+# (golem/engine/run.py, scan_vst3) lance le scanner d'Ardour sur chaque bundle VST3 neuf AVANT de démarrer le moteur.
+# Sur un Windows neuf — ~70 bundles, Defender qui inspecte chaque DLL au premier chargement — 2 min 30 en VM : le
+# premier démarrage de golem passait à attendre un moteur absent. Fait ici, pendant l'installation (le lanceur saute
+# ensuite ce qui est déjà noté), avec le CODE DU MOTEUR INSTALLÉ (pas une copie qui divergerait) : un enfant Python
+# qui importe son run.py — dans une console cachée dont les scanners héritent (sinon une fenêtre par bundle).
+_PRESCAN = """
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("golem_engine_run", sys.argv[1])
+m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+if not all(hasattr(m, f) for f in ("scan_vst3", "engine_env", "vst3_bundles", "vst3_dirs")):
+    print("old"); sys.exit(0)
+env = m.engine_env(m.TOP)
+print("bundles", len(m.vst3_bundles(m.vst3_dirs(env))), flush=True)
+print("scanned", m.scan_vst3(m.TOP, env), flush=True)
+"""
+
+
+def prescan(log=print, d=None, run=None):
+    """Passe les VST3 au scanner du moteur, une fois, maintenant. Rend le nombre de bundles scannés (None : rien à faire
+    ou impossible — dit, jamais fatal : le lanceur le refera au premier démarrage)."""
+    import subprocess
+    d = Path(d) if d else engine_dir()
+    py = d / "golem" / "engine" / "run.py"
+    if not py.is_file():
+        return None
+    log("  checking the VST3 plugins for the Golem Engine (once — it can take a few minutes on a new computer)")
+    flags = {"creationflags": 0x08000000} if sys.platform == "win32" else {}      # CREATE_NO_WINDOW
+    try:
+        r = (run or subprocess.run)([sys.executable, "-c", _PRESCAN, str(py)], capture_output=True, text=True,
+                                    timeout=1800, **flags)
+    except (OSError, subprocess.SubprocessError) as e:
+        log(f"  ⚠ plugin check skipped ({e}) — the Golem Engine does it at its first start")
+        return None
+    out = dict(line.split(" ", 1) for line in (r.stdout or "").splitlines() if " " in line)
+    if r.returncode != 0 or "scanned" not in out:
+        log("  ⚠ plugin check skipped (this Golem Engine does not offer it) — it does it at its first start")
+        return None
+    n = int(out["scanned"])
+    log(f"  ✓ {n} new VST3 plugin(s) checked, of {out.get('bundles', '?')}")
+    return n
+
+
 def main(argv):
+    if "--prescan" in argv:
+        return 0 if prescan() is not None else 1
     if "--check" in argv:
         d = engine_dir()
         ok = (d / RUN).is_file()

@@ -532,6 +532,16 @@ def setup():
             golem_fx.install()
         except Exception as exc:
             print(f"⚠ golem-fx not installed ({exc}) — most effect blocks are unavailable.")
+    # LES VST3 PASSÉS AU SCANNER DU MOTEUR, ICI (2026-12-01) : après golem-fx, Surge et Dexed — tous les VST3 posés. Sans
+    # ça, le premier démarrage de golem les scannait (2 min 30 sur un Windows neuf) pendant que le bridge attendait.
+    # Windows seulement : le lanceur Linux refait un passage complet à chaque démarrage (rien de retenu à préparer).
+    if sys.platform == "win32":
+        step("Golem Engine: checking the plugins")
+        try:
+            from provision import golem_engine
+            golem_engine.prescan()
+        except Exception as exc:
+            print(f"⚠ plugin check skipped ({exc}) — the Golem Engine does it at its first start.")
     for path in install_shortcuts():
         print(f"Shortcut: {path}")
     print(f"golem is ready in {ROOT}.")

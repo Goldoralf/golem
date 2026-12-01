@@ -90,6 +90,14 @@ install line always runs the latest release's installer, it works from v0.7.1 on
 **So that it does not happen again:** the passphrase lives in a password manager, and the private key has a copy off
 the machine — both checked before the first release signed with a new key.
 
+## 5 bis. `golem-setup.exe`: signed with the release key, not code-signed
+
+Since 2026-12-01 each release also carries `golem-setup.exe` (the Windows file to double-click,
+[installer.md](installer.md) §1 bis) and **`golem-setup.exe.sig`**, its signature with the same key and namespace
+(`ssh-keygen -Y sign -n git`, by `tools/build_setup_exe.py --sign`). It is **not** Authenticode-signed (no code-signing
+certificate, maintainer's decision): Windows SmartScreen warns, and nothing on Windows checks the `.sig` by itself —
+it is there for whoever wants to verify, and the bootstrap the file runs still checks the release it downloads (§5).
+
 ## 5. The signed file list — installing without git
 
 A GitHub archive cannot be signed: its bytes are not guaranteed to stay the same. So each release also carries

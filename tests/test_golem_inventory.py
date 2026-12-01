@@ -261,7 +261,10 @@ def test_un_arbre_de_dev_dont_seul_le_veilleur_a_change_n_est_pas_perime(tmp_pat
     assert asked and all(":(exclude)golem" in c for c in asked)
 
 
-def _golem_ctx(tmp_path, *, dirty="", behind="0", since="3", runs=None):
+ASSETS = "SHA256SUMS\nSHA256SUMS.sig\ngolem-setup.exe\ngolem-setup.exe.sig"
+
+
+def _golem_ctx(tmp_path, *, dirty="", behind="0", since="3", runs=None, assets=ASSETS):
     root = tmp_path / "golem"
     (root / "library" / "catalog").mkdir(parents=True, exist_ok=True)
     (root / "library" / "catalog" / "effects.json").write_text('{"catalog_version": 52}')
@@ -270,7 +273,7 @@ def _golem_ctx(tmp_path, *, dirty="", behind="0", since="3", runs=None):
         if cmd[:2] == ["gh", "run"]:
             return json.dumps(runs if runs is not None else [])
         if cmd[:2] == ["gh", "api"]:
-            return "v0.7.5"
+            return assets if "/releases/tags/" in cmd[2] else "v0.7.5"
         if cmd[0] == "git":
             a = cmd[3:]
             if a[:1] == ["status"]:
@@ -305,6 +308,15 @@ def test_ce_qui_demande_d_agir_reste_visible(tmp_path):
     assert e["status"] == "bad"
     running = [{"headSha": "abc123", "name": "CI", "status": "in_progress", "conclusion": ""}]
     assert {r["label"]: r for r in inv.read_golem(_golem_ctx(tmp_path, runs=running))["rows"]}["CI of HEAD"]["status"] == "info"
+
+
+def test_une_release_sans_golem_setup_exe_est_rouge(tmp_path):
+    # 2026-12-01 (docs/installer.md §1 bis) : le bouton Download de golem.fm pointe sur releases/latest/download/golem-setup.exe
+    rows = {r["label"]: r for r in inv.read_golem(_golem_ctx(tmp_path))["rows"]}
+    assert rows["Windows setup"]["status"] == "ok" and "not code-signed" in rows["Windows setup"]["value"]
+    e = inv.read_golem(_golem_ctx(tmp_path, assets="SHA256SUMS\nSHA256SUMS.sig"))
+    row = {r["label"]: r for r in e["rows"]}["Windows setup"]
+    assert row["status"] == "bad" and e["status"] == "bad" and "build_setup_exe.py v0.7.5 --upload" in row["fix"]
 
 
 # ── les deux vues de la page (2026-11-30) ─────────────────────────────────────────────────────────────────────────────

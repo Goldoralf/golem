@@ -19,7 +19,7 @@ implementation.
 | OS | Command | Script |
 |---|---|---|
 | Linux | `curl -fsSL https://raw.githubusercontent.com/Goldoralf/golem/main/provision/bootstrap.sh \| bash`, or `./install-linux.sh` in a clone | `provision/bootstrap.sh` (`install-linux.sh` calls it with `GOLEM_SRC`) |
-| Windows | `irm https://raw.githubusercontent.com/Goldoralf/golem/main/provision/bootstrap.ps1 \| iex`, or double-click `install-windows.cmd` in a clone | `provision/bootstrap.ps1` |
+| Windows | **download and double-click `golem-setup.exe`** from the latest release (§1 bis, not code-signed); or `irm https://raw.githubusercontent.com/Goldoralf/golem/main/provision/bootstrap.ps1 \| iex`; or double-click `install-windows.cmd` in a clone | `provision/bootstrap.ps1` |
 | macOS | double-click `install-macos.command` in a clone | `install-macos.command` |
 
 **Linux** (`bootstrap.sh`, no sudo):
@@ -52,6 +52,40 @@ The Python pin is **copied** into the script (it runs before the repository exis
 **macOS**: finds Python 3.12 or 3.13 (onnxruntime 1.23.2, the bridge's macOS pin, has no wheel for 3.14+), sets `SSL_CERT_FILE=/etc/ssl/cert.pem` (python.org's Python has no
 certificates before "Install Certificates") and opens the installer. From a clone, it installs **in
 place**, as on Windows.
+
+## 1 bis. `golem-setup.exe` — the Windows file to double-click (CODED 2026-12-01, not run on Windows yet)
+
+Decided by the maintainer on 2026-12-01: a musician must be able to install golem without a terminal. Visible
+open-source apps ship one file per OS; golem cannot ship a self-contained app (its install changes the system:
+packages, real-time rights, REAPER, plugins), but it already has a graphical installer — so the file only has to
+**start** it.
+
+- **What it is.** A small console program (`installer/windows-setup/setup.c`, ~70 KB) that carries the
+  `provision/bootstrap.ps1` **of the tag of its release**, embedded at build time — never a script fetched from
+  `main`. It writes it to `%LOCALAPPDATA%\golem-installer\setup-<tag>.ps1`, sets `GOLEM_REF=<tag>` (unless the user set
+  one), runs it with the system's `powershell.exe` (absolute path, `-ExecutionPolicy Bypass` for that process only:
+  the default policy of a desktop Windows refuses every script), waits, deletes the script. Same checks, same
+  screens as the one-line install; nothing administrative before the installer's own UAC screen (`asInvoker`
+  manifest). On a failure the window stays open on the script's messages; `--about` prints the tag and the
+  script's SHA-256 without running anything.
+- **Not code-signed** (maintainer's decision, 2026-12-01): Windows SmartScreen shows "Windows protected your PC" on
+  the first run — *More info* ▸ *Run anyway*. This is said in the README, in the program's own first lines and on
+  golem.fm's download page. Who wants to check the file verifies its **SSH signature** with the release key:
+  `ssh-keygen -Y verify -f provision/release-signers -I golem -n git -s golem-setup.exe.sig < golem-setup.exe`.
+- **Built** by `tools/build_setup_exe.py <tag>`, under Linux, with the MinGW-w64 cross-compiler
+  (`gcc-mingw-w64-x86-64`). The build is **reproducible** (no PE timestamp, no build id, fixed build path): CI builds
+  it twice from HEAD and compares the bytes (job *Windows setup file*, the `.exe` kept 14 days as an artefact).
+- **Published** by `tools/release.sh`, which builds and signs it after `SHA256SUMS` and attaches `golem-setup.exe` and
+  `golem-setup.exe.sig` to the release (it refuses before tagging when the compiler is missing). Stable link, the one
+  golem.fm's Download button uses: `https://github.com/Goldoralf/golem/releases/latest/download/golem-setup.exe`. A
+  release published without it: `tools/build_setup_exe.py vX.Y.Z --upload --sign ~/.ssh/golem_release.pub`. The
+  snapshot's *Windows setup* line is red while the latest release lacks it.
+- **Not built**: a Linux file to double-click (a downloaded `.sh` loses its executable bit, and a `.deb` would run
+  the installer as root: the one line stays), a macOS one (needs an Apple developer account and notarization), the
+  code signature.
+- **Risk to watch**: an unsigned program that starts PowerShell with `Bypass` is what some antivirus heuristics
+  flag. It hides nothing (visible console, no download of its own, version information filled in), but only a run
+  on a real Windows with Defender says it: [windows-test-2026-12-01-setup-exe.md](windows-test-2026-12-01-setup-exe.md).
 
 ## 2. The graphical installer
 

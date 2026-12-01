@@ -72,7 +72,11 @@ For developers, the same steps by hand from a clone, without the screens (both r
 ./provision/install-desktop.sh      # the `golem` command and the desktop icons
 ```
 
-**Windows 10/11** — in PowerShell,
+**Windows 10/11** — download
+[`golem-setup.exe`](https://github.com/Goldoralf/golem/releases/latest/download/golem-setup.exe) from the latest
+release and double-click it. **It is not code-signed**: Windows shows "Windows protected your PC" — click *More info*,
+then *Run anyway*. It runs the same install script as the line below and opens the graphical installer
+([`docs/installer.md`](docs/installer.md) §1 bis says how to check its signature). Or, in PowerShell,
 `irm https://raw.githubusercontent.com/Goldoralf/golem/main/provision/bootstrap.ps1 | iex`, or double-click
 `install-windows.cmd` in a clone.
 

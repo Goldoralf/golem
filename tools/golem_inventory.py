@@ -220,6 +220,16 @@ def read_golem(ctx):
     pub = ctx.sh("gh", "api", f"repos/{GOLEM}/releases/latest", "-q", ".tag_name", net=True)
     rows.append(row("Published", pub and f"{pub} · Latest", "ok" if pub and pub == last else ("na" if not pub else "warn"),
                     note="" if not pub or pub == last else f"the last local tag is {last}"))
+    # LE FICHIER WINDOWS À DOUBLE-CLIQUER (docs/installer.md §1 bis, 2026-12-01) : la dernière release le porte-t-elle ?
+    # golem.fm pointe son bouton Download sur releases/latest/download/golem-setup.exe — absent, le lien est mort.
+    if pub:
+        assets = ctx.sh("gh", "api", f"repos/{GOLEM}/releases/tags/{pub}", "-q", ".assets[].name", net=True)
+        names = set((assets or "").split())
+        has = {"golem-setup.exe", "golem-setup.exe.sig"} <= names
+        rows.append(row("Windows setup", None if assets is None else (f"golem-setup.exe on {pub} · not code-signed" if has
+                        else f"no golem-setup.exe on {pub}"), "na" if assets is None else ("ok" if has else "bad"),
+                        fix="" if has or assets is None
+                        else f"tools/build_setup_exe.py {pub} --upload --sign ~/.ssh/golem_release.pub"))
     cat = (ctx.json(ctx.root / "library" / "catalog" / "effects.json") or {}).get("catalog_version")
     rows.append(row("Catalogue", f"v{cat}" if cat else None, "ok" if cat else "na"))
     return entity("golem", "golem", "the rack · " + GOLEM, rows)

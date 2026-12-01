@@ -58,10 +58,13 @@ which also lands in the notes), and `tools/release.sh` refuses to sign until eve
 13. **Notes in English**, written from `git log vPREVIOUS..HEAD`: every visible change, the versions of golem-fx and
     the Golem Engine, the update path from each older version, the known limits. The maintainer reads them.
 13. The maintainer runs `tools/release.sh vX.Y.Z notes.md` (the key must be in the agent; an agent session cannot sign).
+    It also builds, signs and attaches `golem-setup.exe` (the MinGW-w64 cross-compiler must be installed,
+    [installer.md](installer.md) §1 bis).
 
 ## D. After
 
 14. `git verify-tag`, `releases/latest` = the new tag, `SHA256SUMS.sig` verified against `provision/release-signers`,
+    `golem-setup.exe` and its `.sig` attached,
     and Settings ▸ About on the rack says up to date.
 15. The release is noted (memory of the session, and the doc of anything left for later).
 

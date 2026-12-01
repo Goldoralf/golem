@@ -19,7 +19,9 @@ The rack itself: what is released.
 - **Tool.** `tools/release.py vX.Y.Z` walks every item (resumable: `--status`, `--done ID`, `--skip ID "why"`);
   `tools/release.sh` signs, run by the maintainer.
 - **Check.** `after.verify`: the tag verifies against `provision/release-signers`, `releases/latest` is the new tag,
-  Settings ▸ About says up to date.
+  the release carries `SHA256SUMS`, `golem-setup.exe` and their signatures, Settings ▸ About says up to date. The
+  snapshot's *Windows setup* line is red while the latest release has no `golem-setup.exe`
+  ([installer.md](installer.md) §1 bis); fix: `tools/build_setup_exe.py vX.Y.Z --upload --sign ~/.ssh/golem_release.pub`.
 - **Pitfalls met.**
   - The GNOME keyring agent lists the release key but refuses to sign ("agent refused operation"): use a private
     agent for the release, `eval "$(ssh-agent -s)" && ssh-add ~/.ssh/golem_release && tools/release.py vX.Y.Z --yes

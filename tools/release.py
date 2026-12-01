@@ -29,6 +29,7 @@ import argparse
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -185,6 +186,9 @@ def env_tools(r):
     if rc != 0:
         return fail("gh is not signed in", "gh auth login")
     bits.append("gh signed in")
+    # golem-setup.exe (docs/installer.md §1 bis) se construit à la signature : sans compilateur, release.sh refuse
+    if not shutil.which("x86_64-w64-mingw32-gcc"):
+        return fail("the MinGW-w64 cross-compiler is missing (it builds golem-setup.exe)", "sudo apt install gcc-mingw-w64-x86-64")
     if not keyed:
         # pas bloquant ici : la clé ne sert qu'à la signature, des heures plus tard peut-être
         return warn("gh signed in; the release key is NOT in the agent yet — needed at the signature: ssh-add %s" % key.with_suffix(""))
@@ -491,9 +495,16 @@ def after_verify(r):
     rc, out, _e = r.sh("gh", "api", "repos/%s/releases/latest" % REPO, "-q", ".tag_name")
     if out.strip() != v:
         return fail("releases/latest is %s, not %s" % (out.strip() or "?", v), "gh release edit %s --latest -R %s" % (v, REPO))
+    rc, out, _e = r.sh("gh", "api", "repos/%s/releases/tags/%s" % (REPO, v), "-q", ".assets[].name")
+    names = set(out.split())
+    missing = [n for n in ("SHA256SUMS", "SHA256SUMS.sig", "golem-setup.exe", "golem-setup.exe.sig") if n not in names]
+    if missing:
+        return fail("release %s misses %s" % (v, ", ".join(missing)),
+                    "tools/build_setup_exe.py %s --upload --sign ~/.ssh/golem_release.pub" % v
+                    if "golem-setup.exe" in " ".join(missing) else "tools/release.sh attaches them")
     up = _get(BRIDGE + "/api/system/update?fetch=1", timeout=30) or {}
     seen = "this golem sees %s (%s)" % (up.get("latest"), up.get("status")) if up else "the local bridge did not answer"
-    return ok("tag %s signed, releases/latest = %s, %s" % (v, v, seen))
+    return ok("tag %s signed, releases/latest = %s, golem-setup.exe attached, %s" % (v, v, seen))
 
 
 @step("after.shell", "After", ACTION, "the empty shell of this release, handed to golem.fm")

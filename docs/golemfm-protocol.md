@@ -176,7 +176,7 @@ any network or disk write.
 
 | Action | Lane | Payload (keys) | Effect on the rack | Ack `result` | Handler |
 |---|---|---|---|---|---|
-| `install` | rig | `uid` | reads `GET /api/ext/tones/manifest?trashed=1` (own packs, then `lent[]`), downloads every asset to its `extra.rel` (else `assets/<models\|irs>/golemfm/…`), upserts the tone catalogue; `groove` packs go to `library/grooves/`; `synth/kit/loop/sample` only place files | — | `_install` |
+| `install` | rig | `uid` | reads `GET /api/ext/tones/manifest?trashed=1` (own packs, then `lent[]`), downloads every asset to its `extra.rel` (else `assets/<models\|irs>/golemfm/…`), upserts the tone catalogue; `groove` packs go to `library/grooves/`; `synth/kit/loop/sample` only place files; a store `sampleset` is built into kits, grooves and samples ([store-libraries.md](store-libraries.md), refused during a take); `groovepack`/`beat` refused before any download | `sampleset`: `{kits, grooves, samples, sample_set?, skipped}` | `_install` |
 | `block-status` | rig | `sha`+`role` (patch document) or `preset` | computes each block's state (ready, to download, unavailable, empty); installs nothing | `preset_status` (an `unavailable` block carries `alternatives[]`, [block-status.md](block-status.md) §6) + `caps` + `suggested` | `_block_status` |
 | `remove` | rig | `uid` | refuses if a preset/template uses the tone; else moves it to `assets/.trash/`; absent = ok | — | `_remove` |
 | `recall` | rig | `preset`, `scene?` | recalls the preset (same path as the screen) | — | `_recall` |
@@ -287,7 +287,7 @@ All carry the Bearer token except the two pairing calls.
 | `/api/ext/tones/packs/{uid}` | PUT | tones_sync:_worker | one pack document (only those whose hash changed **for this destination**: the "already pushed" state — packs in `tones-state` `pushed`, presets in `library/catalog/.published.json` — is keyed by server **and** a 12-char sha256 of the pairing token, `tones_sync._dest_key`, FIXED 2026-11-19. A rack re-paired on another account of the same server believed everything sent; now any new pairing re-sends everything once. The first sync to a destination also pushes every bank and setlist (`setlists_seeded`), and an approved pairing starts that sync) |
 | `/api/ext/tones/assets` | POST `?sha256=&filename=` (raw body) | tones_sync:_worker, publish_preset; preview:push_clip | upload a blob (507 = skipped, retried at next sync) |
 | `/api/ext/tones/assets/{sha}` | GET | tones_jobs:_download_raw | download a blob by sha256 |
-| `/api/ext/tones/rig-manifest` | PUT | tones_sync:_worker | `{device, at, packs[], blobs_bytes}` — what is installed |
+| `/api/ext/tones/rig-manifest` | PUT | tones_sync:_worker | `{device, at, packs[], blobs_bytes, store[]}` — what is installed; `store[] = {pack, kits, grooves, samples}` = the store libraries built here, never pushed back as packs ([store-libraries.md](store-libraries.md) §5) |
 | `/api/ext/golem/state` | PUT | tones_sync:_worker | read-only snapshot `{device, presets[], setlists[]}` |
 | `/api/ext/golem/presets` | POST | tones_sync:publish_preset | `{presets: [export envelope]}` (§7) |
 | `/api/ext/golem/patches` | POST | golemfm:push_patches | `{patches[], complete: true}` — whole patch catalogue, debounced 5 s |
@@ -465,7 +465,8 @@ setting: those go through jobs (§3).
     key), `roles {"<input>": label}`, `people {"<input>": person id}` (parallel to `roles`, absent when
     nobody was assigned), `machine_mode` (the mode **id**, e.g. `studio`, never its label), `backing`,
     `standard {id, title, played, bars}`, `looper {active, loops[]}` (union of loops seen active), `drums`,
-    `files[]`.
+    `content[] {kind, id, store {pack, license}}` (store sounds the take's presets use — `[]` none, `null`
+    unreadable, absent before 2026-12-03; [store-libraries.md](store-libraries.md) §6), `files[]`.
   - **`marks[]`** = `{sec, at, kind, value}` with `kind` in a closed set (`monitors._mark_state`):
     `preset` (+ `name`, + `song {slug, title, line}` when played from a setlist line), `scene`, `section`
     (arrangement running), `click` (+ `bpm`). An empty value is never a mark.

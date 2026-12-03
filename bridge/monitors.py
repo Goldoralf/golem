@@ -2024,6 +2024,17 @@ def _active_guitar():
         return None
 
 
+def _store_content(preset_id):
+    """Les objets du store qu'ont joués le preset du REC et ceux rappelés pendant la prise (PERF_MARKS)."""
+    try:
+        from . import store_lib
+        pids = [preset_id] + [m.get("value") for m in PERF_MARKS if isinstance(m, dict) and m.get("kind") == "preset"]
+        return store_lib.take_content(pids)
+    except Exception as e:
+        log_perf.warning(f"take.json : sons du store non lus ({type(e).__name__}: {e})")
+        return None
+
+
 def _write_take_manifest(cur):
     """recordings/perf-<ts>/take.json (multi) ou perf-<ts>.wav.json (mix) : timestamp, mode,
     sources cochées, preset/scène/bpm au moment du stop, fichiers. Base de l'envoi golem.fm
@@ -2152,6 +2163,10 @@ def _take_manifest(cur):
             # relirait avec la table d'aujourd'hui. On grave l'ID du descripteur et le nom du module,
             # jamais la table — elle est versionnée, et la recopier la figerait.
             "drums": _drums_ctx() or None,
+            # LES SONS DU STORE que la prise utilise (docs/store-libraries.md §6) : kit, groove ou sample acheté, et sa
+            # licence — golem.fm refuse d'en PUBLIER les pistes sous « play-record ». [] = vérifié, aucun ; le rack
+            # constate, il ne décide pas
+            "content": _store_content(state.preset_id),
             "files": [],
         }
         if os.path.isdir(target):

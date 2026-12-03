@@ -73,6 +73,14 @@ def _pas_de_serveur(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _pas_le_registre_du_store(monkeypatch, tmp_path_factory):
+    """library/.store.json dit ce que les packs du store ont construit sur CE rack (docs/store-libraries.md) : la synchro,
+    la prise et l'export le lisent. Un test ne lit ni n'écrit celui du rack ; il part d'un registre vide."""
+    from bridge import store_lib
+    monkeypatch.setattr(store_lib, "REG", str(tmp_path_factory.mktemp("store") / ".store.json"))
+
+
+@pytest.fixture(autouse=True)
 def _pas_les_configs_des_blocs_singletons(monkeypatch, tmp_path_factory):
     """Les blocs Rec, Click et Compo sont des SINGLETONS : enregistrer un preset écrit leur config globale
     (store.RECORDER_CFG, CLICK_CFG, COMPO_CFG — chemins figés à l'import, qu'un CONFIG_DIR redirigé ne suit pas).

@@ -213,15 +213,18 @@ def _install(uid):
 # Les genres de Library de golem.fm (`_LIBRARY_KINDS` de golem_tones.py, 2026-12-03 : kit, groove, groovepack,
 # sample, sampleset, beat) qui n'ont PAS de branche ici. Sans cette liste, `_install` les rangeait dans le catalogue
 # des tones, comme un ampli (docs/store-libraries.md §4).
-NOT_TONES = frozenset({"sampleset", "groovepack", "beat"})
+NOT_TONES = frozenset({"groovepack", "beat"})
 
 
 def _install_sampleset(uid, pack):
     """Une bibliothèque de sons achetée sur le store de golem.fm (`local:store-lib-<slug>`, docs/store-libraries.md).
-    Le rack en fabrique lui-même kits, grooves et samples (§3) — lots 2 et 3, pas encore codés. D'ici là : refus net,
-    AVANT de télécharger quoi que ce soit (un pack de kits pèse des centaines de Mo) et sans rien écrire."""
-    raise RuntimeError(f"pack {uid} is a sound library from the golem.fm store: this golem version cannot "
-                       f"install it yet — nothing installed")
+    Le rack en fabrique lui-même kits, grooves et samples (§3, `store_lib.install`). Jamais pendant une prise : la
+    construction mesure des fichiers et écrit des centaines de Mo."""
+    from . import store_lib
+    from .state import state
+    if (getattr(state, "perf", None) or {}).get("recording"):
+        raise RuntimeError(f"pack {uid}: a take is recording — install it after the take")
+    return store_lib.install(uid, pack, _download_raw)
 
 
 def _install_groove(uid, pack, lent_by=None):

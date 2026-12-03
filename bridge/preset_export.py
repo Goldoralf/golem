@@ -241,6 +241,10 @@ def build_export(pid):
     cache = state.setdefault("sha_cache", {})
     packs, blob_map = tones_sync.build_packs(cache)
     tones_sync._save_state(state)                            # le cache sha vaut d'être gardé
+    # UN SON DU STORE NE VOYAGE PAS AVEC UN PRESET PARTAGÉ (docs/store-libraries.md §5) : sa référence oui, ses fichiers
+    # jamais — sinon le .mid d'un groove acheté partait en dépendance chez quelqu'un qui ne l'a pas payé
+    from . import store_lib
+    packs, _n = store_lib.filter_packs(packs, blob_map)
     caps, kits, vitals, samples, grooves = _indexes(packs)
     valid_types, catalog_version = _catalog()
 
@@ -300,6 +304,16 @@ def build_export(pid):
     fc = _foot_context(pid)
     if fc:
         out["foot_context"] = fc
+    # ce qui manque PARCE QUE c'est du store le dit : golem.fm affiche « get it on the store », pas « missing »
+    sto = {(c["kind"], c["id"]): c["store"] for c in store_lib.take_content([pid])}
+    for u in unresolved:
+        for kind, oid in (("groove", os.path.splitext(os.path.basename(str(u.get("groove") or "")))[0]),
+                          ("sample", str(u.get("sample") or "").replace("\\", "/")),
+                          ("kit", str(u.get("kit") or ""))):
+            if (kind, oid) in sto:
+                u.update({"reason": "store", "store": sto[(kind, oid)]})
+    if sto:
+        out["store"] = [{"kind": k, "id": oid, "store": v} for (k, oid), v in sorted(sto.items())]
     if unresolved:
         out["unresolved"] = unresolved
     return out, dep_blobs

@@ -145,6 +145,10 @@ recordings/
 library/sfz/
 # kits téléchargés par « + Add » (URL), extraits avant lecture — un kit installé en est une COPIE
 library/.import/
+# bibliothèques achetées sur le store de golem.fm (docs/store-libraries.md) : leur registre et leurs samples — ce
+# qu'un achat a posé sur CE rack, jamais une recette
+library/.store.json
+assets/samples/store/
 
 # kits DrumGizmo (multi-micros, 2,3 Go le kit — fetch-assets les rapatrie) ; leurs CRÉDITS, eux, sont livrés
 # (CC BY 4.0 : l'attribution doit voyager avec le dépôt — inventaire des contenus, 2026-10-31)

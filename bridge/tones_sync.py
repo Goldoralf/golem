@@ -574,6 +574,11 @@ def _worker():
         packs, n_lent = loans.filter_packs(packs, blob_map)
         if n_lent:
             log.info(f"{n_lent} élément(s) prêté(s) gardé(s) hors de la synchro")
+        # CE QUE LE STORE A CONSTRUIT NE REMONTE PAS NON PLUS (docs/store-libraries.md §5) : golem.fm détient le pack
+        from . import store_lib
+        packs, n_store = store_lib.filter_packs(packs, blob_map)
+        if n_store:
+            log.info(f"{n_store} objet(s) du store gardé(s) hors de la synchro")
 
         changed = [p for p in packs if pushed.get(p["uid"]) != _doc_hash(p)]
         _ST.update(state="packs", msg=f"pushing {len(changed)} pack(s)…",
@@ -601,6 +606,15 @@ def _worker():
             loans.refresh(manifest)
         except Exception as e:
             log.warning(f"registre des prêts non relu : {e}")
+        # un pack du store mis à la corbeille efface ce qu'il a construit ici (docs/store-libraries.md §4) — lu dans le
+        # manifeste AVEC la corbeille, et seulement s'il y a quelque chose du store sur ce rack
+        try:
+            if store_lib.installed():
+                st_t, m_t = _req("GET", "/api/ext/tones/manifest?trashed=1")
+                if st_t == 200:
+                    store_lib.reconcile(m_t)
+        except Exception as e:
+            log.warning(f"corbeille du store non relue : {e}")
         # LES FICHIERS D'USINE NE PARTENT JAMAIS (décision du mainteneur, 2026-11-15) : golem.fm en a UNE copie, prise
         # du dépôt et de la release des démos, servie à tous ; chaque rack qui les renvoyait les faisait voyager 1 000
         # fois. Leur fiche part (golem.fm reconnaît le pack, ses sha256 aussi), leurs octets non.
@@ -634,7 +648,9 @@ def _worker():
 
         blobs_bytes = sum(os.path.getsize(p) for p in blob_map.values())
         rig = {"device": DEVICE, "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-               "packs": [p["uid"] for p in packs], "blobs_bytes": blobs_bytes}
+               "packs": [p["uid"] for p in packs], "blobs_bytes": blobs_bytes,
+               # les bibliothèques du store installées ici (docs/store-libraries.md §5) : le pack, pas ses fichiers
+               "store": store_lib.rig_entries()}
         st, data = _req("PUT", "/api/ext/tones/rig-manifest", body=rig)
         if st != 200:
             raise RuntimeError(f"rig-manifest: {st or 'unreachable'} {data}")

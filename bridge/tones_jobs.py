@@ -179,6 +179,12 @@ def _install(uid):
         raise RuntimeError(f"pack {uid} unknown on golem.fm")
     if pack.get("kind") == "groove":
         return _install_groove(uid, pack, lent_by)
+    if pack.get("kind") == "sampleset":
+        return _install_sampleset(uid, pack)
+    if pack.get("kind") in NOT_TONES:
+        # un genre de Library que ce rack ne sait pas poser : AVANT tout téléchargement, et surtout pas
+        # dans le catalogue des tones plus bas — un pack de grooves n'est pas un ampli
+        raise RuntimeError(f"pack {uid} is a {pack['kind']}, not a sound this golem can place: nothing installed")
     # les fichiers d'un pack se tirent EN PARALLÈLE (audit 2026-09-13, M6) : un pack d'IR à dix
     # fichiers coûtait dix allers-retours en série dans la boucle de jobs, qui bloque tout le reste
     from concurrent.futures import ThreadPoolExecutor
@@ -202,6 +208,20 @@ def _install(uid):
     cat["tones"].append(entry)
     _write_json_atomic(C.CATALOG, cat)                    # déclenche le push debounced
     return f"installed « {entry['amp']} » ({len(files)} file(s))"
+
+
+# Les genres de Library de golem.fm (`_LIBRARY_KINDS` de golem_tones.py, 2026-12-03 : kit, groove, groovepack,
+# sample, sampleset, beat) qui n'ont PAS de branche ici. Sans cette liste, `_install` les rangeait dans le catalogue
+# des tones, comme un ampli (docs/store-libraries.md §4).
+NOT_TONES = frozenset({"sampleset", "groovepack", "beat"})
+
+
+def _install_sampleset(uid, pack):
+    """Une bibliothèque de sons achetée sur le store de golem.fm (`local:store-lib-<slug>`, docs/store-libraries.md).
+    Le rack en fabrique lui-même kits, grooves et samples (§3) — lots 2 et 3, pas encore codés. D'ici là : refus net,
+    AVANT de télécharger quoi que ce soit (un pack de kits pèse des centaines de Mo) et sans rien écrire."""
+    raise RuntimeError(f"pack {uid} is a sound library from the golem.fm store: this golem version cannot "
+                       f"install it yet — nothing installed")
 
 
 def _install_groove(uid, pack, lent_by=None):

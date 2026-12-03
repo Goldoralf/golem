@@ -366,8 +366,69 @@ def _switch(claim):
     return claim.get("switch") or (list(w)[-1] if w else None)
 
 
+# ── CE QU'UNE RECETTE A LE DROIT DE NOMMER (audit 2026-12-03, lot A, R1) ──────────────────────────────────────
+# Une recette PARTAGÉE vient de golem.fm, donc d'un autre rack. Mesuré le 2026-12-03 : un `id` de partie
+# « /home/…/.config/evil » passait check_draft, et la capture en faisait son dossier de travail (pathlib : un absolu
+# REMPLACE la base) ; `block` devenait le type d'un bloc du preset, les libellés n'avaient pas de taille.
+CLAIM_ID = re.compile(r"^[A-Za-z0-9_-][A-Za-z0-9_.-]{0,39}$")
+PART_BLOCKS = ("amp", "amp-nam", "cab", "pedal-nam", "preamp-nam", "comp-nam", "ir-fx")   # app/designer-model.js MODEL_GEARS
+GEARS = ("amp-cab", "amp", "cab", "pedal", "outboard")
+TEXT_MAX = {"label": 60, "show": 60, "where": 60, "kind": 32, "why": 500}
+
+
+def _shape_errors(draft):
+    """La FORME d'un brouillon, avant d'en lire une valeur : objets là où il en faut, listes d'objets, textes bornés,
+    ids sûrs, natures connues. Rend [erreurs] — jamais une exception sur un brouillon hostile."""
+    if not isinstance(draft, dict):
+        return ["the recipe is not an object"]
+    full = draft.get("full")
+    if full is not None and not isinstance(full, dict):
+        return ["full: not an object"]
+    split = draft.get("split")
+    if split is not None and not isinstance(split, dict):
+        return ["split: not an object"]
+    errors = []
+    groups = [("full.refuse", (full or {}).get("refuse")), ("full.captured", (full or {}).get("captured")),
+              ("split.parts", (split or {}).get("parts")), ("translate", draft.get("translate"))]
+    for where, lst in groups:
+        if lst is None:
+            continue
+        if not isinstance(lst, list) or not all(isinstance(c, dict) for c in lst):
+            errors.append(f"{where}: not a list of objects")
+            continue
+        for c in lst:
+            cid = c.get("id")
+            if cid is not None and not (isinstance(cid, str) and CLAIM_ID.match(cid)):
+                errors.append(f"{where}: id « {str(cid)[:40]} » is not a short name (letters, digits, - _ .)")
+            for key in ("when", "when_any", "unless", "off", "loss_if"):
+                if c.get(key) is not None and not isinstance(c[key], dict):
+                    errors.append(f"{where}:{str(cid)[:40]}.{key}: not an object")
+            for key, n in TEXT_MAX.items():
+                if c.get(key) is not None and (not isinstance(c[key], str) or len(c[key]) > n):
+                    errors.append(f"{where}:{str(cid)[:40]}.{key}: text of at most {n} characters")
+            if where == "split.parts":
+                if c.get("block") not in PART_BLOCKS:
+                    errors.append(f"split.parts:{str(cid)[:40]}: block « {str(c.get('block'))[:30]} » is not one of "
+                                  + ", ".join(PART_BLOCKS))
+                if c.get("gear") not in GEARS:
+                    errors.append(f"split.parts:{str(cid)[:40]}: gear « {str(c.get('gear'))[:30]} » is not one of "
+                                  + ", ".join(GEARS))
+    if full is not None:
+        if full.get("gear") is not None and full["gear"] not in GEARS:
+            errors.append(f"full: gear « {str(full['gear'])[:30]} » is not one of " + ", ".join(GEARS))
+        if full.get("off") is not None and not isinstance(full["off"], dict):
+            errors.append("full.off: not an object")
+        if full.get("label") is not None and (not isinstance(full["label"], str) or len(full["label"]) > 60):
+            errors.append("full.label: text of at most 60 characters")
+    return errors
+
+
 def check_draft(draft, sht):
-    """Les règles de §5 (sinon `invalid`) : noms et valeurs présents dans la fiche, ids uniques, why/confidence."""
+    """Les règles de §5 (sinon `invalid`) : la forme d'abord (R1), puis noms et valeurs présents dans la fiche, ids
+    uniques, why/confidence."""
+    shape = _shape_errors(draft)
+    if shape:
+        return shape
     names = {p["name"]: p for p in sht["params"]}
     steps = {n: sht["steps"].get(str(p["i"])) for n, p in names.items()}
     errors, ids = [], set()
@@ -813,7 +874,13 @@ def validate(plugin, edits=None):
                                    "plugin_version": doc.get("plugin_version"), "recipe": doc["draft"],
                                    "verification": doc.get("verification"), "edits": doc["edits"],
                                    "validated_at": doc["validated_at"]})
-    return _save(plugin, shared_status=st, shared_error=None if st in (200, 201) else (body or {}).get("error"))
+    err = None if st in (200, 201) else (body or {}).get("error")
+    if st == 409 and (body or {}).get("code") == "recipe_exists":
+        # golem.fm (audit 2026-12-03, lot A) : une recette VALIDÉE d'un autre compte n'est plus remplacée. La nôtre sert
+        # toujours sur ce rack ; si notre mesure la contredit, c'est `report` (§8) qui la remet en vérification.
+        err = ("golem.fm already shares another validated recipe for this plugin — yours still works on this golem; "
+               "if your measures disagree with it, it gets reported and checked again")
+    return _save(plugin, shared_status=st, shared_error=err)
 
 
 def report(plugin, rejected):

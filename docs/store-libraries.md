@@ -87,7 +87,7 @@ between the layers. Round robins of the same layer become `seq_length` / `seq_po
 | `nature` | becomes | where | how |
 |---|---|---|---|
 | `kit` | one rack kit per `kit` name, `engine: "sfz"`, id `drums-store-<slug>-<kit>` | `library/sfz/store-<slug>-<kit>/` | The rack writes `kit.sfz` from the files (§2.2–2.3), already in General MIDI (`store_lib.write_kit_sfz`, the same slot rule as the SFZ import: `kit_import._gm_moves`). A piece also fills the GM slots it can stand in for (`GM_FALLBACK`). It needs no `kit-gm.sfz` and no safety net. The kit file carries `notes`, `notes_note`, `gm_rev`, `imported: {from: "store:<uid>", dir, …}` and `store` (§6). Several bases for one piece (`snare a`, `snare b`): the most "acoustic" keeps the piece (`_variant_score`), the others go to free notes and are named. |
-| `kit` + a `.sfz` written by the creator in the same folder | the same kit, from the creator's SFZ | same | The existing SFZ import (drums-kit.md §8, `kit_import.read` / `install`), GM rewrite included. The creator's SFZ wins over §2.2–2.3. |
+| `kit` + a `.sfz` written by the creator in the same folder | the same kit, from the creator's SFZ | same | The existing SFZ import (drums-kit.md §8, `kit_import.read` / `install`), GM rewrite included. The creator's SFZ wins over §2.2–2.3. An SFZ whose `#include`, `sample=` or `default_path` leaves the pack builds **no** kit: skipped with its reason (security audit 2026-12-03, R2). |
 | `groove` | a rack groove, id from `"<pack title> <file name>"` | `library/grooves/<id>.mid` + the groove index | `grooves.install(name, data, use, pack=<title>, mapping=remap, meta={tempo: bpm, bars, kit, genre})`. The file is GM on channel 10. **An id already taken is never overwritten**: that groove is skipped with its reason (a user's `rock.mid` survives a store `rock.mid`). |
 | `oneshot`, `loop` | samples for the Sample block, plus a sample set `store-<slug>` (`origin: "store"`) | `assets/samples/store/<slug>/` | The sample list walks subfolders, so they show; the aggregated sync pack `local:samples` reads only the folder's root, so they never go back (§5). The pack's order is the cycle order on the foot. |
 | `padkit` (announced by golem.fm 2026-12-03, not sent yet; coded) | a pad kit (`rs5k`) | `library/kits/` + `assets/samples/` | A creator's `.golemkit` (§7) inside the `sampleset`: the same import as the `kit-install` job (`kits.import_kit`). If golem.fm sends it as its own pack `kind: "kit"` instead, `kit-install` already handles it. |
@@ -104,7 +104,7 @@ The existing `install` with the pack's `uid` (`tones_jobs._install`) gets a `sam
 
 1. Download every asset, one after the other, into `library/.import/store-<slug>/` (removed at the end,
    whatever happens). The rack chooses the paths of §3: `extra.rel` is ignored for a `sampleset`, and each
-   component of `path` is cleaned (no `..`, never absolute).
+   component of `path` is cleaned (no `..`, never absolute, at most 100 characters, a Windows reserved name such as `CON` or `NUL.wav` gets a `_` prefix — security audit 2026-12-03, R7); a file whose name or folder the disk refuses is skipped alone.
 2. Build the kits, grooves and samples (§3). The build tolerates partial packs: a file that is
    unreadable, has the wrong rate or is not a valid SMF is skipped with its reason, and the rest goes on.
 3. Ack:

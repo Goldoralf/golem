@@ -43,11 +43,15 @@ points to itself) and DNS rebinding (a page in the rack's browser whose domain r
 - Validate the `Host` header on HTTP and WebSocket: an IP, `localhost`, the machine's name or a
   `.local` name (extra names via `GOLEM_ALLOWED_HOSTS`).
 - Even locally, refuse a foreign `Origin`.
+- Even locally, refuse an `/api/` request a browser marks `Sec-Fetch-Site: cross-site` or `same-site` (security
+  audit 2026-12-03, R4, `_cross_site`): an `<img src="http://localhost:8770/api/…">` on any page sends no `Origin`,
+  and several GETs write a command to REAPER. Exceptions: `PUBLIC_GET`, `OPEN_EXCHANGES`, and a top-level page
+  navigation (`navigate` + `document`, visible to the person). No header (curl, tools, old browsers) = unchanged.
 - Any server-side fetch of a user URL resolves the host and refuses loopback, private and
   link-local addresses, re-checks on every redirect, and caps the size. Do not serve the download
   area statically.
 
-**Code.** `bridge/auth.py` (`host_ok`, `_origin_ok`, `_is_local`), `bridge/kit_import.py`
+**Code.** `bridge/auth.py` (`host_ok`, `_origin_ok`, `_cross_site`, `_is_local`), `bridge/kit_import.py`
 (`_public_host`, `MAX_DOWNLOAD`), `bridge/app.py` (hidden `/library/.…` folders answer 404).
 
 ---

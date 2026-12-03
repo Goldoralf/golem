@@ -918,12 +918,28 @@ def _origin_ok(request):
         return False
 
 
+def _cross_site(request):
+    """Une requête qu'un NAVIGATEUR envoie pour le compte d'un autre site (audit 2026-12-03, lot A, R4). Un
+    `<img src="http://localhost:8770/api/…">` posé sur n'importe quelle page ouverte sur la machine du rack n'envoie
+    pas d'Origin, et le client local est admin : la page déclenchait à l'aveugle les GET qui écrivent une commande à
+    REAPER (/api/vst-host/…), un rescan Wi-Fi, un git fetch. `Sec-Fetch-Site`, posé par le navigateur et qu'une page
+    ne peut pas forger, le dit. Absent (curl, un outil, un vieux navigateur) ou `same-origin`/`none` (l'app, une
+    adresse tapée) : rien ne change. Seule exception : l'ouverture d'une page entière (un lien suivi, visible)."""
+    site = request.headers.get("sec-fetch-site")
+    if not site or site in ("same-origin", "none"):
+        return False
+    return not (request.headers.get("sec-fetch-mode") == "navigate"
+                and request.headers.get("sec-fetch-dest") == "document")
+
+
 def allowed_http(request):
     """Verdict pour une requête HTTP. (request = starlette Request)"""
     method = request.method.upper()
     path = request.url.path
     if not host_ok(request.headers.get("host")):
         return False
+    if path.startswith("/api/") and path not in PUBLIC_GET and path not in OPEN_EXCHANGES and _cross_site(request):
+        return False                          # R4 : aucune requête d'un autre site, même sans Origin, même en local
     if path in OPEN_EXCHANGES:
         return _origin_ok(request)            # l'échange (invitation, code, ticket, transfert) EST l'authentification
     guarded = (method in ("POST", "PUT", "DELETE", "PATCH") or path in SENSITIVE_GET

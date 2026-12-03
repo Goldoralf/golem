@@ -44,7 +44,12 @@ def status():
 
 
 def _log(msg):
-    log.info(f"{msg}")
+    # borné (audit 2026-12-03, R6) : un uid de 10 Mo dans un message d'erreur faisait 10 Mo par ligne de journal,
+    # et 20 lignes gardées en mémoire
+    msg = str(msg)
+    if len(msg) > 500:
+        msg = msg[:500] + "…"
+    log.info(msg)
     _ST["log"] = (_ST["log"] + [msg])[-20:]
 
 
@@ -1400,6 +1405,28 @@ def _inputmap_set(job):
 JOB_ENVELOPE = ("id", "device", "action", "created_at", "created", "payload", "_job", "space")
 
 
+# ── UN JOB REÇU EST UN OBJET (audit 2026-12-03, lot A, R6) ─────────────────────────────────────────────────────
+# Mesuré le 2026-12-03 : une réponse qui n'est pas un objet, un job qui est une chaîne ou un `_job` en liste levaient
+# AVANT tout ack ; le poller dormait 30 s, golem.fm re-proposait le même job, et ceux qui le suivaient n'étaient jamais
+# pris — la file entière bloquée. Et un `_async` glissé dans le payload gardait le job « en cours » pour toujours.
+_RESERVED = ("_async", "_doc")                     # posés par le rack, jamais reçus
+
+
+def _clean_job(j):
+    """Le job tel que le rack le traite, ou None (sauté, et dit) : un dict, un id str/int court, sans clé réservée."""
+    if not isinstance(j, dict):
+        log.warning(f"job ignoré : pas un objet ({type(j).__name__})")
+        return None
+    jid = job_id(j)
+    if isinstance(jid, bool) or not isinstance(jid, (str, int)) or len(str(jid)) > 128:
+        log.warning(f"job ignoré : id illisible ({str(jid)[:40]!r})")
+        return None
+    j = {k: v for k, v in j.items() if k not in _RESERVED}
+    if not isinstance(j.get("action"), str):          # une action en liste ferait lever _HANDLERS.get hors de l'ack
+        j["action"] = str(j.get("action"))[:64]       # → « unknown action », acquittée en erreur
+    return j
+
+
 def job_id(j):
     """L'id du JOB (pour l'ack, la progression, « en cours »). golem.fm aplatit le payload APRÈS l'enveloppe :
     un payload qui porte `id` (song-install, golem-upload, standards, Vocals…) ÉCRASE celui du job, et l'ack
@@ -2035,7 +2062,11 @@ def process(wait=0):
         # fait que DISPATCHER (et se souvenir de ce qui est en cours : golem.fm re-propose un job tant
         # qu'il n'est pas acquitté — sans ce registre, on le lancerait deux fois).
         dispatched = 0
-        for j in res.get("jobs", []):
+        jobs = res.get("jobs") if isinstance(res, dict) else None
+        for j in jobs if isinstance(jobs, list) else []:
+            j = _clean_job(j)
+            if j is None:
+                continue
             jid = job_id(j)
             with _inflight_lock:
                 if jid in _inflight:

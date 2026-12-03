@@ -143,7 +143,9 @@ for an imported kit.
   (`tones_jobs._kit_install`, a `.golemkit`), edited and deleted on screen, and exchanged offline
   as `.golemkit` (zip = `kit.json` with `golemkit: 1` + `samples/`): `GET /api/kit/{id}/export`,
   `POST /api/kit/import` (`kits.export_kit` / `import_kit`; samples never overwritten, id suffixed
-  on collision). `save_kit` refuses a drum engine from a screen.
+  on collision). `save_kit` refuses a drum engine from a screen. A `.golemkit` is **capped** (security audit
+  2026-12-03, R3): at most 256 entries, `kit.json` ≤ 256 KB, each sample ≤ 64 MB and 256 MB in all, counted while
+  decompressing (`kits.GOLEMKIT_MAX_*`, `_zip_read`); a refused kit leaves no sample behind.
 - **Grooves** (`.mid` for the drum machine) are content too: `POST /api/groove/import`.
 
 `kits.availability(kit)` says whether a drum kit can sound on **this** machine (files present,
@@ -385,6 +387,13 @@ Some constructs are not rewritten, because the copy would not be faithful:
 - `note_offset` / `octave_offset`;
 - `<curve>` / `<effect>` sections;
 - a missing `#include`.
+
+**A kit reads only its own folder** (security audit 2026-12-03, lot A, R2 — `kit_import.sfz_outside`). A `.sfz` whose
+`#include`, `sample=` or `default_path` resolves outside the kit's folder (absolute path, drive letter, `../` that
+leaves it, a symlink pointing out) is **refused**: `read()` answers `ok: false`, `install()` checks the `.sfz` picked
+among `sfz_choices` the same way, and a store pack's kit is not built (store-libraries.md). The GM copy reads
+`#include` only inside the kit's root (the first folder under `library/sfz/` or `library/drumkits/`). A sample
+generator (`sample=*sine`) is not a file. DrumGizmo instrument files are not checked yet.
 
 When the import meets one of these, the kit keeps its original `.sfz` and its own `notes`. The
 reason goes into `notes_note` ("kept its own note map (…)"), and the safety net below translates

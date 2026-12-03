@@ -133,6 +133,12 @@ _job?, space?}` — the payload keys sit beside the envelope keys (`JOB_ENVELOPE
 ack/progress is `_job` when present, else `id` (`job_id()`): a payload that carries its own `id`
 overwrites the envelope's, so golem.fm must send `_job` for such actions.
 
+**What the rack accepts** (security audit 2026-12-03, lot A, R6 — `tones_jobs._clean_job`): an answer that is not an
+object, or whose `jobs` is not a list, counts as an empty queue. A job that is not an object, or whose id is not a string
+or integer of at most 128 characters, is **skipped and logged, never acked** (there is no id to ack); the jobs after it
+run. `_async` and `_doc` are the rack's own keys and are dropped from a received job. An `action` that is not a string
+becomes an unknown action, acked as an error. Job log lines are cut at 500 characters (the ack's `error` already was).
+
 **Two lanes, chosen by NAME PREFIX.**
 
 > **An action whose name starts with `take-`, `setlist-` or `push-catalog` runs on the `sync` lane;

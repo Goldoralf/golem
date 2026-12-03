@@ -563,6 +563,81 @@ def _sfz_expand(text, reader, depth=0, defines=None):
     return "\n".join(out)
 
 
+# ── UN KIT NE LIT QUE SON DOSSIER (audit 2026-12-03, lot A, R2) ──────────────────────────────────────────────────
+# Un .sfz venu d'ailleurs (le store de golem.fm, une URL) est écrit par un TIERS. Mesuré le 2026-12-03 : un
+# `#include "/chemin/absolu"` ou `"../../x"` était lu et son contenu RECOPIÉ dans kit-gm.sfz ; un `sample=../../..`
+# restait tel quel, et sfizz l'aurait joué — puis `groove-render` envoie le clip rendu à golem.fm. Désormais un
+# #include ne se lit que DANS la racine du kit, et un kit dont un échantillon ou un default_path en sort est refusé.
+def _inside(root, path):
+    r, p = os.path.realpath(root), os.path.realpath(path)
+    return p == r or p.startswith(r + os.sep)
+
+
+def _kit_root(path):
+    """La racine du kit qui contient `path` : le premier dossier sous library/sfz/ ou library/drumkits/ ; ailleurs
+    (un dossier choisi, pas encore copié), le dossier du fichier."""
+    p = os.path.abspath(path)
+    for base in (_dest_root("sfz"), _dest_root("drumgizmo")):
+        b = os.path.abspath(base)
+        if p.startswith(b + os.sep):
+            return os.path.join(b, os.path.relpath(p, b).split(os.sep)[0])
+    return os.path.dirname(p)
+
+
+def _confined_reader(folder, root):
+    """Le lecteur d'#include d'un .sfz : relatif au dossier du fichier, jamais hors de `root` (OSError sinon)."""
+    def reader(inc):
+        p = os.path.join(folder, str(inc).replace("\\", "/"))
+        if not _inside(root, p):
+            raise OSError(f"#include outside the kit: {str(inc)[:80]}")
+        with open(p, "r", encoding="utf-8", errors="replace") as f:
+            return f.read()
+    return reader
+
+
+def sfz_outside(sfz_path, root=None):
+    """Ce qu'un .sfz référence HORS de la racine du kit (`root`, défaut : son dossier) : [« #include x » |
+    « sample=x » | « default_path=x »], vide si tout reste dedans. Un générateur (`sample=*sine`) n'est pas un fichier."""
+    folder = os.path.dirname(os.path.abspath(sfz_path))
+    root = root or folder
+    bad = []
+
+    def reader(inc):
+        p = os.path.join(folder, str(inc).replace("\\", "/"))
+        if not _inside(root, p):
+            bad.append(f"#include {str(inc)[:80]}")
+            return ""
+        try:
+            with open(p, "r", encoding="utf-8", errors="replace") as f:
+                return f.read()
+        except OSError:
+            return ""                                    # un include absent ne lit rien hors du kit
+    with open(sfz_path, "r", encoding="utf-8", errors="replace") as f:
+        raw = f.read()
+    try:
+        text = _sfz_expand(raw, reader)
+    except _SfzNotGm as e:                               # trop profond : on ne sait pas ce qu'il lirait
+        return bad + [str(e)]
+    text = _SFZ_HDR.sub("\n", text)
+    keys = list(_SFZ_OPC.finditer(text))
+    samples, dpaths = [], [""]
+    for i, k in enumerate(keys):
+        v = text[k.end():keys[i + 1].start() if i + 1 < len(keys) else len(text)].strip().replace("\\", "/")
+        name = k.group(1).lower()
+        if name == "default_path":
+            if os.path.isabs(v) or re.match(r"^[A-Za-z]:", v) or not _inside(root, os.path.join(folder, v)):
+                bad.append(f"default_path={v[:80]}")
+            else:
+                dpaths.append(v)
+        elif name == "sample" and v and not v.startswith("*"):
+            samples.append(v)
+    for s in samples:
+        if os.path.isabs(s) or re.match(r"^[A-Za-z]:", s) or any(
+                not _inside(root, os.path.join(folder, dp, s)) for dp in dpaths):
+            bad.append(f"sample={s[:80]}")
+    return bad
+
+
 def _sfz_key(lvl):
     """`key=N` d'un niveau = lokey=hikey=pitch_keycenter=N (un pitch_keycenter explicite du même niveau l'emporte) :
     déplié niveau par niveau, une région `key=24` sous un <group> `lokey=40 hikey=40` reste bien sur 24."""
@@ -685,9 +760,7 @@ def write_sfz_gm(src_sfz):
     if os.path.basename(src_sfz) == GM_SFZ:
         return {"ok": False, "why": f"the kit's own file is named {GM_SFZ}"}
 
-    def reader(inc):
-        with open(os.path.join(folder, inc.replace("\\", "/")), "r", encoding="utf-8", errors="replace") as f:
-            return f.read()
+    reader = _confined_reader(folder, _kit_root(src_sfz))      # jamais hors du kit (R2)
     try:
         with open(src_sfz, "r", encoding="utf-8", errors="replace") as f:
             text, notes, left = sfz_gm(f.read(), reader)
@@ -900,9 +973,12 @@ def read(path):
                         "drumkit_xml": os.path.basename(kit), "midimap_xml": os.path.basename(mm),
                         "pieces_src": "midimap.xml"})
         else:
-            def reader(inc):
-                with open(os.path.join(folder, inc.replace("\\", "/")), "r", encoding="utf-8", errors="replace") as f:
-                    return f.read()
+            # un kit qui pointe hors de son dossier n'est pas lu plus loin (audit 2026-12-03, R2)
+            out = sfz_outside(sfz, folder)
+            if out:
+                return {"ok": False, "error": "this kit points to files outside its folder ("
+                                              + ", ".join(out[:3]) + ") — golem does not install it"}
+            reader = _confined_reader(folder, folder)
             with open(sfz, "r", encoding="utf-8", errors="replace") as f:
                 regions, default_path = parse_sfz(f.read(), folder, 0, reader)
             table = sfz_note_names(regions)
@@ -1004,6 +1080,10 @@ def install(path, name=None, sfz_file=None):
         r["name"] = str(name).strip()[:60] or r["name"]
     if sfz_file and r.get("sfz_choices") and sfz_file in r["sfz_choices"]:
         r["sfz_file"] = sfz_file
+        # read() n'a vérifié que le PREMIER .sfz : celui qu'on choisit passe la même règle (R2)
+        out = sfz_outside(os.path.join(r["folder"], sfz_file), r["folder"])
+        if out:
+            raise ValueError("this kit points to files outside its folder (" + ", ".join(out[:3]) + ")")
     kid = "drums-" + _safe_id(r["name"])
     dest = os.path.join(_dest_root(r["engine"]), _safe_id(r["name"]))
     if os.path.exists(dest) or _kit_exists(kid):

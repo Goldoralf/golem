@@ -38,8 +38,18 @@ _SAFE = re.compile(r"[^\w\-]+")
 _AUDIO = (".wav", ".flac", ".ogg", ".aif", ".aiff")
 
 
+# Les noms qu'un dossier ou un fichier ne peut pas porter sous Windows, quelle que soit l'extension (audit 2026-12-03,
+# R7 : un pack « CON/NUL.wav » faisait échouer l'install, ou écrivait dans un périphérique).
+_WIN_RESERVED = re.compile(r"^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\.|$)", re.I)
+PART_MAX = 100                                   # un composant de chemin : ENAMETOOLONG au-delà de ~255 octets
+
+
+def _not_reserved(part):
+    return "_" + part if _WIN_RESERVED.match(part) else part
+
+
 def _safe(s, n=48):
-    return _SAFE.sub("-", str(s or "").strip().lower()).strip("-")[:n] or "x"
+    return _not_reserved(_SAFE.sub("-", str(s or "").strip().lower()).strip("-")[:n] or "x")
 
 
 def slug_of(uid):
@@ -205,7 +215,7 @@ def _rel_path(asset):
     """Le chemin d'un asset DANS le pack, nettoyé composant par composant — jamais de « .. », jamais absolu."""
     raw = str(asset.get("path") or asset.get("filename") or asset.get("sha256") or "file").replace("\\", "/")
     parts = [p for p in raw.split("/") if p not in ("", ".", "..")]
-    clean = [re.sub(r"[^\w\-. ]+", "-", p).strip(" .") or "x" for p in parts[-4:]]
+    clean = [_not_reserved(re.sub(r"[^\w\-. ]+", "-", p).strip(" .")[:PART_MAX].strip(" .") or "x") for p in parts[-4:]]
     return os.path.join(*clean) if clean else "file"
 
 
@@ -251,8 +261,15 @@ def _build_kit(uid, pack, kname, items, stage, tag):
            "store": tag}
     sfzs = sorted(it["rel"] for it in items if it["rel"].lower().endswith(".sfz"))
     if sfzs:
+        from .kit_import import sfz_outside
         r = read(dest)
         sfz_file = r.get("sfz_file") or sfzs[0]
+        # le .sfz du CRÉATEUR ne lit et ne joue que les fichiers du pack (audit 2026-12-03, R2) : sinon le kit
+        # n'existe pas — y compris un .sfz rangé plus bas que la racine, que read() ne regarde pas
+        out = sfz_outside(os.path.join(dest, sfz_file), dest)
+        if out:
+            shutil.rmtree(dest, ignore_errors=True)
+            raise RuntimeError("the creator's SFZ points outside the pack: " + ", ".join(out[:3]))
         doc.update({"notes": r.get("pieces") or {},
                     "notes_note": f"read in {r.get('pieces_src') or sfz_file} (the creator's SFZ)"
                                   + (" — unrecognised: " + ", ".join((r.get("unknown") or [])[:8]) if r.get("unknown") else "")})
@@ -355,8 +372,8 @@ def install(uid, pack, download):
                 dest = os.path.join(stage, "kits", _safe(kname), inner)
             else:
                 dest = os.path.join(stage, nat, _rel_path(a))
-            os.makedirs(os.path.dirname(dest), exist_ok=True)
-            try:
+            try:                                           # un fichier refusé (nom, disque) saute SEUL (R7)
+                os.makedirs(os.path.dirname(dest), exist_ok=True)
                 download(a["sha256"], dest)
             except Exception as e:                         # un blob qui ne vient pas saute SEUL
                 skipped.append({"file": name, "reason": f"download: {e}"})
@@ -411,7 +428,8 @@ def install(uid, pack, download):
                 skipped.append({"file": name, "reason": f"expected one of {', '.join(kits._EXTS)}"})
                 continue
             os.makedirs(sdir, exist_ok=True)
-            fn = re.sub(r"[^\w\-. ]+", "-", os.path.basename(name)).strip(" .") or a["sha256"][:12]
+            fn = _not_reserved(re.sub(r"[^\w\-. ]+", "-", os.path.basename(name)).strip(" .")[-PART_MAX:].strip(" .")
+                               or a["sha256"][:12])
             out = os.path.join(sdir, fn)
             shutil.copyfile(dest, out)
             built_samples.append({"file": C.rel(out).replace(os.sep, "/"), "name": os.path.splitext(fn)[0]})

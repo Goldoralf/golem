@@ -98,6 +98,12 @@ Rules, checked by `check_draft` (a violation → ack `status: "invalid"` with `e
    `captured`, the switch must be a stepped parameter.
 5. `full.off` only switches off effects **after the amp** that will be translated; anything before the amp that
    moves belongs in `refuse` — golem never switches off for the musician.
+6. **Shape** (security audit 2026-12-03, lot A, R1 — `_shape_errors`, checked first): objects and lists of objects
+   where the format has them; every `id` is a short name (`^[A-Za-z0-9_-][A-Za-z0-9_.-]{0,39}$`: no `/`, never `.`
+   or `..`); `label`/`show`/`where` ≤ 60 characters, `kind` ≤ 32, `why` ≤ 500; a split part's `block` is one of
+   `PART_BLOCKS` (the `MODEL_GEARS` keys of `app/designer-model.js`) and its `gear`, like `full.gear`, one of `GEARS`.
+   A shared recipe comes from another rack: a part `id` is a folder name in the capture, which also refuses a part
+   whose folder would leave the capture's (`plugin_capture`).
 
 ## 5. Verification (`plugin_recipes.verify`)
 
@@ -173,7 +179,10 @@ verification, edits, validated_at}` to golem.fm (`shared_status` keeps the answe
 is used by nobody.
 
 Error codes read from golem.fm answers (`_http` flattens FastAPI's `detail`): `unsupported` (instrument, or a
-pedalboard with reorderable pedals: whole-plugin capture only), `ai_quota`, `ai_off`, `schema`.
+pedalboard with reorderable pedals: whole-plugin capture only), `ai_quota`, `ai_off`, `schema`, and on the share
+`recipe_exists` (409, security audit 2026-12-03: golem.fm no longer lets another account replace a validated shared
+recipe). The local recipe stays `validated` and keeps working here; `shared_error` carries the English sentence (not
+shown by the drawer yet). A shared recipe that this rack's measures reject is still `report`ed (§2).
 
 ## 8. Why the capture itself has no tail warning
 

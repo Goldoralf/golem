@@ -1011,7 +1011,11 @@ def _worker(block, plugin, name, work, mode, epochs):
         parts = _parts(recipe, mode, shown)
         done, chain, trains = [], [], {}
         for n, part in enumerate(parts, 1):
-            pw = work / part["id"]
+            pw = work / str(part["id"])
+            # une partie ne sort JAMAIS du dossier de la capture (audit 2026-12-03, R1 : un id absolu remplaçait
+            # `work`, « ../ » en sortait) — check_draft refuse déjà ces ids, ceci tient pour une recette d'avant
+            if pw.resolve().parent != work.resolve():
+                raise RuntimeError(f"recipe part id {str(part['id'])[:40]!r} is not a folder name")
             pw.mkdir(exist_ok=True)
             step = f" — {part['label']}, {n}/{len(parts)}" if len(parts) > 1 else ""
             if part.get("ir"):

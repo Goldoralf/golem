@@ -85,6 +85,15 @@ def test_valider_rend_la_recette_utilisable_sans_ce_que_la_mesure_a_rejete(rack,
     assert body["edits"] == [{"id": "amp", "label": "Amp (Clean)"}]
 
 
+def test_une_recette_deja_partagee_par_un_autre_reste_validee_ici(rack):
+    # golem.fm (audit 2026-12-03, lot A) : 409 recipe_exists au lieu de remplacer la recette validée d'un autre compte
+    R._save(PLUG, state="to-validate", os="windows", plugin_version="1.1.0.0", draft=DRAFT, verification={"status": "verified"})
+    rack["answers"][("POST", R.API)] = (409, {"code": "recipe_exists"})
+    doc = R.validate(PLUG)
+    assert doc["state"] == "validated" and doc["shared_status"] == 409 and "already shares" in doc["shared_error"]
+    assert R.validated_recipe(PLUG) is not None
+
+
 def test_les_erreurs_de_golem_fm_sont_lues_sous_detail(monkeypatch):
     """La VRAIE forme (FastAPI) : le faux golem.fm du dessus parle comme le rack l'imaginait, pas comme golem.fm
     répond — ce test passe par `_http` lui-même, sur des réponses HTTP brutes."""

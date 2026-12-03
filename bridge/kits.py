@@ -615,21 +615,47 @@ def import_kit(data):
     import io, zipfile
     try:
         zf = zipfile.ZipFile(io.BytesIO(data))
-        doc = json.loads(zf.read("kit.json"))
+        infos = zf.infolist()
+        if len(infos) > GOLEMKIT_MAX_ENTRIES:
+            return {"ok": False, "error": f"not a .golemkit: {len(infos)} files inside (at most {GOLEMKIT_MAX_ENTRIES})"}
+        names = {i.filename: i for i in infos}
+        doc = json.loads(_zip_read(zf, names.get("kit.json"), GOLEMKIT_MAX_JSON))
     except Exception as e:
         return {"ok": False, "error": f"not a .golemkit: {e}"}
-    if doc.get("golemkit") != 1 or not isinstance(doc.get("pads"), list):
+    if not isinstance(doc, dict) or doc.get("golemkit") != 1 or not isinstance(doc.get("pads"), list):
         return {"ok": False, "error": "bad kit.json (magic golemkit==1 required)"}
-    pads = []
+    pads, written, total = [], [], 0
+
+    def fail(err):
+        # un kit refusé ne laisse AUCUN sample derrière lui (audit 2026-12-03 : les pads d'avant restaient orphelins)
+        for rel in written:
+            with __import__("contextlib").suppress(OSError):
+                os.remove(os.path.join(C.ROOT, rel))
+        if written:
+            d = _kinds()
+            for rel in written:
+                d.pop(rel, None)
+            _write_json_atomic(KINDS_FILE, d)
+        return {"ok": False, "error": err}
     for p in doc["pads"][:16]:
+        if not isinstance(p, dict):
+            return fail("bad kit.json: a pad is not an object")
         entry = {"note": p.get("note"), "mode": p.get("mode"), "level": p.get("level"), "sample": ""}
         s = p.get("sample") or ""
         if s:
-            if s not in zf.namelist() or not s.startswith("samples/"):
-                return {"ok": False, "error": f"sample missing in zip: {s}"}
-            r = save_sample(os.path.basename(s), zf.read(s))
+            if not isinstance(s, str) or s not in names or not s.startswith("samples/"):
+                return fail(f"sample missing in zip: {str(s)[:80]}")
+            try:
+                blob = _zip_read(zf, names[s], GOLEMKIT_MAX_SAMPLE)
+            except Exception as e:                       # plafond, CRC faux, zip chiffré ou méthode inconnue
+                return fail(f"{s[:80]}: {e}" if not isinstance(e, ValueError) else str(e))
+            total += len(blob)
+            if total > GOLEMKIT_MAX_TOTAL:
+                return fail(f"kit too large: more than {GOLEMKIT_MAX_TOTAL >> 20} MB of samples")
+            r = save_sample(os.path.basename(s), blob)
             if not r.get("ok"):
-                return r
+                return fail(r.get("error"))
+            written.append(r["file"])
             entry["sample"] = r["file"]
         pads.append(entry)
     kid = _safe_id(doc.get("id") or doc.get("name"))
@@ -638,7 +664,37 @@ def import_kit(data):
         while get_kit(f"{kid}-{i}"):
             i += 1
         kid = f"{kid}-{i}"
-    return save_kit({"id": kid, "name": doc.get("name") or kid, "pads": pads})
+    res = save_kit({"id": kid, "name": str(doc.get("name") or kid)[:60], "pads": pads})
+    return res if res.get("ok") else fail(res.get("error"))
+
+
+# ── LE PLAFOND D'UN .golemkit (audit 2026-12-03, lot A, R3) ─────────────────────────────────────────────────────
+# Un .golemkit arrive de golem.fm (kit-install, une bibliothèque du store) ou d'un fichier déposé. Mesuré le
+# 2026-12-03 : un zip de 0,4 Mo (une entrée de 400 Mo citée par trois pads) écrivait 1,2 Go et prenait 400 Mo de
+# mémoire — une « bombe » de plusieurs Go faisait tomber le bridge. On lit en FLUX, borné, sans croire file_size.
+GOLEMKIT_MAX_ENTRIES = 256
+GOLEMKIT_MAX_JSON = 256 << 10
+GOLEMKIT_MAX_SAMPLE = 64 << 20
+GOLEMKIT_MAX_TOTAL = 256 << 20
+
+
+def _zip_read(zf, info, cap):
+    """Les octets d'une entrée, ValueError au-delà de `cap` — décompressés en flux, jamais d'un bloc."""
+    if info is None:
+        raise ValueError("no kit.json")
+    if info.file_size > cap:
+        raise ValueError(f"{info.filename[:80]}: {_size(info.file_size)} (at most {_size(cap)})")
+    out = bytearray()
+    with zf.open(info) as f:
+        while chunk := f.read(1 << 20):
+            out += chunk
+            if len(out) > cap:                           # file_size MENT dans un zip forgé : on compte ce qui sort
+                raise ValueError(f"{info.filename[:80]}: more than {_size(cap)}")
+    return bytes(out)
+
+
+def _size(n):
+    return f"{n >> 20} MB" if n >= 1 << 20 else f"{n >> 10} KB"
 
 
 def save_sample(name, data, kind="short"):

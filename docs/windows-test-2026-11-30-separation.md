@@ -1,6 +1,6 @@
 # Windows test of the separation program install — handoff note (2026-11-30)
 
-> **Status: TO RUN** — written on the Linux dev box for the agent session that opens on the Windows dev box (golem_3,
+> **Status: RUN 2026-12-04 on the Windows dev box (results at the end) — three bugs found and FIXED the same day.** Was: written on the Linux dev box for the agent session that opens on the Windows dev box (golem_3,
 > the same PC in dual boot). The agent runs the checks below with the user, **fills in the "Results" section at the end
 > of this file** (and nothing else, unless a fix is needed — then say which commit), and the Linux session reads it
 > back. Delete this file once its conclusion is copied into `docs/separation.md` §4.3.
@@ -55,4 +55,48 @@ Proven on Linux only (CPU variant: install 1.6 GB, 169 models listed, one downlo
 
 ## Results
 
-_(to be filled in by the Windows session)_
+Run on 2026-12-04 on the Windows dev box (golem_3, Windows 11 Home 26300, RTX 4070 Laptop, driver 610.62 = CUDA 13.3,
+long paths **enabled** — so the path-length trap could not show here), golem `main` after `cd90ceb3`, bridge restarted.
+Driven through the API and the real screen (headless Chrome, 1024×600). Test excerpt: 40 s mixed from local backing
+stems, removed afterwards with the test engine and the model; the program itself is left installed (3.9 GB).
+
+Three bugs, fixed in the same commit as these results:
+
+- **The NVIDIA variant installed a CPU PyTorch, silently.** With `extra_index: cu128`, pip downloaded
+  `torch-2.15.0-cp312-cp312-win_amd64.whl` (126.7 MB, PyPI): the cu128 index stops at 2.11, PyPI is at 2.15, pip takes
+  the highest version across indexes. The install ended "installed by golem" on the processor. Fix: the variant's
+  `first: {pip: [torch, torchvision], index: {windows: …/cu132}}` installs torch **from the CUDA index alone** before the
+  package (pip then keeps it), and `verify` checks `torch.cuda.is_available()` in the venv — a variant that does not
+  keep its promise now fails with a message instead ([separation.md](separation.md) §4.3). cu132 is today's newest
+  CUDA index carrying 2.15 for Windows; when it lags, `verify` says so.
+- **Cancel did nothing while pip was silent.** `_run` read the output with a blocking `read1`: Cancel (and the
+  timeout) were only seen at pip's next line — minutes during a big download with `--progress-bar off` or during
+  "Installing collected packages". Seen: Cancel pressed during the torch download, the install ran to its end, *then*
+  cancelled and removed the venv. Fix: the output is read in its own thread; test `test_cancel_arrete_un_processus_muet`
+  (fails on the old code: 62 s instead of < 1 s).
+- **The stepper could not get past "Try it"** for a program or an ONNX file: the Name step read `license` (undefined;
+  the state is `licence`) — `ReferenceError` in the console, Next did nothing. In the code since v0.6; on Linux the run
+  stopped at *Try it*. Fix: `app/separation-add.js`.
+
+The checks, after the fixes:
+
+1. **Install, NVIDIA variant** ✓ — 8 min 45 (08:16:34 → 08:25:19), `torch-2.15.0+cu132` (2108 MB) then
+   audio-separator 0.49.1 from PyPI, torch kept; venv **3.9 GB**; ends on *installed by golem* (`managed: true`).
+   In the venv: `torch 2.15.0+cu132`, `cuda.is_available() True` (RTX 4070), onnxruntime-gpu 1.32 with
+   `CUDAExecutionProvider`. No Defender trouble seen.
+2. **Cancel** ✓ (after the fix) — pressed during the silent torch download: `cancelled` in 2 s, no python/pip left,
+   venv and `complete` removed.
+3. **The list** ✓ — 169 models in 4.6 s, groups MDXC 97 · MDX 39 · VR 29 · Demucs 4; search ("karaoke") and the
+   group/Installed chips filter.
+4. **One model** ✓ — `UVR-MDX-NET-Inst_HQ_3.onnx` (66.8 MB) installed in 16 s; Use fills Model and the models folder;
+   *Try it*: 2 files in 11.5 s, guessed Instrumental → other, Vocals → vocals; the log shows CUDA for torch and
+   onnxruntime. Name ▸ Add and test: **passed, 0.70× real time**, residual −24 dB, silence stays silent. The 0.70× is
+   mostly the program's start (~8 s of torch import and model load per run), not the separation. Engine, model and
+   excerpt removed afterwards.
+5. **Detection** — only the golem copy here (no hand-installed audio-separator on this PC): listed *installed by
+   golem*. The two-copies case is not tested.
+6. **Render** ✓ — Program step during the install, the model list, Try it, Name and Test at 1024×600: no page scroll,
+   the list scrolls inside the card, no console error after the fix. Nits: the progress line shows pip's URL-encoded
+   name (`torch-2.15.0%2Bcu132…`); the program field's placeholder is a Unix path (`/path/to/separate-tool`) on Windows.
+
+Also: `pytest tests/test_outstage.py tests/test_cpu_tuning.py` pass here.

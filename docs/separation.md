@@ -161,7 +161,11 @@ executables or `.onnx` only) → *Command* → *Try it* → *Name* → *Test*. O
 
 - **The recipe declares it, as data.** `install: {pip, variants[]}` — the pip package (`{variant}` = the
   variant's id) and the variants: `id`, `label`, `size_gb`, `systems` (absent = all), `when: "nvidia"`
-  (offered only when `nvidia-smi -L` answers), `extra_index` per system. `models: {list, download}` — the
+  (offered only when `nvidia-smi -L` answers), `extra_index` per system, `first: {pip, index}` (packages
+  installed **before**, from that index alone, on the systems it names — torch from PyTorch's CUDA index on
+  Windows: mixed in with PyPI by `extra_index`, pip took PyPI's newer CPU build as soon as the CUDA index lagged,
+  seen 2026-12-04) and `verify: {python, error}` (run with the venv's Python after the install; a non-zero exit
+  fails the install with `error` — the NVIDIA variant checks that PyTorch sees the card). `models: {list, download}` — the
   arguments that make the program print its catalogue as JSON, and those that download one model
   (`{model}`, `{models_dir}`). No code knows a program by its name.
 - **The program** is installed in golem's own folder: `assets/separation/programs/<id>/venv` (a venv of the

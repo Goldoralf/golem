@@ -100,3 +100,40 @@ elif a[0] == "--get":
     assert SI.catalogue("t", program=tool, mdir=mdir)["models"][0]["installed"] is True
     SI.remove_model("t", "m.bin", program=tool, mdir=mdir)
     assert not os.path.exists(os.path.join(mdir, "m.bin"))
+
+
+def test_cancel_arrete_un_processus_muet(tmp_path, monkeypatch):
+    # pip se tait des minutes (gros paquet, « Installing collected packages ») : Cancel doit agir pendant ce silence,
+    # pas à la ligne suivante (Windows 2026-12-04)
+    import threading
+    import time
+    monkeypatch.setattr(S, "WORK_DIR", str(tmp_path))
+    monkeypatch.setattr(SI, "INSTALL_LOG", str(tmp_path / "install.log"))
+    SI._CANCEL.clear()
+    threading.Timer(0.5, SI._CANCEL.set).start()
+    t0 = time.monotonic()
+    try:
+        with pytest.raises(S.Stopped):
+            SI._run([sys.executable, "-c", "import time; print('go', flush=True); time.sleep(60)"], 120)
+    finally:
+        SI._CANCEL.clear()
+    assert time.monotonic() - t0 < 20
+    assert b"go" in (tmp_path / "install.log").read_bytes()
+
+
+def test_variante_gpu_torch_d_abord_puis_verification(tmp_path, monkeypatch):
+    # torch vient de SON index seul, avant le paquet ; une variante qui ne tient pas sa promesse échoue (2026-12-04)
+    _recipe(tmp_path, monkeypatch, install={"pip": ["tool[{variant}]"], "variants": [{
+        "id": "gpu", "first": {"pip": ["torch"], "index": {"windows": "https://idx/cu", "linux": "https://idx/cu"}},
+        "verify": {"python": "check", "error": "no card"}}]})
+    monkeypatch.setattr(SI, "_free_gb", lambda p: 999)
+    monkeypatch.setattr(SI, "_start", lambda kind, rid, target, model=None: target())
+    calls = []
+    monkeypatch.setattr(SI, "_run", lambda argv, timeout, on_line=None: calls.append(argv) or (1 if "check" in argv else 0))
+    SI._JOB.update(phase=None, error=None)
+    SI.install("t", "gpu")
+    pips = [a for a in calls if "pip" in a and "install" in a and "--upgrade" not in a]
+    assert pips[0][-3:] == ["torch", "--index-url", "https://idx/cu"]
+    assert "tool[gpu]" in pips[1] and "--extra-index-url" not in pips[1]
+    assert SI._JOB["phase"] == "failed" and SI._JOB["error"] == "no card"
+    assert not (tmp_path / "programs" / "t" / "complete").exists()

@@ -444,7 +444,7 @@ keep from 1: ${f.keep.join(', ')} — the rest goes to 2</div>`
       ${kind === 'program' ? html`<div class="sw-pre">${preview.join(' ')}</div>
         ${mapped ? html`<small class="muted">outputs: ${Object.entries(map).filter(([, s]) => s).map(([f, s]) => `${f.split('/').pop()} → ${s}`).join(' · ')}</small>` : ''}` : ''}
       <div class="sw-grid"><label>Name</label><input spellcheck="false" placeholder="shown on this screen only" value=${label} onInput=${e => setLabel(e.target.value)} />
-        <label>License</label><input spellcheck="false" placeholder="as you know it — shown here, never checked" value=${license} onInput=${e => setLicence(e.target.value)} /></div>
+        <label>License</label><input spellcheck="false" placeholder="as you know it — shown here, never checked" value=${licence} onInput=${e => setLicence(e.target.value)} /></div>
       <label class="sep-consent"><input type="checkbox" checked=${accepted} onChange=${e => setAccepted(e.target.checked)} />
         <span>I add this engine myself and checked that its license allows my use. golem does not provide, recommend or check third-party engines.</span></label>`;
     nav = html`<button class="chip" onClick=${() => go(kind === 'onnx' ? 'model' : (probe && probe.imported ? 'command' : 'try'))}>← Back</button>

@@ -30,8 +30,18 @@
           "windows"
         ],
         "size_gb": 8,
-        "extra_index": {
-          "windows": "https://download.pytorch.org/whl/cu128"
+        "first": {
+          "pip": [
+            "torch",
+            "torchvision"
+          ],
+          "index": {
+            "windows": "https://download.pytorch.org/whl/cu132"
+          }
+        },
+        "verify": {
+          "python": "import sys, torch; sys.exit(0 if torch.cuda.is_available() else 1)",
+          "error": "PyTorch was installed without the graphics card — try the processor variant"
         }
       },
       {

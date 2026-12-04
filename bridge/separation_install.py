@@ -11,6 +11,7 @@ programmes va dans presets/.separation/install.log, que bridge/diag.py ne lit pa
 import contextlib
 import json
 import os
+import queue
 import re
 import shutil
 import subprocess
@@ -167,6 +168,22 @@ def _run(argv, timeout, on_line=None):
         kw["start_new_session"] = True
         kw["preexec_fn"] = lambda: os.nice(19)
     p = subprocess.Popen(argv, **kw)
+    # la lecture bloque tant que le processus se tait — pip reste muet des minutes (gros paquet sans barre de
+    # progression, « Installing collected packages ») : elle vit dans son propre fil, et la boucle ci-dessous voit
+    # Cancel et le délai même pendant ce silence (Cancel restait sans effet, Windows 2026-12-04)
+    chunks = queue.Queue()
+
+    def pump():
+        rd = p.stdout.read1 if hasattr(p.stdout, "read1") else p.stdout.read
+        with contextlib.suppress(OSError, ValueError):
+            while True:
+                c = rd(4096)
+                if not c:
+                    break
+                chunks.put(c)
+        chunks.put(None)
+
+    threading.Thread(target=pump, daemon=True, name="separation-install-out").start()
     t0 = time.monotonic()
     buf = b""
     with open(INSTALL_LOG, "ab") as lf:
@@ -177,12 +194,12 @@ def _run(argv, timeout, on_line=None):
             if time.monotonic() - t0 > timeout:
                 S._kill_tree(p)
                 raise InstallError("it took too long and was stopped")
-            chunk = p.stdout.read1(4096) if hasattr(p.stdout, "read1") else p.stdout.read(4096)
-            if not chunk:
-                if p.poll() is not None:
-                    break
-                time.sleep(0.2)
+            try:
+                chunk = chunks.get(timeout=0.2)
+            except queue.Empty:
                 continue
+            if chunk is None:
+                break
             lf.write(chunk)
             buf = (buf + chunk)[-8192:]
             parts = re.split(rb"[\r\n]+", buf)
@@ -226,6 +243,19 @@ def install(rid, vid=None):
             py = os.path.join(venv, "Scripts", "python.exe") if os.name == "nt" else os.path.join(venv, "bin", "python")
             _JOB.update(phase="pip", line="updating pip")
             _run([py, "-m", "pip", "install", "--upgrade", "pip"], 600, lambda ln: _JOB.update(line=ln))
+            # « first » : des paquets installés AVANT, depuis LEUR index seul. Mêler un index CUDA à PyPI par
+            # --extra-index-url laisse pip prendre la version la plus haute : le torch CPU de PyPI dès que l'index CUDA
+            # retarde (cu128 s'arrête à 2.11, PyPI en est à 2.15 — Windows 2026-12-04). Le paquet principal le
+            # trouve ensuite installé et le garde.
+            # (seulement là où un index est donné pour ce système : ailleurs PyPI suffit)
+            first = v.get("first") or {}
+            findex = (first.get("index") or {}).get(_system())
+            if first.get("pip") and findex:
+                fargv = [py, "-m", "pip", "install", "--progress-bar", "off", *[str(x) for x in first["pip"]],
+                         "--index-url", findex]
+                _JOB.update(line="downloading — this takes several minutes")
+                if _run(fargv, PIP_TIMEOUT_S, lambda ln: _JOB.update(line=ln)) != 0:
+                    raise InstallError("the installation failed — its log is presets/.separation/install.log")
             pkgs = spec["pip"] if isinstance(spec["pip"], list) else [spec["pip"]]
             argv = [py, "-m", "pip", "install", "--progress-bar", "off", *[str(x).replace("{variant}", vid) for x in pkgs]]
             extra = (v.get("extra_index") or {}).get(_system())
@@ -234,6 +264,13 @@ def install(rid, vid=None):
             _JOB.update(line="downloading — this takes several minutes")
             if _run(argv, PIP_TIMEOUT_S, lambda ln: _JOB.update(line=ln)) != 0:
                 raise InstallError("the installation failed — its log is presets/.separation/install.log")
+            # « verify » : ce que la variante promet (la carte graphique vue par PyTorch), vérifié avec le Python du
+            # venv — sinon la variante NVIDIA s'installe « réussie » et tourne sur le processeur
+            verify = v.get("verify") or {}
+            if verify.get("python"):
+                _JOB.update(phase="check", line="checking that it uses what you chose")
+                if _run([py, "-c", str(verify["python"])], 300) != 0:
+                    raise InstallError(str(verify.get("error") or "the installed program does not use what you chose"))
             with open(os.path.join(root, "complete"), "w", encoding="utf-8") as f:
                 json.dump({"variant": vid, "at": time.strftime("%Y-%m-%dT%H:%M:%S")}, f)
             exe = managed_path(r)

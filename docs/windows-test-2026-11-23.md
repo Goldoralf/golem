@@ -1,6 +1,6 @@
 # Windows live test — handoff note (2026-11-23)
 
-> **Status: TO DO** — written on the Linux dev box for the agent session that opens on the Windows dev box. It says
+> **Status: PARTLY RUN 2026-12-04 on the Windows dev box (results at the end): checks 1, 2, 4, 6 ✓, check 3 warm ✓ — the cold run (after a Windows reboot) and the audible checks are still to do.** Was: written on the Linux dev box for the agent session that opens on the Windows dev box. It says
 > what was found, what is already fixed and pushed, and what has to be checked on real hardware. Delete this file once
 > the test is done and its results are in the docs it points to.
 
@@ -64,3 +64,40 @@ VM, 2026-11-23"). The delay is `GRAVE.secs` (60 s); the piano's cold load took u
 - A file of the engine package has CRLF line endings; the fork has LF. Compare with that in mind.
 - `golem_watch.lua` is at Lua's limit of 200 local variables in its main chunk: a new file-level `local` breaks the
   engine at start (`too many local variables`). Use a global table, as `GRAVE` and the MIDI clock do.
+
+## Results (Windows dev box, 2026-12-04)
+
+golem `main` after `f379ebef`, Golem Engine **9.9-g10** (the installed package, `~/opt/golem-engine`; no dev tree
+`~/golem-engine` on this box) — it carries the watcher fix of check 3 (`GRAVE` in `golem_watch.lua`). Sound card:
+AudioBox ASIO, 512 at 48 kHz. Fixes 1–6 are in releases since v0.7.2; what follows checks them on this machine.
+
+| # | Result |
+|---|---|
+| 1 | ✓ No visible window for `ardour9-lua` (nor any console) after a desktop start and after a switch REAPER → Golem Engine. The log grows in `%TEMP%\golem-engine.log` — **after a fix** (below): it had moved to `D:\tmp`. |
+| 2 | ✓ Dry run (`GOLEM_INSTALLER_DRY=1`, `installer\server.py --open`): `/api/finish` — what "Open golem" calls — closed the installer window (no browser left with `installer-browser` profile) and its server; the golem window stayed. Driven through the API, not a click. |
+| 3 | **Warm only** ✓: Jazz Club → Pop Rock 3 s later → Jazz Club → Funk Rock 3 s later, then Pop Rock → Texas Blues 4 s later: no `restart (crash)`, engine PID unchanged, rig-check green. **The cold run (reboot first) is still to do.** |
+| 4 | ✓ Golem Engine → REAPER in 30 s (Jazz Box remounted, REAPER hidden), REAPER → Golem Engine in 14 s (remounted, rig-check 1/1). On this box the ASIO path runs, not the no-card one. |
+| 5 | Not rerun (nothing to do, per the table). |
+| 6 | ✓ `tools/doctor.py --list` with the Golem Engine: "Resync Golem Engine", "Restart Golem Engine", "Ask Golem Engine to…" — no REAPER. Nit: "Free the sound card" (PipeWire, Linux only) is listed on Windows. |
+
+Two bugs found on the way, fixed in the commit that adds these results:
+
+- **Every golem start restarted the engine for "audio-dead" ~30 s later** (engine log: `restart (desktop start)` then
+  `restart (audio-dead)`, at every start since at least 11-29). The launcher (`provision/desktop.py`) starts the engine
+  with its own `ArdourEngine`; the bridge's stayed at `launched_at = 0`, so the "an engine is starting" guard
+  (`monitors._engine_settling`, made for the iTwo on 11-25) never applied at start: the slow first seconds were taken
+  for a dead stream → card reopened → engine restarted. `ArdourEngine.launched_at` now also reads the date of
+  `presets/.engine.pid`, written by `run.py` at every launch, whoever launched it. After the fix: start done in 35 s,
+  no reopen, no restart.
+- **The engine log went to `D:\tmp\golem-engine.log`.** `RUN_LOG` took `/tmp` when `os.path.isdir("/tmp")` — on Windows
+  that is `\tmp` at the root of the current drive, and audio-separator creates `\tmp\audio-separator-models` there
+  (its default models folder, even for `--list_models`, which ignores `--model_file_dir`). Since the separation test
+  of 2026-12-04 08:25, `%TEMP%\golem-engine.log` no longer grew. Fix: `/tmp` only outside Windows. The `D:\tmp` folder
+  left by that test is to delete by hand.
+
+Still to do, with the musician:
+
+- **Check 3 cold**: reboot Windows, start golem, then recall Jazz Club and another preset within 4 s, and the same with
+  Pop Rock (script: two recalls 3 s apart through `POST /api/recall`). Expected: no `restart (crash)` in the engine log,
+  no "Application Error" for `ardour9-lua.exe` in the Event Viewer.
+- **Heard**: the sound through the AudioBox, a take, the looper.

@@ -146,7 +146,9 @@ def launch_target():
     return backend, dev
 # la session vit DANS golem (sets/, état local comme sets/golem-set.rpp) : rien hors de l'install
 SESSION_DIR = os.environ.get("GOLEM_ENGINE_SESSION", os.path.join(C.ROOT, "sets", "golem-engine"))
-RUN_LOG = os.environ.get("GOLEM_ENGINE_LOG") or os.path.join("/tmp" if os.path.isdir("/tmp") else __import__("tempfile").gettempdir(),
+# Windows : jamais « /tmp » — c'est \tmp à la racine du lecteur COURANT, qu'un programme tiers peut créer (audio-separator
+# y pose ses modèles par défaut) ; le journal partait alors dans D:\tmp, %TEMP%\golem-engine.log restait figé (2026-12-04)
+RUN_LOG = os.environ.get("GOLEM_ENGINE_LOG") or os.path.join("/tmp" if os.name != "nt" and os.path.isdir("/tmp") else __import__("tempfile").gettempdir(),
                                                            "golem-engine.log")
 
 # retour demandé à la surface : boutons (mute) + niveaux + vumètre en dB (bits 0, 1, 7 de /set_surface/feedback)
@@ -576,6 +578,24 @@ class ArdourEngine(EngineAdapter):
         self._ranges = {}            # (track, fx, param) -> (lower, upper, logarithmic)
         self._said_range = set()
         self._looper_addr = {}
+        self._launched_at = 0.0
+
+    # QUAND LE MOTEUR A DÉMARRÉ, quel que soit le process qui l'a lancé (2026-12-04). Au démarrage de golem c'est le
+    # LANCEUR (provision/desktop.py, son propre ArdourEngine) qui démarre le moteur : l'objet du bridge restait à 0, le
+    # garde-fou « un moteur démarre » (monitors._engine_settling) ne jouait pas, et chaque démarrage sous Windows était
+    # suivi d'une réouverture de la carte puis d'un redémarrage « audio-dead ». Le PID écrit par run.py au lancement
+    # date ce démarrage pour tout le monde.
+    @property
+    def launched_at(self):
+        try:
+            seen = os.path.getmtime(pid_file())
+        except OSError:
+            seen = 0.0
+        return max(self._launched_at, seen)
+
+    @launched_at.setter
+    def launched_at(self, t):
+        self._launched_at = t
 
     # ── commandes : le slot de toujours ──────────────────────────────────────────────────
     def _send(self, cmd):

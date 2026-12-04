@@ -60,3 +60,21 @@ def test_reaper_restarts_without_an_asio_driver_as_golem_desktop_starts_it(monke
     monkeypatch.setattr(desktop, "launch_reaper", lambda args, **k: seen.update(args=args))
     out = R.ReaperEngine().restart("switch")
     assert out["ok"] and seen["args"] == ["reaper.exe", "-nosplash", "-new"]
+
+
+def test_un_moteur_lance_par_le_lanceur_est_date_par_son_pid(tmp_path, monkeypatch):
+    # 2026-12-04 : au démarrage, le LANCEUR démarre le moteur avec son propre ArdourEngine — celui du bridge restait à 0,
+    # le garde-fou « un moteur démarre » ne jouait pas, et chaque démarrage finissait en redémarrage « audio-dead »
+    import os
+    import time
+    from bridge import config as C
+    from bridge.engine.ardour import ArdourEngine
+    monkeypatch.setattr(C, "PRESETS_DIR", str(tmp_path))
+    eng = ArdourEngine()
+    assert eng.launched_at == 0
+    (tmp_path / ".engine.pid").write_text("123\n")
+    assert time.time() - eng.launched_at < 5
+    old = time.time() - 3600
+    os.utime(tmp_path / ".engine.pid", (old, old))
+    eng.launched_at = time.time() - 10                       # un restart du bridge, plus récent : il l'emporte
+    assert 9 < time.time() - eng.launched_at < 12

@@ -1,6 +1,6 @@
 # Windows live test — handoff note (2026-11-23)
 
-> **Status: PARTLY RUN 2026-12-04 on the Windows dev box (results at the end): checks 1, 2, 3 (warm and cold), 4, 6 ✓ — the audible checks are still to do.** Was: written on the Linux dev box for the agent session that opens on the Windows dev box. It says
+> **Status: RUN 2026-12-04 on the Windows dev box (results at the end): checks 1, 2, 3 (warm and cold), 4, 6 ✓, heard ✓ (sound through the AudioBox, a take, the looper, the foot controller) — three bugs fixed on the way.** Was: written on the Linux dev box for the agent session that opens on the Windows dev box. It says
 > what was found, what is already fixed and pushed, and what has to be checked on real hardware. Delete this file once
 > the test is done and its results are in the docs it points to.
 
@@ -105,6 +105,5 @@ A third bug, seen at the cold start:
   After the fix: `prises DIN : in Volt 276 -> AudioBox iTwo MIDI In, out Volt 276 -> AudioBox iTwo MIDI Out`, then
   `connecté au FCB (AudioBox iTwo MIDI In 0)`.
 
-Still to do, with the musician:
-
-- **Heard**: the sound through the AudioBox, a take, the looper.
+Heard, with the musician (2026-12-04): ✓ the sound through the AudioBox ASIO, a take, the looper, and the foot
+controller on the iTwo's MIDI IN after the fix above.

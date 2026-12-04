@@ -1,7 +1,7 @@
 # Windows test of `golem-setup.exe` — handoff note (2026-12-01)
 
 > **Status: RUN 2026-12-01 in a VM (results at the end) — the file works; the first start on Windows was broken, FIXED
-> the same day (see "The fix" at the end), verified in a fresh VM from the working tree, not yet from a release.** Was: written on the Linux dev box for the agent session that opens on the Windows dev box (golem_3,
+> the same day (see "The fix" at the end), verified in a fresh VM from the working tree, not yet from a release. Round 2 on the Windows dev box 2026-12-04: Edge download and the Windows signature command ✓.** Was: written on the Linux dev box for the agent session that opens on the Windows dev box (golem_3,
 > the same PC in dual boot), or better on a clean Windows 11 VM. The agent runs the checks below with the user,
 > **fills in the "Results" section at the end of this file** (and nothing else, unless a fix is needed — then say
 > which commit), and the Linux session reads it back. Delete this file once its conclusion is copied into
@@ -93,6 +93,23 @@ install session ("Failed to start IOTaskList thread", real-time limits not yet a
 starts it and bank 00 (`factory-guitar-jazz-box`) is built. The Connect screen says golem.fm is "unreachable — check
 the Internet connection" on every unpaired install: `golemfm.status()` never probes without a token, so `reachable`
 is always false there (and golem.fm itself answers `404` on `/api/health`: the public site is static today).
+
+## Round 2 — Windows dev box, 2026-12-04
+
+Windows 11 Home 26300 (real PC), file of the v0.7.5 release (`gh release download`), sha256 `9172aef6…09c1`.
+
+2. ✓ `--about`: `golem setup v0.7.5`, bootstrap 14474 bytes, sha256 `887f3301…6cd` = `git show v0.7.5:provision/bootstrap.ps1`.
+3. ✓ **The signature works on Windows**, with Windows' own OpenSSH (`OpenSSH_for_Windows_9.5p2`), the exact command of
+   check 3 run from a PowerShell in the clone: `Good "git" signature for golem with ED25519 key SHA256:R9hUTiw…tos`,
+   exit 0, 0.4 s. A copy with one bit flipped: `Signature verification failed: incorrect signature`, exit -1, 0.4 s.
+   The hang of round 1 was the VM's remote harness (no console behind stdin), not the command. `installer.md` §1 bis
+   now gives the Windows form (`cmd /c "…"`: PowerShell has no `<`).
+
+1. ✓ **Downloaded with Edge** (the stable `releases/latest/download/golem-setup.exe` link, clicked by the musician):
+   nothing abnormal — no block, Defender left the file in place.
+
+Still open: the whole path from a **release that carries the fix**
+below — v0.7.5 predates it, so it needs the next tag.
 
 ## The fix (2026-12-01)
 

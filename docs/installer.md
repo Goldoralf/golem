@@ -71,7 +71,10 @@ packages, real-time rights, REAPER, plugins), but it already has a graphical ins
 - **Not code-signed** (maintainer's decision, 2026-12-01): Windows SmartScreen shows "Windows protected your PC" on
   the first run — *More info* ▸ *Run anyway*. This is said in the README, in the program's own first lines and on
   golem.fm's download page. Who wants to check the file verifies its **SSH signature** with the release key:
-  `ssh-keygen -Y verify -f provision/release-signers -I golem -n git -s golem-setup.exe.sig < golem-setup.exe`.
+  `ssh-keygen -Y verify -f provision/release-signers -I golem -n git -s golem-setup.exe.sig < golem-setup.exe`
+  (Linux, macOS); on Windows, from a PowerShell in a golem clone (PowerShell has no `<`, `cmd` does):
+  `cmd /c "ssh-keygen -Y verify -f provisionelease-signers -I golem -n git -s golem-setup.exe.sig < golem-setup.exe"`
+  — Windows' own OpenSSH, verified 2026-12-04 (Windows 11, OpenSSH for Windows 9.5p2).
 - **Built** by `tools/build_setup_exe.py <tag>`, under Linux, with the MinGW-w64 cross-compiler
   (`gcc-mingw-w64-x86-64`). The build is **reproducible** (no PE timestamp, no build id, fixed build path): CI builds
   it twice from HEAD and compares the bytes (job *Windows setup file*, the `.exe` kept 14 days as an artefact).

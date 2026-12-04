@@ -89,3 +89,22 @@ def test_native_reader_rebind_and_shared_sysex(monkeypatch):
         reader.stop()
         reader._thread.join(timeout=1)
     assert not reader._thread.is_alive()
+
+
+def test_pedalier_din_suit_la_carte_active_quand_sa_prise_a_disparu(monkeypatch):
+    """2026-12-04 : midi-ports.json resté sur « Volt 276 » après le passage à l'iTwo — le fil du pédalier fait suivre la
+    prise DIN (desktop_midi.follow_card), au plus toutes les 30 s ; jamais pour un pédalier USB."""
+    from bridge import desktop_midi
+    calls = []
+    monkeypatch.setattr(desktop_midi, "follow_card", lambda *a: calls.append(a) or {"in": "AudioBox iTwo MIDI In"})
+    reader = foot.FootReader(lambda *_: None, lambda *_: None)
+    monkeypatch.setitem(foot._DEVICE, "transport", {"kind": "din-soundcard"})
+    assert reader._din_follow_card() is True
+    assert reader._din_follow_card() is False            # 30 s pas écoulées : pas de nouvel inventaire
+    assert len(calls) == 1
+    reader._followed_at = -1e9
+    monkeypatch.setattr(desktop_midi, "follow_card", lambda *a: {"out": "AudioBox iTwo MIDI Out"})
+    assert reader._din_follow_card() is False            # seule la sortie a bougé : rien à rouvrir côté pédalier
+    reader._followed_at = -1e9
+    monkeypatch.setitem(foot._DEVICE, "transport", {"kind": "usb", "port_match": "MC6"})
+    assert reader._din_follow_card() is False

@@ -501,6 +501,28 @@ class FootReader:
         return next(((i, name) for i, name in enumerate(names)
                      if want in name.lower() or desktop_midi.same(name, want)), None)
 
+    _FOLLOW_EVERY_S = 30.0
+
+    def _din_follow_card(self):
+        """Pédalier DIN, prise choisie absente : la passer sur la prise MIDI de la carte ACTIVE (desktop_midi.follow_card).
+        2026-12-04 : la Volt remplacée par l'iTwo AVANT que la bascule fasse suivre les prises (29/11) — midi-ports.json
+        restait sur « Volt 276 », et comme la carte configurée était présente, plus rien ne le corrigeait : pédalier muet
+        à chaque démarrage. Fil du pédalier (jamais la boucle asyncio : l'inventaire PowerShell coûte ~3 s), au plus
+        toutes les 30 s. Rend True si une prise a bougé."""
+        if (_DEVICE.get("transport") or {}).get("kind", "din-soundcard") == "usb":
+            return False
+        now = time.monotonic()
+        if now - getattr(self, "_followed_at", -1e9) < self._FOLLOW_EVERY_S:
+            return False
+        self._followed_at = now
+        try:
+            from . import desktop_midi
+            moved = desktop_midi.follow_card()
+        except Exception as e:
+            log.warning("prise DIN : suivi de la carte impossible (%s)" % e)
+            return False
+        return bool(moved.get("in"))
+
     def _supervise_rtmidi(self):
         """Écoute native avec reconnexion ; le callback MIDI ne fait aucun travail métier."""
         import rtmidi
@@ -520,6 +542,8 @@ class FootReader:
             try:
                 midi_in = rtmidi.MidiIn(native_api(rtmidi), name="golem-foot")
                 hit = self._native_port(midi_in.get_ports())
+                if hit is None and self._din_follow_card():
+                    hit = self._native_port(midi_in.get_ports())
                 if hit is None:
                     if status != "noport":
                         log.warning("port FCB introuvable — réessai auto…")

@@ -355,27 +355,32 @@ try {
             if (-not (Test-Path $vst)) { throw 'NeuralAmpModeler.vst3 missing after install' }
             Say "✓ NeuralAmpModeler VST3 in $(Split-Path $vst)"
         }
-        # ── 0.7.15 bâti par golem (lit les captures A2) : remplace la DLL du 0.7.13 OFFICIEL, rien d'autre — un NAM
-        # que quelqu'un a posé lui-même (autre version, autre build) est laissé tel quel. Témoin : golem-nam-version.txt
+        # ── NAM bâti par golem (lit les captures A2) : remplace la DLL du 0.7.13 OFFICIEL ou celle d'un build golem
+        # PLUS ANCIEN (0.7.15, reconnue à son empreinte), rien d'autre — un NAM que quelqu'un a posé lui-même (autre
+        # version, autre build) est laissé tel quel. Témoin : golem-nam-version.txt
         $dll = Join-Path $vst 'Contents\x86_64-win\NeuralAmpModeler.vst3'
         $mark = Join-Path $vst 'golem-nam-version.txt'
         $have = if (Test-Path $mark) { (Get-Content -Raw $mark).Trim() } else { '' }
+        $dllSha = if (Test-Path $dll) { (Get-FileHash $dll -Algorithm SHA256).Hash.ToLower() } else { '' }
+        $official = $dllSha -and ($dllSha -eq $pins.nam_golem.replaces_sha256)
+        $olderGolem = $dllSha -and (@($pins.nam_golem.upgrades_sha256) -contains $dllSha)
         if ($have -eq $pins.nam_golem.version) {
             Say "→ NeuralAmpModeler $have (golem build) already in place"
-        } elseif ((Test-Path $dll) -and ((Get-FileHash $dll -Algorithm SHA256).Hash.ToLower() -eq $pins.nam_golem.replaces_sha256)) {
+        } elseif ($official -or $olderGolem) {
             Say "▶ NeuralAmpModeler $($pins.nam_golem.version) (golem build — plays A2 captures)"
             $gz = Fetch $pins.nam_golem.url ([IO.Path]::GetFileName($pins.nam_golem.url))
             CheckSha $gz $pins.nam_golem.sha256
             $gx = Join-Path $dl 'NAM-golem'
             if (Test-Path $gx) { Remove-Item -Recurse -Force $gx }
             Expand-Archive $gz -DestinationPath $gx
-            Copy-Item -Force -LiteralPath $dll -Destination (Join-Path $dl 'NeuralAmpModeler-0.7.13.vst3')   # l'ancienne DLL, gardée
+            # l'ancienne DLL OFFICIELLE, gardée — un build golem plus ancien ne l'écrase pas
+            if ($official) { Copy-Item -Force -LiteralPath $dll -Destination (Join-Path $dl 'NeuralAmpModeler-0.7.13.vst3') }
             Copy-Item -Force -LiteralPath (Join-Path $gx 'NeuralAmpModeler.vst3') -Destination $dll
             [IO.File]::WriteAllText($mark, $pins.nam_golem.version)
             Rcpt-Prior 'programs.nam_vst3.golem_build' $pins.nam_golem.version
             Say "✓ NeuralAmpModeler $($pins.nam_golem.version) in $(Split-Path $vst)"
         } else {
-            Say '→ NeuralAmpModeler is not the official 0.7.13 — kept as is (A2 captures stay unavailable)'
+            Say '→ NeuralAmpModeler is neither the official 0.7.13 nor an earlier golem build — kept as is (A2 captures stay unavailable)'
         }
     }
     # ── le moteur du bloc drumkit : AVL Drumkits (x42, GPL, LV2) ──

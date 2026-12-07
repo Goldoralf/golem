@@ -99,7 +99,7 @@ if [ "$DO_NAM" = 1 ]; then
     [ -d "/Library/Audio/Plug-Ins/VST3/NeuralAmpModeler.vst3" ] || fail "NAM VST3 missing after its installer"
     ok "NAM VST3 in /Library/Audio/Plug-Ins/VST3"
   fi
-  # 0.7.15 bâti par golem (lit les captures A2) par-dessus l'officiel — NON VÉRIFIÉ sur un Mac. Le témoin vit À CÔTÉ du
+  # build golem de NAM (lit les captures A2) par-dessus l'officiel ou un build golem plus ancien — NON VÉRIFIÉ sur un Mac. Le témoin vit À CÔTÉ du
   # bundle : un fichier ajouté dedans casserait sa signature.
   mark="/Library/Audio/Plug-Ins/VST3/.golem-nam-version"
   if [ "$(cat "$mark" 2>/dev/null)" != "$(pin nam_golem.version)" ]; then

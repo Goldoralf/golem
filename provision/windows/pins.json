@@ -12,11 +12,14 @@
   "signer": "Cockos Incorporated"
  },
  "nam_golem": {
-  "_comment": "NeuralAmpModeler 0.7.15 bâti par golem depuis le tag amont (MIT, source inchangée) : les versions officielles 0.7.14/0.7.15 ne publient aucun binaire, et 0.7.13 ne lit pas les captures A2. Posé PAR-DESSUS le 0.7.13 officiel (dont l'installeur reste le propriétaire, désinstallation comprise). Run : https://github.com/Goldoralf/NeuralAmpModelerPlugin/actions/runs/39812387332. Mesuré le 2026-10-22 : A2.nam transforme le son (0.7.13 le laissait passer à sec), A1 identique.",
-  "version": "0.7.15",
-  "url": "https://github.com/Goldoralf/golem-binaries/releases/download/nam-0.7.15-golem/NeuralAmpModeler-v0.7.15-win.zip",
-  "sha256": "ee0f22b7a4a93df770d2cd1c48216bc2fc58a9d64dc4736655114492afbb426d",
-  "replaces_sha256": "8fc0ae87a7637e768af1da16c861ce73a2e5c8780591c7fd3e5c1cd02f01f7f8"
+  "_comment": "NeuralAmpModeler 0.8.0 bâti par golem depuis le tag amont (MIT, source inchangée) : depuis 0.7.14 les versions officielles ne publient aucun binaire, et 0.7.13 ne lit pas les captures A2. Posé PAR-DESSUS le 0.7.13 officiel (dont l'installeur reste le propriétaire, désinstallation comprise) ou par-dessus le build golem 0.7.15 (upgrades_sha256 : sa DLL). Run : https://github.com/Goldoralf/NeuralAmpModelerPlugin/actions/runs/47873172116. 0.7.15 mesuré le 2026-10-22 (A2.nam transforme le son, A1 identique) ; 0.8.0 PAS ENCORE mesuré sur Windows.",
+  "version": "0.8.0",
+  "url": "https://github.com/Goldoralf/golem-binaries/releases/download/nam-0.8.0-golem/NeuralAmpModeler-v0.8.0-win.zip",
+  "sha256": "8812151205ad0ee83c1cd424cb5731b88d07213fa91392fa16f0e640f2b81419",
+  "replaces_sha256": "8fc0ae87a7637e768af1da16c861ce73a2e5c8780591c7fd3e5c1cd02f01f7f8",
+  "upgrades_sha256": [
+   "1c0f9d91e6bc45452bb517beeaa0c9adc043594f735b05458e31626c3437ac57"
+  ]
  },
  "nam_vst3": {
   "version": "0.7.13",

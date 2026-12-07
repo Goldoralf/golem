@@ -1370,7 +1370,10 @@ local function nam_state_with_files(encoded, model, ir)
   end
   if fields[1] ~= "###NeuralAmpModeler###" then return nil, "plugin NAM officiel attendu" end
   -- 0.7.15 (build golem du tag amont, 2026-10-22) : même en-tête (magie, version, modèle, IR), un paramètre de
-  -- plus en queue (« Slim », la taille d'une capture A2) — la chirurgie ne touche que les deux chemins
+  -- plus en queue (« Slim », la taille d'une capture A2) — la chirurgie ne touche que les deux chemins.
+  -- 0.8.0 (build golem, 2026-12-07) : même en-tête lu dans le source (SerializeState : magie, version, modèle, baffle,
+  -- puis les paramètres), « IRToggle » garde son nom
+  -- et l'IR WAV garde ses -18 dB à 48 kHz (que NAM_IR_COMP_DB compense)
   if fields[2] ~= "0.7.13" and fields[2] ~= "0.7.15" and fields[2] ~= "0.8.0" then
     return nil, "version NAM non qualifiée : " .. tostring(fields[2])
   end

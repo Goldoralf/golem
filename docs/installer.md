@@ -207,7 +207,7 @@ apart from **steps** — what the server runs (`installer/phases.py`):
   runtime_libs`), and compiles only if that fails or `GOLEM_BUILD_FROM_SOURCE=1`. The phase "Plugins built for
   golem" then takes ~30 s instead of ~12 min; a script that must compile says so (`@@est-add`, its measured time)
   and the countdown grows accordingly. (GoleM Freeze, golem's own Rust plugin, left the installer on 2026-11-15
-  with its block; its `plugins/` source went with it.) The same repository hosts `nam-0.7.15-golem` (Windows, macOS) and
+  with its block; its `plugins/` source went with it.) The same repository hosts `nam-0.8.0-golem` (Windows, macOS; `nam-0.7.15-golem` before it) and
   `sfizz-1.2.3-golem`: a release of the private golem repository answers 404 to an installer not signed in to GitHub.
 - The NAM fix fetches Eigen from gitlab.com, which refuses "due to load" at times (2 VM installs out of 3):
   `install-nam.sh` retries the submodules 4 times (0, 20, 60, 120 s). Git checks the pinned commits, so a retry

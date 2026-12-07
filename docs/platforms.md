@@ -237,6 +237,18 @@ Measured on the Windows dev box (bench REAPER, the same `nam_state_with_files` p
 the way: REAPER resolves a VST3 by its class ID, so two NAM builds cannot be compared side by side in one REAPER —
 the bench measured 0.7.15 only once it replaced 0.7.13.
 
+**0.8.0 (CODED 2026-12-07, not measured on Windows or macOS).** Same recipe: upstream tag `v0.8.0` (no binaries
+published either), built unchanged by the project's own `build-native.yml` on the fork (Windows: run 47873172116; macOS: run 47894389457, on an Intel runner because no arm64 runner was free — the bundle is universal), published as
+`nam-0.8.0-golem`. Read in the source before pinning: the state keeps the same header (magic, version, model path, cab
+path, then the parameters, `IRToggle` keeping its name), so `nam_state_with_files` accepts "0.8.0"; a WAV cab keeps the
+legacy −18 dB at 48 kHz that `NAM_IR_COMP_DB` compensates (0.8.0 now loads the cab through NeuralAmpModelerCore and
+says so in a comment); the new error message boxes open only from the plugin's own file buttons, never on a state
+restore. New in 0.8.0: stereo-output models, a fix for data races while a model is loaded and staged, core 0.6.0. The
+Windows installer now also replaces the DLL of the golem 0.7.15 build (`upgrades_sha256`), keeping the official 0.7.13
+copy it saved the first time; macOS replaces any golem build whose witness differs from the pin. **To do on the
+Windows box**: the same A1 / A2 measurement as 0.7.15, and the level of a patch with a cab (the gain law changed
+shape: the IR's own rate instead of the host's).
+
 ### 5.1 Surge XT Effects on desktop — measured 2026-10-22
 
 The Windows VST3 (`Surge XT Effects.vst3`, 1.3.4, installed per user by `provision/surge.py` into

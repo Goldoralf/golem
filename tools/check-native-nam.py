@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Rend une DI avec NAM VST3 et une IR dans REAPER natif.
 
-Nécessite REAPER et NeuralAmpModeler (0.7.13, ou 0.7.15 golem pour l'A2) déjà
+Nécessite REAPER et NeuralAmpModeler (0.7.13, ou le build golem 0.8.0 pour l'A2) déjà
 installés. `--model` rend une capture locale au lieu du modèle d'exemple. Les
 projets et fichiers générés restent dans --work-dir pour faciliter le diagnostic CI.
 """

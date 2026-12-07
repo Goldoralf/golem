@@ -113,7 +113,7 @@
       "license": "GPL-3.0",
       "url": "https://github.com/mikeoliphant/neural-amp-modeler-lv2",
       "kind": "plugin",
-      "version": "v0.2.2 + patch",
+      "version": "v0.2.3 + patch",
       "check": {
         "glob": [
           "~/.lv2/neural_amp_modeler.lv2"
@@ -210,7 +210,7 @@
       "license": "GPL-3.0",
       "url": "https://github.com/asb2m10/dexed",
       "kind": "plugin",
-      "version": "1.0.1",
+      "version": "1.1.1",
       "check_mac": {
         "glob": [
           "/Library/Audio/Plug-Ins/VST3/Dexed.vst3",

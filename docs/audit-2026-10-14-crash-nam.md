@@ -67,6 +67,11 @@ the binary in `~/.lv2/neural_amp_modeler.lv2`, and checks the binary contains a 
   git are present), restart REAPER, check `/proc/<pid>/maps`.
 - To report upstream (mikeoliphant/neural-amp-modeler-lv2). On every new upstream release, replay the recall series:
   if the release passes unpatched, drop the patch.
+- **v0.2.3 (2026-12-07)**: upstream did not touch the worker, so the patch stays — regenerated against v0.2.3 (line
+  offsets only), built by golem-binaries `linux-plugins-v3`. Replayed with `tools/check-rig-materialize.py --chain 30`
+  (isolated REAPER, dummy audio) on a local build: 53 factory patches, then 30 bursts of recalls and scene changes
+  without waiting — 286 model loads, 13 "retired model(s) freed by the worker", no crash. The unpatched v0.2.3 was not
+  replayed.
 - Windows/macOS use the official NAM VST3, which does not use this LV2 worker: not affected, not measured.
 - As with the convolver, `golem_rig` restores each core 2–3 times per rebuild; fewer chunk rewrites means fewer model
   loads (a rebuild-time gain, no longer a safety issue).

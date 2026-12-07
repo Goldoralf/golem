@@ -69,6 +69,6 @@ def test_le_setup_windows_pose_dexed_et_la_table_le_dit():
     win = json.load(open(os.path.join(ROOT, "library", "catalog", "effects-windows.json"), encoding="utf-8"))
     ep = win["unmapped"]["ep"]
     assert ep["family"] == "installed-plugin" and "provision/dexed.py" in ep["note"]
-    # le moteur le joue par son identifiant VST3 : celui du bundle officiel (moduleinfo.json de la release 1.0.1)
+    # le moteur le joue par son identifiant VST3 : celui du bundle officiel (moduleinfo.json des releases 1.0.1 et 1.1.1, inchangé)
     eng = json.load(open(os.path.join(ROOT, "library", "catalog", "effects-golem-engine.json"), encoding="utf-8"))
     assert eng["effects"]["ep"]["vst3"] == "ABCDEF019182FAEB4447534244657864"

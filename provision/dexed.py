@@ -23,9 +23,9 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
-VERSION = "1.0.1"                                        # la même que provision/plugins.sh (Linux)
+VERSION = "1.1.1"                                        # la même que provision/plugins.sh (Linux)
 PIN = {"url": f"https://github.com/asb2m10/dexed/releases/download/v{VERSION}/Dexed-{VERSION}-win.zip",
-       "sha256": "1f118445f2c5c411636bb41ddf8b456db09af74cd38f9ede8a93a01020505f05"}
+       "sha256": "567eabcfd15674aaae51ca8cbe30b003c6562aeb18ee5bef1f86249cbb3e319c"}
 BUNDLE = "Dexed.vst3"                                    # à la racine de l'archive
 
 

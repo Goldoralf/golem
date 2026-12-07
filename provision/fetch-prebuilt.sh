@@ -13,7 +13,7 @@
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 . "$HERE/lib-fetch.sh"
-GOLEM_PREBUILT_BASE="${GOLEM_PREBUILT_BASE:-https://github.com/Goldoralf/golem-binaries/releases/download/linux-plugins-v2}"
+GOLEM_PREBUILT_BASE="${GOLEM_PREBUILT_BASE:-https://github.com/Goldoralf/golem-binaries/releases/download/linux-plugins-v3}"
 asset="$1" dest="$2" bundle="$3"
 [ "${GOLEM_BUILD_FROM_SOURCE:-0}" = 1 ] && { echo "  → GOLEM_BUILD_FROM_SOURCE=1 : compilation depuis la source"; exit 1; }
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT

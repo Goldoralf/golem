@@ -34,7 +34,7 @@ install_lv2() {
 }
 
 # --- NAM — neural-amp-modeler-lv2 (mikeoliphant) ----------------------------
-NAM_VER="v0.2.2"
+NAM_VER="v0.2.3"
 # build x64v3 (le 8500G est un Zen 4) — support NAM A2 via NeuralAudio interne
 # ⚠ La release fait tomber Reaper sur des changements de patch rapprochés : provision/install-nam.sh la recompile avec
 # notre correctif et la REMPLACE (docs/audit-2026-10-14-crash-nam.md). On ne réécrase donc jamais une version corrigée :
@@ -63,7 +63,7 @@ echo "  → Dans Reaper : Preferences/Plug-ins/LV2 → re-scan."
 
 # --- Dexed — EP FM DX7 (bloc ep, lane Keys — P1 claviers) --------------------
 # VST3 JUCE (chargement banque+patch par vst_chunk, technique Vital)
-DEXED_VER="1.0.1"
+DEXED_VER="1.1.1"
 d="$tmp/dexed"; mkdir -p "$d"
 echo "  ↓ Dexed $DEXED_VER"
 if fetch_verified "https://github.com/asb2m10/dexed/releases/download/v${DEXED_VER}/Dexed-${DEXED_VER}-lnx.zip" "$d/dexed.zip"; then

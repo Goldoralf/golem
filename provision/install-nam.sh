@@ -5,7 +5,7 @@
 #
 #   sudo ./provision/install-nam.sh      (sudo seulement si cmake / g++ / git manquent ; sinon sans)
 #
-# Pourquoi (docs/audit-2026-10-14-crash-nam.md) : la release v0.2.2 faisait tomber Reaper sur des changements de
+# Pourquoi (docs/audit-2026-10-14-crash-nam.md) : la release v0.2.2 (et la v0.2.3, qui n'y touche pas) faisait tomber Reaper sur des changements de
 # patch rapprochés — mesuré le 2026-10-14 : crash vers 50 rappels à 0,5-0,8 s, trois signatures (GPF dans
 # NeuralAudio::Process, « double free or corruption », GPF dans la file de travaux LV2 de Reaper). Le plugin dépose
 # des travaux (schedule_work) depuis le fil PRINCIPAL — restore() avec le planificateur de l'instance, et
@@ -21,7 +21,7 @@ export DEBIAN_FRONTEND=noninteractive   # aucun paquet ne pose de question : l'i
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 NAM_REPO="https://github.com/mikeoliphant/neural-amp-modeler-lv2.git"
-NAM_COMMIT="35c28a52ec0a89af16208e953544dc96e13dde20"     # tag v0.2.2 (= la release posée par plugins.sh)
+NAM_COMMIT="3d0e1c26a4cfb7085b185811dd564f7ec7ec4991"     # tag v0.2.3 (= la release posée par plugins.sh)
 NAM_PATCH="$HERE/patches/nam-thread-safe-worker.patch"
 # la chaîne que SEUL le binaire corrigé contient : c'est elle qu'on relit
 NAM_MARK="retired model(s) freed by the worker"
@@ -41,7 +41,9 @@ run_as_user() {
 # COMPILÉ ICI : la marque posée dans le bundle par une compilation sur CETTE machine (-DUSE_NATIVE_ARCH). Sur un
 # processeur sans x86-64-v3, le binaire précompilé — ou la release de plugins.sh — y meurt en « invalid opcode » : seul
 # un NAM compilé ici est bon, et un NAM déjà posé sans cette marque est remplacé.
-BUILT_HERE="$DEST/.golem-built-here"
+BUILT_HERE="$DEST/.golem-built-here"   # contient le commit compilé : un NAM compilé ici d'une AUTRE version est recompilé
+                                       # (2026-12-07, v0.2.2 → v0.2.3) ; l'ancienne marque vide reste « compilé pour ce
+                                       # processeur » pour le nettoyage d'échec, qui ne retire donc pas un NAM sûr
 if cpu_x86_64_v3; then V3=1; else V3=0; echo "→ processeur sans AVX2/FMA (x86-64-v3) : NAM compilé pour cette machine"; fi
 # UN ÉCHEC NE LAISSE PAS DE NAM QUI TUE REAPER (2026-11-03). Sans x86-64-v3, si la compilation n'aboutit pas (outils
 # absents, sous-modules introuvables, mémoire…), le NAM en place — la release de plugins.sh — fait mourir REAPER au
@@ -64,7 +66,7 @@ if [ "$V3" = 1 ] && prebuilt neural_amp_modeler.lv2 "$USER_HOME/.lv2" neural_amp
   grep -q "$NAM_MARK" "$DEST/neural_amp_modeler.so" || { rm -rf "$DEST"; echo "✗ précompilé sans le correctif — compilation" >&2; }
 fi
 if [ -f "$DEST/neural_amp_modeler.so" ] && grep -q "$NAM_MARK" "$DEST/neural_amp_modeler.so" && [ "${GOLEM_BUILD_FROM_SOURCE:-0}" != 1 ] \
-    && { [ "$V3" = 1 ] || [ -f "$BUILT_HERE" ]; }; then
+    && { [ "$V3" = 1 ] || [ "$(cat "$BUILT_HERE" 2>/dev/null)" = "$NAM_COMMIT" ]; }; then
   receipt_add "$DEST" dir plugins $ex
   if [ "$V3" = 1 ]; then echo "✓ NAM corrigé posé : $DEST (GPL-3.0, précompilé)"; else echo "✓ NAM corrigé déjà compilé pour ce processeur : $DEST (GPL-3.0)"; fi
   exit 0
@@ -119,7 +121,7 @@ fi
 
 echo "== 4. Pose dans ~/.lv2 (remplace le binaire de la release) =="
 ex=$(receipt_existed "$DEST")     # la release de plugins.sh, ou un NAM d'avant golem : le reçu le sait déjà
-run_as_user "mkdir -p '$USER_HOME/.lv2' && rm -rf '$DEST' && cp -r '$BUILT' '$DEST' && touch '$BUILT_HERE'"
+run_as_user "mkdir -p '$USER_HOME/.lv2' && rm -rf '$DEST' && cp -r '$BUILT' '$DEST' && printf '%s' '$NAM_COMMIT' > '$BUILT_HERE'"
 grep -q "$NAM_MARK" "$DEST/neural_amp_modeler.so"
 # shellcheck disable=SC2086
 receipt_add "$DEST" dir plugins $ex

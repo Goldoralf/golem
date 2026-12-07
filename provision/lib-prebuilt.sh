@@ -28,7 +28,7 @@ prebuilt() {
   fi
 }
 
-# NEEDED des binaires de linux-plugins-v1 et v2 (readelf -d), ramenés à leurs paquets Ubuntu 24.04 : une machine qui n'a
+# NEEDED des binaires de linux-plugins-v1 à v3 (readelf -d), ramenés à leurs paquets Ubuntu 24.04 : une machine qui n'a
 # jamais compilé n'a pas les -dev qui les tiraient. Déjà là le plus souvent — apt ne fait alors rien.
 runtime_libs() {
   [ "$(id -u)" = 0 ] || return 0

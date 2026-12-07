@@ -39,3 +39,15 @@ def test_freeze_n_est_plus_pose():
     assert not os.path.exists(os.path.join(PROV, "install-prisma.sh"))
     assert "GoleM-Freeze" not in _read("downloads.sha256")
     assert not os.path.exists(os.path.join(ROOT, "plugins", "golem_freeze"))
+
+
+def test_un_nam_compile_ici_d_une_autre_version_est_recompile():
+    # 2026-12-07 (v0.2.2 → v0.2.3) : la marque « compilé ici » porte le commit — sans ça, un processeur sans x86-64-v3
+    # gardait pour toujours le NAM compilé à sa première installation
+    sh = _read("install-nam.sh")
+    commit = re.search(r'^NAM_COMMIT="([0-9a-f]{40})"', sh, re.M).group(1)
+    assert "printf '%s' '$NAM_COMMIT' > '$BUILT_HERE'" in sh and "touch '$BUILT_HERE'" not in sh
+    assert '[ "$(cat "$BUILT_HERE" 2>/dev/null)" = "$NAM_COMMIT" ]' in sh
+    # le précompilé (golem-binaries) et la release de plugins.sh sont la même version que ce commit
+    ver = re.search(r'^NAM_VER="(v[0-9.]+)"', _read("plugins.sh"), re.M).group(1)
+    assert re.search(rf'# tag {re.escape(ver)} ', sh) and commit

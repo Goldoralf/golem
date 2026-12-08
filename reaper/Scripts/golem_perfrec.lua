@@ -169,6 +169,53 @@ local start_at = nil
 local last_pos    = 0          -- dernière position de lecture vue
 local last_move_t = 0          -- dernier instant où elle a BOUGÉ
 local moved       = false      -- le transport a-t-il avancé au moins une fois dans cette prise ?
+
+-- ── L'HEURE EXACTE DU PREMIER ÉCHANTILLON (docs/recording-timecode.md) ──────────────────────
+-- os.time() ne donne que la seconde ; time_precise() la milliseconde, mais pas l'heure du jour. À chaque front de
+-- seconde vu par la boucle (os.time() a changé), « os.time() - time_precise() » est l'écart entre les deux — un peu
+-- trop PETIT, jamais trop grand : le tick arrive après le front. Le plus grand des 64 derniers (une minute) est donc
+-- le plus juste, à quelques ms ; une fenêtre et pas un maximum de toujours : l'horloge du PC est ajustée en douce
+-- par la synchro réseau, et un saut d'heure vide la fenêtre.
+local CLOCK = { last = nil, cands = {}, off = nil }
+local function clock_tick()
+  local s = os.time()                                    -- D'ABORD la seconde, PUIS l'horloge fine : jamais trop grand
+  local m = reaper.time_precise()
+  if CLOCK.last and s ~= CLOCK.last then
+    local c = s - m
+    if CLOCK.off and math.abs(c - CLOCK.off) > 0.5 then CLOCK.cands = {} end   -- l'heure a sauté : on repart
+    CLOCK.cands[#CLOCK.cands + 1] = c
+    if #CLOCK.cands > 64 then table.remove(CLOCK.cands, 1) end
+    local best = nil
+    for _, v in ipairs(CLOCK.cands) do if not best or v > best then best = v end end
+    CLOCK.off = best
+  end
+  CLOCK.last = s
+end
+-- un couple (instant fin, position de lecture) pris PENDANT la prise ; à la fin, la position de l'item enregistré
+-- dit combien de temps avant ce couple le premier échantillon est tombé
+local rec_pair     = nil
+local cur_epoch_ms = nil
+local function pair_tick()
+  if not recording or rec_pair or not rec_t0 or (reaper.GetPlayState() & 4) == 0 then return end
+  if reaper.time_precise() - rec_t0 < 0.5 then return end   -- le transport est lancé et stable
+  rec_pair = { m = reaper.time_precise(), pos = reaper.GetPlayPosition() }
+end
+local function take_epoch_ms()
+  if not rec_pair or not CLOCK.off then return nil end
+  local first = nil                                      -- le début de l'item le plus tôt de CETTE prise
+  for i = 0, reaper.CountTracks(0) - 1 do
+    local tr = reaper.GetTrack(0, i)
+    local _, nm = reaper.GetSetMediaTrackInfo_String(tr, "P_NAME", "", false)
+    if nm == TRACK or nm:sub(1, #MPREFIX) == MPREFIX then
+      for k = 0, reaper.CountTrackMediaItems(tr) - 1 do
+        local p = reaper.GetMediaItemInfo_Value(reaper.GetTrackMediaItem(tr, k), "D_POSITION")
+        if not first or p < first then first = p end
+      end
+    end
+  end
+  if not first then return nil end
+  return math.floor((rec_pair.m + CLOCK.off - (rec_pair.pos - first)) * 1000 + 0.5)
+end
 local stall_msg   = nil        -- prise MORT-NÉE (rien capté du tout) -> aucun fichier à annoncer
 local warn_msg    = nil        -- prise INCOMPLÈTE (moteur mort en cours de route) -> on garde
 local STALL_AFTER = 3.0        -- s sans le moindre mouvement du transport = moteur audio mort
@@ -558,10 +605,10 @@ end
 local function publish()
   -- "error" : additif (le bridge ne lit que recording/file/started_at) — c'est le canal par
   -- lequel l'UI peut enfin dire « la prise a échoué et voilà pourquoi » au lieu de rien.
-  local s = string.format('{"recording":%s,"file":%s,"started_at":%s,"error":%s}',
+  local s = string.format('{"recording":%s,"file":%s,"started_at":%s,"error":%s,"started_epoch_ms":%s}',
     recording and "true" or "false",
     jstr(recording and cur_file or (cur_file or "")), jstr(cur_started or ""),
-    jstr(stall_msg or warn_msg or ""))
+    jstr(stall_msg or warn_msg or ""), (not recording and cur_epoch_ms) and string.format("%d", cur_epoch_ms) or "null")
   write_atomic(STATUS, s)
 end
 
@@ -576,6 +623,7 @@ local function op_start(want_backing)
   cur_file    = (rec_mode == "mix") and ("recordings/perf-" .. ts .. ".wav")
                 or ("recordings/perf-" .. ts)                             -- multi : un DOSSIER par prise
   cur_started = iso_now()
+  rec_pair, cur_epoch_ms = nil, nil
   reaper.PreventUIRefresh(1)
   reaper.GetSetProjectInfo_String(0, "RECORD_PATH", REC_DIR, true)       -- écrit ici (chemin absolu)
   local tr = ensure_track()
@@ -767,6 +815,12 @@ local function finalize()
     reaper.GetSetRepeatEx(0, 1)
     log(string.format("repeat/boucle restaurés (%.2f -> %.2f)", prior_loop_a or 0, prior_loop_b or 0))
   end
+  -- l'instant du premier échantillon, AVANT que les items soient retirés du projet
+  local okc, ep = pcall(take_epoch_ms)
+  cur_epoch_ms = okc and ep or nil
+  log(cur_epoch_ms and string.format("heure du premier échantillon : %s.%03d (horloge calée sur %d front(s))",
+      os.date("%H:%M:%S", math.floor(cur_epoch_ms / 1000)), cur_epoch_ms % 1000, #CLOCK.cands)
+      or "heure du premier échantillon : inconnue (pas de couple ou horloge pas encore calée)")
   if stall_msg then
     -- prise abandonnée par le chien de garde : AUCUN échantillon n'a pu être capturé.
     -- On nettoie les pistes multi et on n'annonce SURTOUT pas de fichier (sinon le bridge
@@ -1047,6 +1101,8 @@ local err_streak = 0
 local function loop()
   if reaper.GetExtState("golem", "perfrec_gen") ~= GEN then return end    -- remplacée : cette boucle meurt
   reaper.SetExtState("golem", "perfrec_alive", string.format("%.3f", reaper.time_precise()), false)
+  pcall(clock_tick)
+  pcall(pair_tick)
   pcall(send_index_selftest)
   -- pcall : une erreur d'un tick NE TUE JAMAIS la boucle (un defer qui lève = chaîne morte
   -- en silence -> stop perdu, enregistrement fantôme). On logue et on continue.

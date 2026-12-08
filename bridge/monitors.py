@@ -1284,7 +1284,22 @@ def _mark_state():
         "section": arr.get("name"),
         "click": bool(clk.get("on")),
         "bpm": round(float(clk.get("bpm") or 0), 2) or None,
+        # LE MORCEAU (ligne de setlist) : deux morceaux qui jouent le même patch n'avaient aucune marque entre eux, et
+        # la setlist minutée de la prise (take_clock.songs_from_marks) n'en voyait qu'un
+        "song": _song_key(),
     }
+
+
+def _song_key():
+    song = getattr(state, "song", None) or {}
+    return song.get("line") or song.get("slug") or song.get("title") or None
+
+
+def _song_of_state():
+    song = getattr(state, "song", None)
+    if song and (song.get("slug") or song.get("title")):
+        return {k2: song.get(k2) for k2 in ("slug", "title", "line") if song.get(k2)}
+    return None
 
 
 def _mark_sec(started_at):
@@ -1312,14 +1327,17 @@ def _mark_scan(started_at, first=False):
         if v in (None, ""):
             continue                                  # ni une valeur absente, ni une qui disparaît :
                                                       # « section = None » n'est pas un repère (False, si)
-        m = {"sec": sec, "at": at, "kind": k, "value": v}
-        if k == "preset":
-            m["name"] = state.preset_name              # le NOM du morceau, pas seulement son id
-            song = getattr(state, "song", None)
-            if song and (song.get("slug") or song.get("title")):
+        # `t` : l'instant de la marque à la ms (horloge du PC) — `sec` est recalculé au stop depuis le premier
+        # échantillon de la prise (take_clock), plus juste que l'heure de départ à la seconde
+        m = {"sec": sec, "at": at, "kind": k, "value": v, "t": round(time.time(), 3)}
+        if k in ("preset", "song"):
+            if k == "preset":
+                m["name"] = state.preset_name          # le NOM du morceau, pas seulement son id
+            song = _song_of_state()
+            if song:
                 # la LIGNE de setlist (setlists.md §9) : slug opaque + titre, recopiés — la découpe
                 # nomme le morceau sans passer par le backing du preset
-                m["song"] = {k2: song.get(k2) for k2 in ("slug", "title", "line") if song.get(k2)}
+                m["song"] = song
         if k == "click":
             m["bpm"] = cur["bpm"]                      # un tempo daté : tempo-map et mesures
         PERF_MARKS.append(m)
@@ -1848,7 +1866,9 @@ async def _poll_perf():
         data = await loop.run_in_executor(None, _read)
         cur = {"recording": bool((data or {}).get("recording")),
                "file": (data or {}).get("file") or "",
-               "started_at": (data or {}).get("started_at") or ""}
+               "started_at": (data or {}).get("started_at") or "",
+               # l'instant du PREMIER ÉCHANTILLON, à la ms, publié par le moteur à la fin de la prise (take_clock)
+               "started_epoch_ms": (data or {}).get("started_epoch_ms")}
         # CONTEXTE de la prise, observé PENDANT qu'elle tourne (0,5 s de résolution suffit) :
         # le backing peut être lancé APRÈS le Record, donc le lire une seule fois au démarrage
         # raterait le cas courant. On retient la chanson dès qu'elle joue, et on ne l'oublie plus.
@@ -1961,29 +1981,13 @@ def _riff_chunk(f, fourcc):
         f.seek(size + (size & 1), 1)          # les chunks sont alignés sur 2 octets
 
 
-def stamp_bwf(path, started_at, srate=48000):
-    """Écrit l'heure de début (ISO « YYYY-MM-DDTHH:MM:SS ») dans le bext du WAV. True si posé."""
-    try:
-        d, t = started_at.split("T")[0], started_at.split("T")[1][:8]
-        h, m, s = (int(x) for x in t.split(":"))
-    except Exception:
-        return False
-    samples = (h * 3600 + m * 60 + s) * int(srate)
-    try:
-        with open(path, "r+b") as f:
-            off, size = _riff_chunk(f, b"bext")
-            if off is None or size < _BEXT_TIMEREF + 8:
-                return False                   # pas de bext (ou tronqué) : on ne fabrique rien
-            f.seek(off + _BEXT_DATE)
-            f.write(d.encode("ascii")[:10].ljust(10, b" "))
-            f.write(t.encode("ascii")[:8].ljust(8, b" "))
-            f.seek(off + _BEXT_TIMEREF)
-            f.write((samples & 0xFFFFFFFF).to_bytes(4, "little"))     # TimeReferenceLow
-            f.write(((samples >> 32) & 0xFFFFFFFF).to_bytes(4, "little"))  # …High
-        return True
-    except Exception as e:
-        log_take.warning(f"horodatage BWF impossible sur {os.path.basename(path)} : {e}")
-        return False
+def stamp_bwf(path, epoch_ms, srate=48000):
+    """L'heure de début (ms depuis 1970) dans le `bext` du WAV, ajouté s'il manque (take_clock). True si posé."""
+    from . import take_clock
+    ok = take_clock.stamp_bwf(path, epoch_ms, srate)
+    if not ok:
+        log_take.warning(f"horodatage BWF impossible sur {os.path.basename(path)}")
+    return ok
 
 
 def _played_capo():
@@ -2185,17 +2189,35 @@ def _take_manifest(cur):
         # horodatage BWF de chaque fichier de la prise (multipiste : toutes les pistes partagent
         # la même heure de début, donc restent alignées entre elles ET avec la vidéo)
         sr = int((state.audio or {}).get("srate") or 48000) if hasattr(state, "audio") else 48000
-        man["bwf_timestamp"] = bool(man["started_at"]) and all(
-            stamp_bwf(w, man["started_at"], sr) for w in wavs)
+        # L'INSTANT DU PREMIER ÉCHANTILLON (docs/recording-timecode.md) : celui du moteur, à la ms, sinon l'heure de
+        # départ à la seconde — `time_source` dit lequel, pour qu'un monteur sache s'il peut se fier à l'image près
+        from . import take_clock as _tc
+        epoch_ms, man["time_source"] = _tc.start_epoch_ms(cur, man["started_at"])
+        if wavs:
+            from . import takes as _takes0
+            sr = int(_takes0.wav_info(wavs[0]).get("sample_rate") or sr)
+        man["bwf_timestamp"] = epoch_ms is not None and all(stamp_bwf(w, epoch_ms, sr) for w in wavs)
+        # l'horloge du PC était-elle à l'heure d'internet ? (celle du téléphone qui filme l'est presque toujours)
+        man["clock"] = _tc.clock_sync()
+        # les marques, recalées sur le premier échantillon (elles portent leur instant à la ms) ; puis la setlist
+        # MINUTÉE : chaque morceau joué, son début et sa fin dans la prise
+        if epoch_ms is not None:
+            for m in man.get("marks") or []:
+                if isinstance(m, dict) and isinstance(m.get("t"), (int, float)):
+                    m["sec"] = round(max(0.0, m["t"] - epoch_ms / 1000.0), 2)
+        dur = _tc.wav_duration(wavs[0]) if wavs else None
+        if dur is not None:
+            man["duration_s"] = round(dur, 3)
+        man["songs"] = _tc.songs_from_marks(man.get("marks"), dur)
         # ── L'HORLOGE MURALE (message-golem-modes-espaces.md §1.5) ──────────────────────────
         # `started_at` est une ISO NAÏVE : l'heure de la salle, sans décalage. On ne la touche
         # pas — c'est elle qu'on affiche, et la convertir serait mentir sur ce qui a été lu à
         # l'horloge du mur. On AJOUTE à côté un instant absolu, pour que golem.fm puisse poser
         # une vidéo de téléphone sur sa timeline sans qu'on cale quoi que ce soit à la main.
-        with contextlib.suppress(Exception):
-            epoch = _t.mktime(_t.strptime(man["started_at"], "%Y-%m-%dT%H:%M:%S"))
-            man["started_epoch_ms"] = int(epoch * 1000)
-            man["started_at_utc"] = _t.strftime("%Y-%m-%dT%H:%M:%SZ", _t.gmtime(epoch))
+        if epoch_ms is not None:
+            man["started_epoch_ms"] = int(epoch_ms)
+            # au format d'avant (à la seconde) : golem.fm le lit tel quel ; la ms est dans started_epoch_ms
+            man["started_at_utc"] = _t.strftime("%Y-%m-%dT%H:%M:%SZ", _t.gmtime(epoch_ms / 1000.0))
         # ⚠ APRÈS `stamp_bwf`, jamais avant : c'est lui qui écrit le chunk `bext` qu'on relit.
         # `time_reference` est l'horodatage d'ÉCHANTILLON — l'ancre qui aligne les lanes entre
         # elles ; mesuré identique sur les 9 lanes d'une prise, et il survit au FLAC monté.

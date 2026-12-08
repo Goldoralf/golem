@@ -103,6 +103,30 @@ def test_lheure_absolue_sans_toucher_a_lheure_de_la_salle(prise):
     assert m["started_at_utc"].endswith("Z")
 
 
+def test_l_heure_du_moteur_a_la_ms_recale_les_marques_et_minute_les_morceaux(prise, monkeypatch):
+    """docs/recording-timecode.md : l'instant du premier échantillon publié par le moteur fait foi, les marques sont
+    recalées dessus, et la setlist de la prise dit où commence chaque morceau."""
+    import time as t
+    from bridge import take_clock
+    monkeypatch.setattr(take_clock, "clock_sync", lambda: {"synced": True, "via": "test"})
+    cur, d = prise
+    base = int(t.mktime(t.strptime("2026-09-07T14:00:00", "%Y-%m-%dT%H:%M:%S")) * 1000)
+    cur = dict(cur, started_epoch_ms=base + 640)
+    a = {"slug": "a", "title": "Song A", "line": "L1"}
+    monitors.PERF_MARKS.extend([
+        {"kind": "preset", "sec": 0, "value": "p1", "song": a, "t": (base + 640) / 1000},
+        {"kind": "song", "sec": 1, "value": "L2", "song": {"slug": "b", "title": "Song B", "line": "L2"},
+         "t": (base + 640) / 1000 + 0.75}])
+    monitors._take_manifest(cur)
+    m = _man(d)
+    assert m["started_epoch_ms"] == base + 640 and m["time_source"] == "engine"
+    assert m["started_at"] == "2026-09-07T14:00:00"
+    assert m["clock"] == {"synced": True, "via": "test"}
+    assert [x["sec"] for x in m["marks"]] == [0.0, 0.75]
+    assert [(s["title"], s["start_s"]) for s in m["songs"]] == [("Song A", 0.0), ("Song B", 0.75)]
+    assert m["songs"][-1]["end_s"] == m["duration_s"] == 1.0
+
+
 def test_lancre_dechantillon_et_la_frequence(prise):
     """`bwf_time_reference` aligne les lanes entre elles — et la vidéo sur la timeline du web."""
     cur, d = prise

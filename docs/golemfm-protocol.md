@@ -464,9 +464,12 @@ setting: those go through jobs (§3).
     never rewritten afterwards except `upload` (and `cut` / `source_released`): `kind` (take kind frozen at
     REC from the mode's `take_kind`: `rehearsal`, `gig`, legacy `show`; `riff` for a Riff capture), `mode`
     (`mix`/`tracks`/`tracks_di`), `sources`, `started_at` (the room's wall clock, naive ISO, never
-    converted), `ended_at`, `started_epoch_ms` and `started_at_utc` (the absolute instant),
-    `bwf_time_reference` (sample timestamp shared by every lane, read back from the BWF chunk) and
-    `sample_rate`, `preset`, `preset_name`, `scene`, `bpm`, `flags[]` (set by a human), `marks[]` (set by
+    converted), `ended_at`, `started_epoch_ms` and `started_at_utc` (the absolute instant — the first
+    sample to the millisecond when `time_source` is `engine`, the start second when it is `seconds`; see
+    [recording-timecode.md](recording-timecode.md)), `bwf_time_reference` (sample timestamp shared by every
+    lane, read back from the BWF chunk) and `sample_rate`, `duration_s`, `clock {synced, via}` (was the
+    PC's clock network-synchronized; `synced: null` = unknown), `songs[] {title, slug, line, start_s, end_s}`
+    (the timed setlist of the take, from the marks; absent before 2026-12-07), `preset`, `preset_name`, `scene`, `bpm`, `flags[]` (set by a human), `marks[]` (set by
     the machine), `session`, `band` (frozen at the START of the take: `{id, name, source}` — only `id` is a
     key), `roles {"<input>": label}`, `people {"<input>": person id}` (parallel to `roles`, absent when
     nobody was assigned), `machine_mode` (the mode **id**, e.g. `studio`, never its label), `backing`,

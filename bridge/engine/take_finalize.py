@@ -63,7 +63,9 @@ def command(segments, origin, target, ffmpeg="ffmpeg", codec=None):
     graph += f";{''.join(outs)}amix=inputs={len(outs)}:normalize=0:dropout_transition=0[a]" if len(outs) > 1 else ""
     last = "[a]" if len(outs) > 1 else "[s0]"
     return [ffmpeg, "-hide_banner", "-loglevel", "error", "-y", *inputs, "-filter_complex", graph, "-map", last,
-            "-c:a", codec or sample_format(segments[0]["files"][0]), target]
+            # un chunk BWF `bext` VIDE dès l'assemblage : le bridge y écrit l'heure de la prise (take_clock) sans
+            # recopier un fichier de plusieurs Go pour en insérer un
+            "-c:a", codec or sample_format(segments[0]["files"][0]), "-write_bext", "1", target]
 
 
 def assemble(segments, origin, target, ffmpeg="ffmpeg", codec=None):
@@ -260,7 +262,9 @@ def finalize(manifest_path, ffmpeg="ffmpeg"):
         write_atomic(os.path.join(root, "presets", ".preview.json"), st)
         return done, error
     write_atomic(os.path.join(root, "presets", ".perf.json"),
-                 {"recording": False, "file": rel if done else "", "started_at": man.get("started_at") or "", "error": error})
+                 {"recording": False, "file": rel if done else "", "started_at": man.get("started_at") or "", "error": error,
+                  # l'instant du premier échantillon, à la ms, calculé par le veilleur (docs/recording-timecode.md)
+                  **({"started_epoch_ms": man["started_epoch_ms"]} if man.get("started_epoch_ms") else {})})
     return done, error
 
 

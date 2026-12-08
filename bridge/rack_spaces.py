@@ -253,6 +253,36 @@ def may_replace(existing_band, job, doc=None):
     return owner_of(existing_band, attached) == acting_band(job, d)
 
 
+def foreign_take_names(doc=None):
+    """Les noms (dossier `perf-…` ou `.wav`) des prises d'un groupe RATTACHÉ, au premier niveau de recordings/ : la
+    sauvegarde du propriétaire les laisse dehors (§5.6). Vide sur un rack sans groupe rattaché."""
+    d = doc if doc is not None else _band_doc()
+    attached = attached_ids(d)
+    if not attached:
+        return frozenset()
+    from . import takes
+    out = set()
+    for e in takes._entries():
+        man = e.get("man") or {}
+        b = man.get("band")
+        if ((b.get("id") if isinstance(b, dict) else b) or None) in attached:
+            out.add(e["name"])
+    return frozenset(out)
+
+
+def person_side_ok(person, doc=None):
+    """Un TÉLÉPHONE de cette personne peut-il agir (§5.5) ? Oui sur un rack sans groupe rattaché, pour un invité ou une
+    personne qu'aucun groupe ne connaît, et pour un membre du côté qui joue (le groupe rattaché courant, ou le
+    propriétaire et ses groupes). Un membre de l'AUTRE côté seulement : lecture seule."""
+    d = doc if doc is not None else _band_doc()
+    attached = attached_ids(d)
+    if not attached or not person or str(person).startswith("guest:"):
+        return True
+    sides = {owner_of(b.get("id"), attached) for b in (d.get("bands") or []) if isinstance(b, dict)
+             and any(isinstance(p, dict) and p.get("id") == person for p in (b.get("people") or []))}
+    return not sides or owner_of(current_space(d), attached) in sides
+
+
 # ── ce que montrent les écrans (§3) ────────────────────────────────────────────────────────────────────────────
 def visible(obj_band, doc=None):
     """Un objet (chanson, setlist) se montre-t-il sur l'écran du groupe qui joue ? Un groupe rattaché voit les siens ;

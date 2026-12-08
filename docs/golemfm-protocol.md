@@ -325,7 +325,10 @@ All carry the Bearer token except the two pairing calls.
 | `/api/ext/standards/{slug}/golem` | GET | golemfm:standards_import_golem | one standard as `.golem` |
 | `/api/ext/standards/{slug}` | GET | golemfm:standards_import | legacy JSON form (fallback) |
 | `/api/ext/karaoke/{id}` | GET | karaoke:fetch, _load | song info + stem URLs for a karaoke load |
-| `/api/ext/band` | GET | golemfm:band_fetch (roster:sync) | all spaces and rosters of the token's owner |
+| `/api/ext/band` | GET | golemfm:band_fetch (roster:sync) | all spaces and rosters of the token's owner, then the bands attached to the rack (`attached: true`, [shared-rack.md](shared-rack.md)) |
+| `/api/ext/golem/attach` | POST | golemfm:attach_start | "Add a band to this golem": `{code, expires_in, approve_url}`; one live code per rack |
+| `/api/ext/golem/attach/{code}` | GET | golemfm:attach_status | `{status: pending\|attached\|expired, band?}`; `attached` → `roster.sync` |
+| `/api/ext/golem/attachments/{band}` | DELETE | golemfm:detach_band | the owner detaches a band from the rack's screen, then `roster.sync` cleans up |
 | `/api/ext/genres` | GET | genres:sync | genre taxonomy |
 | `/api/ext/instruments` | GET | instruments:sync | precise-instrument list (input-map.md §3 bis) |
 | `/api/ext/keys` | GET | signatures:refresh_keys | public Ed25519 keys to verify signed originals |
@@ -346,7 +349,7 @@ All carry the Bearer token except the two pairing calls.
 | `/api/ext/inventory` | PUT / PATCH | inventory:publish, _patch | cards of the `.golem` files held: full snapshot, then diffs `{upsert[], remove[]}` by batches of 500. A card's `category` is `song`, `standard`, `vocals` or `track`; refused as a whole (422) because of `track` cards, the send is redone without them |
 | `/api/ext/quotas` | GET | inventory:quotas | `{section: {used, limit}}` shown before a "Store on golem.fm" |
 | `/api/ext/golem` | POST `?mode=full\|light[&declared=1]` (zip body) | inventory:upload | store a `.golem` (a gesture, or the `golem-upload` job). `declared=1`: the user ticked, for this deposit, the declaration of lawful origin (terms §3.3) — sent by a batch store (separation-batch.md §7) |
-| `/api/ext/recordings` | POST | uploader | declare a take `{uid, take, band, tracks}` — idempotent, returns per-track `received` (resume offset); 413 = refused (quota) |
+| `/api/ext/recordings` | POST | uploader | declare a take `{uid, take, band, tracks}` — idempotent, returns per-track `received` (resume offset); 413 = refused (quota). With `tracks: []` it only reads what the take has: `upload_di`, and `confirm_on_server` ("upload and remove", [shared-rack.md](shared-rack.md) §5.4: each local file must be there, `done`, same `sha256`) |
 | `/api/ext/recordings/{id}/tracks/{idx}` | PUT `?offset=` (raw bytes) | uploader (golemfm:put_bytes) | one chunk; 409 "expected offset N" = resume at N |
 | `/api/ext/recordings/{id}/complete` | POST | uploader | seal the take |
 | `/api/ext/recordings/reamps/{id}` | GET | reamp:remote_status | is this reamp already done/failed |

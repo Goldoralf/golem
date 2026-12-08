@@ -4,7 +4,8 @@
 // avec eux le 2026-10-31 : retirés de la v0.6, docs/private/launch-plan.md §3.)
 // (l'assistant IA et ses clés ont quitté le rack le 2026-09-09 — il vit sur golem.fm)
 import { html, useState, useEffect, useRef, useAsync, post, cls, esc, safeHref, LoadGuard, setTopAction } from './lib.js';
-import { serviceBadges, withDemo } from './services-model.mjs';   // la pastille par sous-onglet (mockups/settings-badges.html)
+import { serviceBadges, withDemo } from './services-model.mjs';
+import { RackBands } from './connect-bands.js';   // les groupes rattachés à ce golem (docs/shared-rack.md)   // la pastille par sous-onglet (mockups/settings-badges.html)
 
 const SUB_TABS = [['t3k', 'TONE3000'], ['mst', 'golem.fm']];
 
@@ -187,6 +188,7 @@ export function ApiPage({ rig, sub, bare }) {
           <div><button class="mini" onClick=${() => { clearInterval(pairPollRef.current); setPair(null); }}>cancel</button></div>
         </div>
       </div>` : ''}
+      ${!pair ? html`<${RackBands} paired=${!!(mstStatus && mstStatus.paired)} />` : ''}
       </div><div class="mst-r">
       ${/* golem.fm/connect NE SERT QU'UN GOLEM APPAIRÉ (audit 2026-10-31) : non appairé, l'adresse se dit en texte, au futur,
             et le QR du réseau local reste le chemin d'aujourd'hui */''}

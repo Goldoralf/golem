@@ -16,7 +16,7 @@ le serveur.
 """
 import contextlib
 import json
-import re, os, shutil, threading, urllib.error, urllib.parse, urllib.request
+import re, os, shutil, threading, time, urllib.error, urllib.parse, urllib.request
 
 from . import config as C
 from .golog import get
@@ -269,6 +269,76 @@ def pair_status():
         return {"active": False, "error": why}
     return {"active": True, "code": code, "approve_url": url,
             "pending": True, "unreachable": st == 0}
+
+
+# ── RATTACHER UN GROUPE À CE RACK (docs/shared-rack.md §2, 2026-12-08) ─────────────────────────────────────────
+# L'écran local montre un code et un QR ; l'admin d'un groupe l'approuve sur golem.fm. Le propriétaire n'approuve pas.
+# Un code vivant à la fois (golem.fm efface le précédent) ; le roster suit à la synchro qui suit l'approbation.
+_attach = {"code": None, "approve_url": None, "expires_at": 0}
+_attach_lock = threading.Lock()
+
+
+def attach_start():
+    base, token = _cfg()
+    if not token:
+        return {"ok": False, "error": "pair this golem with golem.fm first"}
+    st, data = _req("/api/ext/golem/attach", body={}, token=token, base=base)
+    if st != 200 or not isinstance(data, dict) or not data.get("code"):
+        return {"ok": False, "error": (data.get("detail") if isinstance(data, dict) else data if st else None)
+                or f"golem.fm did not give a code ({st})"}
+    with _attach_lock:
+        _attach.update(code=str(data["code"]), approve_url=data.get("approve_url"),
+                       expires_at=time.time() + int(data.get("expires_in") or 600))
+    return {"ok": True, "code": _attach["code"], "approve_url": _attach["approve_url"],
+            "expires_in": int(data.get("expires_in") or 600)}
+
+
+def attach_status():
+    """Pollé par l'écran (~3 s) : `{active, code?, pending?}` ; à l'approbation, tire le roster (le groupe apparaît)."""
+    with _attach_lock:
+        code, url, exp = _attach["code"], _attach["approve_url"], _attach["expires_at"]
+    if not code:
+        return {"active": False}
+    base, token = _cfg()
+    st, data = _req(f"/api/ext/golem/attach/{urllib.parse.quote(code, safe='')}", token=token, base=base)
+    status = data.get("status") if st == 200 and isinstance(data, dict) else None
+    if status == "attached":
+        with _attach_lock:
+            _attach.update(code=None, approve_url=None, expires_at=0)
+        band = data.get("band") if isinstance(data.get("band"), dict) else None
+        log.info(f"groupe rattaché à ce rack : {(band or {}).get('name')} ({(band or {}).get('id')})")
+        try:
+            from . import roster
+            roster.sync()
+        except Exception as e:
+            log.warning(f"roster non tiré après le rattachement : {e}")
+        return {"active": False, "attached": True, "band": band}
+    if status == "expired" or (400 <= st < 500) or time.time() > exp:
+        with _attach_lock:
+            _attach.update(code=None, approve_url=None, expires_at=0)
+        return {"active": False, "error": "expired"}
+    return {"active": True, "code": code, "approve_url": url, "pending": True, "unreachable": st == 0,
+            "expires_in": max(0, int(exp - time.time()))}
+
+
+def attach_cancel():
+    with _attach_lock:
+        _attach.update(code=None, approve_url=None, expires_at=0)
+    return {"ok": True}
+
+
+def detach_band(bid):
+    """Le propriétaire détache un groupe DEPUIS LE RACK. golem.fm d'abord (sinon le groupe reviendrait à la synchro),
+    puis la synchro qui nettoie (rack_spaces.on_detached)."""
+    base, token = _cfg()
+    st, data = _req(f"/api/ext/golem/attachments/{urllib.parse.quote(str(bid), safe='')}", token=token, base=base,
+                    method="DELETE")
+    if st != 200:
+        return {"ok": False, "status": st, "error": (data.get("detail") if isinstance(data, dict) else data if st else None)
+                or f"golem.fm refused ({st})"}
+    from . import roster
+    rep = roster.sync()
+    return {"ok": True, "sync": rep}
 
 
 # ── LA CLÉ D'UN BACKING : un slug golem.fm OU l'id d'une chanson (plan-song-sharing lot 1.5) ──

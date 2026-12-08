@@ -297,7 +297,9 @@ def upload_take(name, kinds=None):
         _set_state(name, {"state": "refused", "code": f"complete_{st}", "at": _now()})
         return {"ok": False, "uid": uid, "reason": "complete_failed", "code": st}
 
-    _set_state(name, {"state": "done", "at": _now(), "rec_id": rid, "pct": 100})
+    # CE QUI EST PARTI, fichier par fichier (sha256 déclaré, vérifié par golem.fm au `complete`) : « envoyer puis
+    # supprimer » (docs/shared-rack.md §5.4) le relit pour ne supprimer que ce que golem.fm a, sans réencoder
+    _set_state(name, {"state": "done", "at": _now(), "rec_id": rid, "pct": 100, "files": _sent_files(tracks)})
     with contextlib.suppress(OSError):                    # le cache a fini son office
         shutil.rmtree(os.path.join(CACHE, uid), ignore_errors=True)
     log.info(f"{uid} monté : {len(tracks)} piste(s), {total // 1048576} Mo, rec {rid}")
@@ -410,9 +412,115 @@ def upload_di(name, band=None):
     if st != 200:
         _set_di_state(name, {"state": "refused", "code": f"complete_{st}", "at": _now()})
         return {"ok": False, "uid": uid, "reason": "complete_failed", "code": st}
-    _set_di_state(name, {"state": "done", "pct": 100, "at": _now(), "rec_id": rid})
+    _set_di_state(name, {"state": "done", "pct": 100, "at": _now(), "rec_id": rid, "files": _sent_files(dis)})
     log.info(f"{uid} : {len(dis)} DI montée(s), rec {rid}")
     return {"ok": True, "uid": uid, "rec_id": rid, "di": len(dis)}
+
+
+def _sent_files(tracks):
+    """{nom LOCAL du fichier: {filename monté, sha256}} — les pistes de son (ni take.json, ni partition)."""
+    return {t.get("orig") or t["filename"]: {"filename": t["filename"], "sha256": t["sha256"]}
+            for t in tracks if t.get("kind") not in ("meta", "score")}
+
+
+# ── ENVOYER PUIS SUPPRIMER DE CE GOLEM (docs/shared-rack.md §5.4, décidé le 2026-12-08) ──────────────────────
+# Sur un rack partagé, tout ce qui reste sur le disque se lit depuis l'écran local. Le groupe peut donc monter sa prise
+# ET la retirer du rack. Proposé, jamais automatique, et la prise ne part du disque que quand golem.fm a CHAQUE fichier
+# de son et de MIDI, fini, au même sha256. Sinon elle reste, et le rapport dit pourquoi.
+ALL_KINDS = ("mix", "track", "di", "midi")
+
+
+def _local_files(name):
+    from . import takes
+    p = os.path.join(takes.RECORDINGS, name)
+    if os.path.isfile(p):
+        return [name]
+    return sorted(f for f in os.listdir(p) if f.lower().endswith((".wav", ".mid"))) if os.path.isdir(p) else []
+
+
+def confirm_on_server(name):
+    """(True, []) si golem.fm a tous les fichiers de la prise ; sinon (False, [ce qui manque]). Lit ce que la prise a
+    chez golem.fm en la rouvrant SANS rien déclarer (comme upload_di), et le compare aux sha256 envoyés."""
+    from . import golemfm, takes
+    man = takes._read_json(takes.manifest_path_of(name) or "") or {}
+    sent = {**((man.get("upload") or {}).get("files") or {}), **((man.get("upload_di") or {}).get("files") or {})}
+    if not sent and (man.get("upload") or {}).get("state") == "done":
+        # montée AVANT le 2026-12-08 : pas de trace des sha envoyés — on les recalcule ; un encodage qui ne retombe pas
+        # sur le même sha garde la prise (le sens d'erreur sûr)
+        with contextlib.suppress(OSError):
+            sent = _sent_files(prepare(name, ALL_KINDS))
+    missing = [f for f in _local_files(name) if f not in sent]
+    if missing:
+        return False, missing
+    tag = man.get("band")
+    bid = tag.get("id") if isinstance(tag, dict) else tag
+    base, token = golemfm._cfg()
+    if not bid or not token:
+        return False, ["not paired" if bid else "no band"]
+    st, rec = golemfm._req("/api/ext/recordings", token=token,
+                           body={"uid": takes.uid_of(name), "take": man, "band": bid, "tracks": []})
+    if st != 200 or not isinstance(rec, dict):
+        return False, [f"golem.fm did not answer ({st})"]
+    have = {t.get("filename"): t for t in (rec.get("tracks") or []) if isinstance(t, dict)}
+    bad = [loc for loc, s in sent.items() if loc in _local_files(name)
+           and not ((have.get(s["filename"]) or {}).get("done") and have[s["filename"]].get("sha256") == s["sha256"])]
+    return (not bad), bad
+
+
+def _remove_take(name):
+    import shutil as _sh
+    from . import takes
+    p = os.path.join(takes.RECORDINGS, os.path.basename(name))
+    if os.path.isdir(p):
+        _sh.rmtree(p, ignore_errors=True)
+    elif os.path.isfile(p):
+        os.remove(p)
+        with contextlib.suppress(OSError):
+            os.remove(p + ".json")
+    return not os.path.exists(p)
+
+
+def upload_and_remove_one(name):
+    """Monte ce qui manque de la prise (tout : mix, lanes, DI, MIDI), vérifie chez golem.fm, puis la retire du disque."""
+    from . import takes
+    uid = takes.uid_of(name)
+    man = takes._read_json(takes.manifest_path_of(name) or "") or {}
+    if (man.get("upload") or {}).get("state") != "done":
+        rep = upload_take(name, ALL_KINDS)
+        if not rep.get("ok"):
+            return {**rep, "removed": False}
+    else:
+        man_di = man.get("upload_di") or {}
+        has_di = any(kind_of(f) == "di" for f in _local_files(name))
+        if has_di and man_di.get("state") != "done":
+            rep = upload_di(name)
+            if not rep.get("ok"):
+                return {**rep, "removed": False}
+    ok, missing = confirm_on_server(name)
+    if not ok:
+        log.warning(f"{uid} gardée sur le rack : golem.fm n'a pas tout ({', '.join(missing)[:200]})")
+        return {"ok": False, "uid": uid, "removed": False, "reason": "not_confirmed", "missing": missing}
+    removed = _remove_take(name)
+    log.info(f"{uid} montée et retirée de ce golem" if removed else f"{uid} montée, mais pas retirée du disque")
+    return {"ok": removed, "uid": uid, "removed": removed}
+
+
+def upload_and_remove(uids):
+    """Le geste de l'écran : en fond, une prise à la fois, sous le verrou du monteur. L'ack dit `queued`."""
+    from . import takes
+    by_uid = {takes.uid_of(e["name"]): e["name"] for e in takes._entries()}
+    picked = [u for u in (uids or []) if u in by_uid]
+
+    def run():
+        with _lock:
+            for uid in picked:
+                ok, why = can_run()
+                if not ok:
+                    _last[uid] = {"ok": False, "uid": uid, "reason": why, "removed": False}
+                    break
+                _last[uid] = upload_and_remove_one(by_uid[uid])
+    threading.Thread(target=run, daemon=True).start()
+    return {"queued": picked, "skipped": sorted(set(uids or []) - set(picked))}
 
 
 def queue_di(uid, band=None):

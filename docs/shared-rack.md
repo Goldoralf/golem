@@ -1,6 +1,7 @@
 # A shared rack — several bands on one golem
 
-> **Status: FIXED** (2026-12-08, the maintainer) — nothing is built yet; build order in §8. Reviewed the same day by
+> **Status: CODED** (2026-12-08) — FIXED by the maintainer, then built the same day on golem.fm and on the rack (§8);
+> not yet tried with a real second band. Reviewed the same day by
 > both golem.fm sessions (their points are folded in: §2, §4, §5.7, §7); the maintainer decided every open question
 > (§7). A golem in a rehearsal room is an **open-access device**: every band attached to it uses it fully.
 
@@ -270,4 +271,10 @@ On the next roster sync after a detach, the rack:
    only for the band that is playing); setlists born while an attached band plays carry its `band`; Songs and
    Setlists show the playing band's (the owner and "no band" see everything that is not an attached band's; the
    setlist on the pedalboard always shows) — **CODED 2026-12-08**.
-4. Rack: attach screen with the warning (§5.4); phones read-only outside their band (§5.5); backup exclusions (§5.6).
+4. Rack: attach screen with the warning (§5.4: Settings ▸ Connect ▸ golem.fm ▸ "Bands on this golem", `app/connect-bands.js`,
+   routes `/api/golemfm/attach…`, admin only); "Upload & remove from this golem" per take and per session in Library ▸
+   Tracks ▸ Recordings, shown on a shared rack only (`uploader.upload_and_remove`: uploads mix, lanes, DI and MIDI,
+   then deletes only when golem.fm has every file, `done`, same `sha256`; otherwise the take stays and the report
+   lists what is missing); phones of a member of the other side only are read-only (`auth.other_band_ok`, writes
+   refused except `/api/auth/…`, `rights.other_band` explains it on the Companion); backups leave out attached
+   bands' takes (`rack_spaces.foreign_take_names`) — **CODED 2026-12-08**. Not yet tried with a real second band.

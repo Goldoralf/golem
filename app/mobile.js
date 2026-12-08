@@ -508,7 +508,7 @@ function Companion() {
         <span class="m-grab"></span><span class="c-lbl pad">Live mode on this phone</span>
         ${avail.map(([id, label, ico, sub]) => { const lk = id === 'control' && !rights.control;
           return html`<button class=${cls('m-mo', id === cur && 'on', lk && 'lk')} onClick=${() => setMode(id)}>
-            <span class="ic">${ico}</span><div><b>${label}${lk ? ' 🔒' : ''}</b><small>${lk ? 'View only on this phone: the conductor drives.' : sub}</small></div>
+            <span class="ic">${ico}</span><div><b>${label}${lk ? ' 🔒' : ''}</b><small>${lk ? (rights.other_band ? 'View only: another band is playing.' : 'View only on this phone: the conductor drives.') : sub}</small></div>
             ${id === cur ? html`<span class="dot"></span>` : ''}</button>`; })}
       </div>` : ''}`;
 }

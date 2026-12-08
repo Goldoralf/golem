@@ -41,6 +41,22 @@ export function LoopsPage() {
   const { data: rigState } = useAsync(() => fetch('/api/state').then(r => r.json()), [tick]);
   const { data: bandData } = useAsync(() => fetch('/api/band').then(r => r.json()), [tick]);
   const knownBands = (bandData || {}).bands || [];
+  // UN RACK PARTAGÉ (docs/shared-rack.md §5.4) : tout ce qui reste sur le disque se lit depuis cet écran. Le groupe peut
+  // donc envoyer sa prise à golem.fm ET la retirer d'ici — proposé, jamais automatique ; le bridge ne supprime qu'une
+  // fois que golem.fm a chaque fichier, au même sha256.
+  const shared = knownBands.some(b => b.attached);
+  const [armUp, setArmUp] = useState(null);
+  const [upMsg, setUpMsg] = useState('');
+  const upRemove = async (key, target) => {
+    if (armUp !== key) { setArmUp(key); setTimeout(() => setArmUp(a => a === key ? null : a), 3000); return; }
+    setArmUp(null);
+    const r = await fetch('/api/take/upload-remove', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(target) }).then(x => x.json()).catch(() => null);
+    const n = ((r || {}).queued || []).length;
+    setUpMsg(n ? `Uploading ${n} take${n > 1 ? 's' : ''} — each one leaves this golem once golem.fm has all of it.`
+               : 'Nothing to upload: these takes have no band yet.');
+    setTimeout(() => setTick(t => t + 1), 4000);
+  };
   const [bandPick, setBandPick] = useState(null);     // id de session dont le sélecteur est ouvert
   // NOMMER une prise : le seul champ d'agrément qu'un humain écrit dans un manifeste. Le titre
   // voyage jusqu'à golem.fm, qui le respecte s'il est là (sinon il titre depuis le backing, le
@@ -213,6 +229,9 @@ export function LoopsPage() {
       <a class="rec-rpp edit-only" href=${'/api/take/rpp/' + encodeURIComponent(it.rpp)} onClick=${saveClick('/api/take/rpp/' + encodeURIComponent(it.rpp))}
         title=${'REAPER project (.rpp) of this take — ' + (it.multi ? it.files.length + ' tracks' : '1 track') + ', audio as recorded, no effects; written next to the audio files'}>.rpp</a>
       ${it.multi ? html`<span class="rec-count">×${it.files.length}</span>` : ''}
+      ${shared && it.dir && it.man.band ? html`<button class=${cls('rec-upx', armUp === it.delKey && 'arm')}
+        title="upload this take to golem.fm, then remove it from this golem (only once golem.fm has all of it)"
+        onClick=${() => upRemove(it.delKey, { dirs: [it.dir] })}>${armUp === it.delKey ? 'sure?' : '⇪'}</button>` : ''}
       <button class=${cls('rec-del', armDel === it.delKey && 'arm')}
         title=${it.multi ? 'delete take' : 'delete'}
         onClick=${it.onDel}>${armDel === it.delKey ? 'sure?' : '🗑'}</button>
@@ -249,6 +268,8 @@ export function LoopsPage() {
       ${/* le refus au PIED n'a pas de réponse HTTP à afficher : l'écran est le seul endroit où
             l'on peut apprendre pourquoi rien ne s'est passé quand on a appuyé. */''}
       ${perfErr ? html`<div class="rec-diskerr">⚠ ${esc(perfErr)}</div>` : ''}
+      ${upMsg ? html`<div class="rec-wait"><span>${upMsg}</span><span class="grow"></span>
+        <button class="mini" onClick=${() => setUpMsg('')}>OK</button></div>` : ''}
       ${disk.free != null ? html`<div class=${cls('rec-disk', low && 'low')}
         title=${'takes ' + gb(disk.takes) + ' GB · ' + (disk.lanes || 1) + ' track'
                 + ((disk.lanes || 1) > 1 ? 's' : '') + ' at ' + (disk.rate / 1e6).toFixed(2) + ' MB/s'
@@ -268,7 +289,7 @@ export function LoopsPage() {
         ${knownBands.map(b => html`<button class="mini" title=${'tag them all as ' + b.name}
           onClick=${() => setBand({ dirs: untagged.map(i => i.delKey) }, { id: b.id })}>◈ ${esc(b.name)}</button>`)}
       </div>` : ''}
-      ${days.length ? days.map(d => html`<div class="rec-day">
+      ${days.length ? days.map((d, di) => html`<div class="rec-day">
         <div class="rec-day-lb">${d.lb}<em>${d.items.length} take${d.items.length > 1 ? 's' : ''}</em>
           ${/* LE GROUPE VIT ICI, sur la session — pas sur chaque carte (docs §4). Un tap
                 retague toute la répète. Le rack ne PROPOSE que ce qu'il connaît : il
@@ -295,6 +316,13 @@ export function LoopsPage() {
             </span>` : ''}
           </span>` : ''}
         </div>
+        ${shared && d.sid && d.band ? html`<div class="rec-upx-row">
+          <span class="muted">${di === 0 ? 'Shared golem: anyone at this screen can open these takes.' : ''}</span>
+          <button class=${cls('mini', 'rec-upx-all', armUp === 's:' + d.sid && 'arm')}
+            title="upload the whole session to golem.fm, then remove it from this golem"
+            onClick=${() => upRemove('s:' + d.sid, { session: d.sid })}>
+            ${armUp === 's:' + d.sid ? 'Sure? Upload, then remove' : '⇪ Upload & remove from this golem'}</button>
+        </div>` : ''}
         <div class="rec-grid">${d.items.map(card)}</div>
       </div>`) : html`<div class="empty">No takes yet — tap the record button of the Live screen (or the Rec footswitch), play,
           then stop. Each take lands here, in the format set in the Rec block.</div>`}

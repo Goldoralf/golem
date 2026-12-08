@@ -1205,6 +1205,21 @@ def take_upload(body: dict = None):
     return uploader.queue(b.get("uids"), kinds)
 
 
+@router.post("/api/take/upload-remove")
+def take_upload_remove(body: dict = None):
+    """« Upload and remove from this golem » (docs/shared-rack.md §5.4) : `{uids}`, `{dirs}` ou `{session: <id>}` (toute
+    la répète). Monte tout ce qui manque, vérifie chez golem.fm, puis retire la prise du disque — jamais avant."""
+    from . import takes, uploader
+    b = body or {}
+    uids = [str(u) for u in (b.get("uids") or []) if u]
+    uids += [takes.uid_of(os.path.basename(str(d))) for d in (b.get("dirs") or []) if d]
+    if b.get("session"):
+        uids += [r["uid"] for r in takes.index() if r.get("session") == b["session"]]
+    if not uids:
+        return JSONResponse({"error": "need {uids} or {session}"}, status_code=400)
+    return uploader.upload_and_remove(sorted(set(uids)))
+
+
 @router.post("/api/take/band")
 def take_band(body: dict):
     """Retague des prises. `dirs` (une ou plusieurs) OU `session` (toute la répète).

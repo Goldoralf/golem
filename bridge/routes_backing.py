@@ -71,6 +71,33 @@ async def golemfm_pair_status():
     return await asyncio.get_running_loop().run_in_executor(None, golemfm.pair_status)
 
 
+# ── RATTACHER UN GROUPE (docs/shared-rack.md §2) — écran local seulement (auth.ADMIN_PREFIX) ─────────────────────
+@router.post("/api/golemfm/attach")
+async def golemfm_attach():
+    r = await asyncio.get_running_loop().run_in_executor(None, golemfm.attach_start)
+    if r.get("ok") and r.get("approve_url"):
+        r["qr"] = _qr_matrix(r["approve_url"])
+    return r
+
+
+@router.get("/api/golemfm/attach/status")
+async def golemfm_attach_status():
+    return await asyncio.get_running_loop().run_in_executor(None, golemfm.attach_status)
+
+
+@router.delete("/api/golemfm/attach")
+def golemfm_attach_cancel():
+    return golemfm.attach_cancel()
+
+
+@router.delete("/api/golemfm/attachments/{bid}")
+async def golemfm_detach(bid: str):
+    r = await asyncio.get_running_loop().run_in_executor(None, golemfm.detach_band, bid)
+    if not r.get("ok"):
+        return JSONResponse({"error": r.get("error")}, status_code=502 if not r.get("status") else 409)
+    return r
+
+
 @router.get("/api/backing/bars/{slug}")
 def backing_bars(slug: str):
     """La carte des mesures de cette backing (docs/bars-format.md), telle que le rack la jouerait : source,

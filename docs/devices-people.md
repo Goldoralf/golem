@@ -160,6 +160,11 @@ person is not a selection made on the rack screen ([identity.md](identity.md) §
   gesture. The pairing status follows the same rule as the pairing (audit 2026-11-04, H3).
 - **Sign out**: `POST /api/auth/signout` drops `fm_auth`; the phone stays paired (its lines, its
   pedals, its conductor right). Nothing is written to golem.fm.
+- **A shared rack** ([shared-rack.md](shared-rack.md) §5.5): while a band of the **other side** plays (an attached
+  band, or the owner and the owner's bands), a phone whose person belongs only to that other side is read-only —
+  every write is refused except `/api/auth/…` (`auth.other_band_ok`), and `rights` says `other_band: true` so the
+  Companion explains it. Admin devices, tablets and computers are unchanged; so is a rack with no attached band.
+  Attaching and detaching a band (`/api/golemfm/attach…`) are admin gestures, like the rack's own pairing.
 - Playing never needs golem.fm: offline, a paired phone works as before; only the owner's gestures
   wait for a sign-in, or are made on the rack screen or the tablet.
 

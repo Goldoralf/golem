@@ -134,14 +134,19 @@ def _add_gear(zf, gears, name, seen, entries):
     return len(tones), n
 
 
-def _add_dir_files(zf, src_dir, arc_prefix, entries, exts=None):
+def _add_dir_files(zf, src_dir, arc_prefix, entries, exts=None, skip=()):
     """Ajoute TOUS les fichiers d'un dossier (récursif), filtrés par extensions si `exts`.
-    Pour le contenu son user (kits JSON + samples/DI/recordings .wav) — pas seulement des .json."""
+    Pour le contenu son user (kits JSON + samples/DI/recordings .wav) — pas seulement des .json.
+    `skip` = des noms de PREMIER niveau du dossier (sous-dossier ou fichier) laissés dehors."""
     if not os.path.isdir(src_dir):
         return
     for root, _dirs, files in os.walk(src_dir):
+        if skip and os.path.relpath(root, src_dir).split(os.sep)[0] in skip:
+            continue
         for b in sorted(files):
             if b.startswith(".") or (exts is not None and not b.lower().endswith(exts)):
+                continue
+            if skip and root == src_dir and b in skip:
                 continue
             full = os.path.join(root, b)
             # TOUJOURS « / » dans un zip : sous Windows relpath rend « perf-…\take.wav », que l'import refuse (et que
@@ -456,7 +461,9 @@ def _add_kind(zf, kind, seen, entries):
             if f.endswith(".mid") or f == "index.json":
                 _add_file(zf, "library/grooves/" + f, seen, entries)
     elif kind == "recordings":
-        _add_dir_files(zf, RECORDINGS_DIR, "recordings", entries, exts=AUDIO_EXTS)
+        # LES PRISES D'UN GROUPE RATTACHÉ ne partent pas dans la sauvegarde du propriétaire (docs/shared-rack.md §5.6)
+        from . import rack_spaces
+        _add_dir_files(zf, RECORDINGS_DIR, "recordings", entries, exts=AUDIO_EXTS, skip=rack_spaces.foreign_take_names())
     elif kind == "standards":
         for sub in ("golem", "synced", "local"):
             _add_dir_files(zf, os.path.join(STANDARDS_DIR, sub), "library/standards/" + sub, entries)

@@ -73,6 +73,8 @@ SENSITIVE_GET_PREFIX = ("/api/backup/", "/api/loop", "/api/take/", "/api/backing
                         "/api/vst-host/capture/parametric", "/api/vst-host/capture/module", "/api/lane/capture",
                         # audit 2026-11-04 (H3) : le statut d'appairage golem.fm porte le code et l'URL d'approbation
                         "/api/golemfm/pair",
+                        # le code « Add a band to this golem » (docs/shared-rack.md §2) : comme celui de l'appairage
+                        "/api/golemfm/attach",
                         # audit 2026-11-04 (M1) : le système de fichiers du rack (dossiers, volumes, chemins absolus, nom
                         # d'utilisateur) se parcourait sans jeton ; /api/separation/browse, la même fonction, était admin
                         "/api/kits/import", "/api/song-folders", "/api/inbox", "/api/storage",
@@ -148,6 +150,8 @@ ADMIN_PREFIX = ("/api/network/", "/api/auth/devices", "/api/backup", "/api/cards
                 # audit 2026-11-04 (H3) : l'appairage golem.fm — le code et l'URL d'approbation étaient lisibles par
                 # tout le LAN, et un membre pouvait lier le rack à son propre compte. Comme /api/integrations.
                 "/api/golemfm/pair",
+                # rattacher un groupe au rack, en détacher un (docs/shared-rack.md §2) : un geste de l'écran local
+                "/api/golemfm/attach",
                 # audit 2026-11-04 (M1) : parcourir les dossiers et les volumes du rack, comme /api/separation/browse
                 "/api/kits/import/browse", "/api/kits/import/scan", "/api/kits/import/read",
                 "/api/kits/import/volumes", "/api/song-folders/browse")
@@ -600,6 +604,19 @@ def _golemfm_paired():
         return False
 
 
+def other_band_ok(dev):
+    """UN RACK PARTAGÉ (docs/shared-rack.md §5.5) : le téléphone d'un membre d'un AUTRE groupe que celui qui joue passe
+    en lecture seule — pas de conductor, pas de Rec, pas de scène — jusqu'à ce que son groupe rejoue. Un admin, une
+    tablette, un ordinateur ne changent pas ; un rack sans groupe rattaché non plus."""
+    if not dev or dev.get("kind") != "Phone" or dev.get("admin"):
+        return True
+    try:
+        from . import rack_spaces
+        return rack_spaces.person_side_ok(dev.get("person"))
+    except Exception:
+        return True
+
+
 def rights_of(dev):
     """Ce que CET appareil peut faire, dit une fois ici pour que le Companion n'en recopie pas les règles."""
     if not dev:
@@ -607,6 +624,11 @@ def rights_of(dev):
     phone = dev.get("kind") == "Phone"
     fa = dev.get("fm_auth") or {}
     signed = fm_signed_in(dev)
+    if not other_band_ok(dev):
+        # un autre groupe joue : il regarde, il ne touche à rien (le bridge refuse de toute façon ses écritures)
+        return {"control": False, "pair_devices": False, "pair_golemfm": False, "other_band": True,
+                "signed_in": signed, "signed_until": (fa["at"] + FM_AUTH_TTL) if signed else None,
+                "band_role": _fm_rights(dev) if signed else None}
     return {"control": (not phone) or bool(dev.get("conductor") or dev.get("admin")),
             "pair_devices": owner_ok(dev),
             "pair_golemfm": owner_ok(dev) or (not _golemfm_paired() and bool(dev.get("conductor"))),
@@ -960,6 +982,8 @@ def allowed_http(request):
     dev = _device_by_token(_presented(request))
     if dev is None:
         return False
+    if method != "GET" and not other_band_ok(dev) and not path.startswith("/api/auth/"):
+        return False                          # docs/shared-rack.md §5.5 : un autre groupe joue, ce téléphone regarde
     if path in OWNER_PATHS:
         # les gestes d'OWNER (2026-11-26) : un admin, ou un owner connecté avec golem.fm. Rack PAS ENCORE appairé
         # à golem.fm : un conductor peut lancer l'appairage depuis son téléphone (personne ne détourne un lien qui

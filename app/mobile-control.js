@@ -135,7 +135,11 @@ export function ControlPage({ st, c, rights, onTuner, onSignIn }) {
   const scene = id => canDrive && id !== st.scene_id && act(() => post('/api/recall', { scene: id }));
   const stomp = sw => canDrive && act(() => post('/api/stomp', { switch: sw }));
 
-  const lock = !canDrive ? html`<div class="cc-lock"><i>🔒</i><div><b>This phone can watch, not drive.</b>
+  // UN RACK PARTAGÉ (docs/shared-rack.md §5.5) : un autre groupe joue — ce téléphone regarde jusqu'à ce que le sien rejoue
+  const lock = !canDrive && rights && rights.other_band ? html`<div class="cc-lock"><i>🔒</i><div><b>Another band is playing.</b>
+      <span>This golem is shared: while another band is on it, this phone only watches. It drives again when your band
+      is back on the golem.</span></div></div>`
+    : !canDrive ? html`<div class="cc-lock"><i>🔒</i><div><b>This phone can watch, not drive.</b>
       <span>Scenes, stomps and loading a song change the sound for the whole band. Ask for the conductor right on the rack
       (Settings ▸ Connect ▸ Devices), or sign in with golem.fm as the band's owner.</span></div></div>` : '';
   const errLine = err ? html`<p class="c-err">${err}</p>` : '';

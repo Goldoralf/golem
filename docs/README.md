@@ -137,7 +137,7 @@ to contribute), [`../CLAUDE.md`](../CLAUDE.md) (the briefing for AI coding agent
 | [modes.md](modes.md) | PARTLY CODED | Machine modes: services and inputs vetoed, UI shaped |
 | [devices-people.md](devices-people.md) | CODED | Paired devices carry a person; the Companion on phones |
 | [identity.md](identity.md) | PARTLY CODED | Devices and people: the roster, attribution per input |
-| [shared-rack.md](shared-rack.md) | FIXED, not built | Several bands on one golem: a band attaches to the rack, what follows the band, what goes up where, security review |
+| [shared-rack.md](shared-rack.md) | CODED | Several bands on one golem: a band attaches to the rack, what follows the band, what goes up where, security review |
 | [shell.md](shell.md) | CODED (rack side) | The read-only shell shown by golem.fm |
 | [user-docs.md](user-docs.md) | PARTLY CODED | The musicians' documentation: the factory snapshot and the page anchors golem.fm shows in its docs |
 | [anim-packs.md](anim-packs.md) | CODED (rack side) | Tile animation packs |

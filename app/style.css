@@ -3777,6 +3777,14 @@ html.tiles-still .lpad .lcy-it{animation:none}
   color:var(--muted); cursor:pointer; font-size:12px; line-height:1.3}
 .rec-del:hover{color:var(--metal); border-color:var(--metal)}
 .rec-del.arm{color:#fff; background:var(--metal); border-color:var(--metal); font-weight:700}
+/* rack partagé (docs/shared-rack.md §5.4) : envoyer puis retirer du golem */
+.rec-upx{flex:none; background:transparent; border:1px solid transparent; border-radius:7px; padding:2px 6px;
+  color:var(--muted); cursor:pointer; font:inherit}
+.rec-upx:hover{color:var(--accent); border-color:var(--accent)}
+.rec-upx.arm{color:#fff; background:var(--accent); border-color:var(--accent); font-weight:700}
+.rec-upx-row{display:flex; align-items:center; gap:8px; margin:0 0 6px; font-size:12px}
+.rec-upx-row .muted{flex:1}
+.rec-upx-all.arm{color:#fff; background:var(--accent); border-color:var(--accent)}
 .rec-body{position:relative; z-index:1; background:var(--panel2); border:1px solid var(--line);
   border-left:3px solid var(--rec-c); border-top:none; border-radius:0 0 10px 10px; padding:7px 10px 6px;
   display:flex; flex-direction:column; gap:6px}
@@ -8380,6 +8388,18 @@ button.mode-live{background:transparent; cursor:pointer}
 .mst-grid{display:grid; grid-template-columns:1.05fr .95fr; gap:18px; align-items:start}
 .mst-grid .mst-l, .mst-grid .mst-r{display:flex; flex-direction:column; gap:8px; min-width:0}
 .mst-grid .diag-consent{margin:0} .mst-grid .diag-consent p{margin:2px 0 0; font-size:12px}
+/* Connect ▸ golem.fm : les groupes rattachés à ce golem (docs/shared-rack.md §2) */
+.rb{border-top:1px solid var(--line); padding-top:8px; display:flex; flex-direction:column; gap:4px}
+.rb-row{display:flex; align-items:center; gap:6px; flex-wrap:wrap}
+.rb-row .grow{flex:1}
+.rb-chip{display:inline-flex; align-items:center; gap:4px; background:var(--panel2); border:1px solid var(--line);
+  border-radius:999px; padding:1px 4px 1px 9px; font-size:12px}
+.rb-x{background:transparent; border:0; color:var(--muted); cursor:pointer; font:inherit; padding:0 4px; border-radius:999px}
+.rb-x:hover, .rb-x.arm{color:#fff; background:var(--metal)}
+.rb p{margin:0}
+.rb-attach{margin-top:0; padding:12px; gap:14px}
+.rb-attach .qr{flex:none; width:150px; height:150px}
+.rb-attach .qr-help{font-size:12px}
 /* « Ask golem » (docs/assistant.md §5, mockups/health-fix.html écran 4) */
 .hl-ask{display:flex; align-items:center; gap:8px; border:1px solid rgba(94,200,255,.35); background:rgba(94,200,255,.05); border-radius:9px; padding:0 10px; height:30px; color:var(--muted); font-size:12px; cursor:pointer; white-space:nowrap; flex:none}
 .hl-ask b{color:#5ec8ff; font-size:12px}

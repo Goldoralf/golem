@@ -142,22 +142,21 @@ def test_une_ligne_libre_devient_une_chanson(dirs):
 def test_retouche_portee_song_va_a_la_chanson(dirs):
     d = S.create("KITN", "cover", preset="riot", bpm=88)
     sid = _setlist(dirs, [{"id": "l1", "rev": 1, "band_song": d["id"]}])
-    SL.update_line(sid, "l1", scope="song", bpm=90)
+    SL.update_line(sid, "l1", bpm=90)
     assert S.load(d["id"])["sheet"]["bpm"] == 90
     ln = SL.load(sid)["lines"][0]
     assert "bpm" not in ln and "line_overrides" not in ln
 
 
-def test_retouche_portee_line_devient_une_exception_declaree(dirs):
+def test_une_vieille_exception_du_soir_est_abandonnee(dirs):
+    """2026-12-08 : le « tonight only » est retiré. Une ligne reçue avec une exception joue la chanson, et une
+    retouche du champ au rack va à la chanson et efface l'exception de la ligne."""
     d = S.create("KITN", "cover", preset="riot", bpm=88)
-    sid = _setlist(dirs, [{"id": "l1", "rev": 1, "band_song": d["id"]}])
-    SL.update_line(sid, "l1", scope="line", bpm=80)
+    sid = _setlist(dirs, [{"id": "l1", "rev": 1, "band_song": d["id"], "bpm": 80, "line_overrides": ["bpm"]}])
+    assert S.line_sheet(SL.load(sid)["lines"][0])["bpm"] == 88
+    SL.update_line(sid, "l1", bpm=92)
     ln = SL.load(sid)["lines"][0]
-    assert ln["bpm"] == 80 and ln["line_overrides"] == ["bpm"]
-    assert S.line_sheet(ln)["bpm"] == 80 and S.load(d["id"])["sheet"]["bpm"] == 88
-    SL.update_line(sid, "l1", scope="line", bpm=None)                   # vider l'exception
-    ln = SL.load(sid)["lines"][0]
-    assert "line_overrides" not in ln and S.line_sheet(ln)["bpm"] == 88
+    assert S.load(d["id"])["sheet"]["bpm"] == 92 and "bpm" not in ln and "line_overrides" not in ln
 
 
 # ── on ne perd jamais une référence que l'autre côté ne sait pas résoudre ───────────────────

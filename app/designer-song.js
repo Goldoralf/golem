@@ -144,19 +144,6 @@ export function SongBar({ ctx }) {
   </span>`;
 }
 
-// la ligne de setlist chargée surcharge-t-elle ce champ ce soir ? (`line_overrides`, songs.md §9.7)
-function tonight(ctx, setlists, key) {
-  if (!ctx.lineId) return null;
-  for (const sl of ((setlists || {}).setlists || [])) {
-    const i = (sl.lines || []).findIndex(l => l.id === ctx.lineId);
-    if (i >= 0) {
-      const l = sl.lines[i];
-      return (l.line_overrides || []).includes(key) ? { where: (sl.name || sl.id) + ' #' + bankNo(i), line: l } : null;
-    }
-  }
-  return null;
-}
-
 // UNE LIGNE SOUS LES TIROIRS (§4) : avec une chanson, où elle joue aussi ; sans, quelles chansons ont leurs valeurs
 export function PerSongNote({ ctx }) {
   const songs = (ctx.used || {}).songs || [];
@@ -173,7 +160,7 @@ export function PerSongNote({ ctx }) {
 }
 
 // LE CLICK EN DEUX COLONNES (§4) : ce preset, toutes les chansons | cette chanson seulement
-export function ClickSongCols({ ctx, block, presetBpm, setlists }) {
+export function ClickSongCols({ ctx, block, presetBpm }) {
   const [glob, setGlob] = useState(null);
   const [setSig, setSetSig] = useState(false);
   useEffect(() => { fetch('/api/click').then(r => r.json()).then(setGlob).catch(() => null); }, []);
@@ -186,8 +173,6 @@ export function ClickSongCols({ ctx, block, presetBpm, setlists }) {
   const pOn = !block.bypass;
   const sOn = ov.bypass != null ? !ov.bypass : null;
   const saveBlk = patch => ctx.saveSheet({ blocks: sheetBlocks(sh, block.id, patch) });
-  const bpmT = tonight(ctx, setlists, 'bpm');
-  const blkT = tonight(ctx, setlists, 'blocks');
   const sigOwn = sBeats != null || sDen != null || setSig;
   const reset = fn => html`<button class="dsc-rst" onClick=${fn}>↺ use the preset's</button>`;
   return html`<div class="dsc">
@@ -198,8 +183,7 @@ export function ClickSongCols({ ctx, block, presetBpm, setlists }) {
       <span class="dsc-st"><button onClick=${() => ctx.saveSheet({ bpm: Math.max(20, (sh.bpm || presetBpm || 120) - 1) })}>−</button>
         <b>${sh.bpm || presetBpm || 120}</b>
         <button onClick=${() => ctx.saveSheet({ bpm: Math.min(300, (sh.bpm || presetBpm || 120) + 1) })}>+</button></span>
-      ${sh.bpm ? html`<em>the song's tempo</em>${reset(() => ctx.saveSheet({ bpm: null }))}` : html`<i>same as the preset</i>`}
-      ${bpmT ? html`<em class="dsc-tn">${esc(bpmT.where)} plays ${bpmT.line.bpm || '?'} tonight</em>` : ''}</div>
+      ${sh.bpm ? html`<em>the song's tempo</em>${reset(() => ctx.saveSheet({ bpm: null }))}` : html`<i>same as the preset</i>`}</div>
 
     <div class="dsc-k">Time signature</div><div><b>${pBeats}/${pDen}</b><i>global</i></div>
     <div class="sg">${sigOwn ? html`
@@ -212,8 +196,7 @@ export function ClickSongCols({ ctx, block, presetBpm, setlists }) {
     <div class="dsc-k">On at start</div><div><b>${pOn ? 'on' : 'off'}</b></div>
     <div class="sg">${sOn == null ? html`<i>same as the preset</i>
         <button class="mini" onClick=${() => saveBlk({ bypass: pOn })}>${pOn ? 'Off' : 'On'} for this song</button>`
-      : html`<b class=${cls(sOn && 'dsc-on')}>${sOn ? 'on' : 'off'}</b>${reset(() => saveBlk({ bypass: null }))}`}
-      ${blkT ? html`<em class="dsc-tn">${esc(blkT.where)} has its own blocks tonight</em>` : ''}</div>
+      : html`<b class=${cls(sOn && 'dsc-on')}>${sOn ? 'on' : 'off'}</b>${reset(() => saveBlk({ bypass: null }))}`}</div>
   </div>
   ${ctx.said ? html`<span class="bad">${esc(ctx.said)}</span>` : ''}`;
 }

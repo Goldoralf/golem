@@ -542,7 +542,7 @@ export function ParamSheet({ cpu, block, def, tones, ovr, sceneId, sceneOff, fxI
               montre les valeurs de la chanson à côté de celles du preset */''}
         ${svc && svc.songCtx && ['click', 'sample'].includes(block.type) ? html`<${PerSongNote} ctx=${svc.songCtx} />` : ''}
         ${svc && svc.songCtx && svc.songCtx.sid && block.type === 'click' ? html`<${ClickSongCols} ctx=${svc.songCtx} block=${block}
-            presetBpm=${bpm || (svc.preset || {}).bpm} setlists=${svc.setlists} />` : ''}
+            presetBpm=${bpm || (svc.preset || {}).bpm} />` : ''}
 
         ${def.engine === 'virtual' || def.engine === 'mode' ? html`
           <div class=${cls('svc-panel', isDrums && 'drum-wide', block.type === 'standard' && 'std-wide', block.type === 'backing-track' && 'bkd-wide', block.type === 'looper' && 'loop-wide')}>

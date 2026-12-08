@@ -64,8 +64,8 @@ What is played is recomposed by `recall.effective_preset(p)`:
 - **Outside a song** (a preset recalled on its own), `config.arr` is emptied: no automation. The
   screen says so (§12).
 
-Writes from the rack declare their scope (`setlists.update_line(..., scope=song|line)`): fixing the
-arrangement goes to the song, a "tonight only" change stays on the line.
+A rack edit of the arrangement on a line that plays a song goes to the song (`setlists.update_line`); there is
+no "tonight only" change since 2026-12-08 ([setlists.md](setlists.md) §5).
 
 Two one-shot startup migrations exist, both idempotent:
 `arrangement.migrate_foot_to_rig()` (moves an old per-line pedal to the rig block, keeping the most

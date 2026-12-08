@@ -1532,7 +1532,8 @@ def push_setlist(sid, delay=5.0):
         # ce titre pour `was`) ; après, un titre égal à celui de la chanson n'y crée pas d'exception.
         from . import songs as _songs
         doc["lines"] = _songs.wire_titles(doc.get("lines") or [])
-        # §9.12 : `scopes` = les CONSIGNES d'écriture en attente ({line_id: song|line}) — elles
+        # §9.12 : `scopes` = les CONSIGNES d'écriture en attente ({line_id: {champ: "song"}} — plus jamais
+        # « line » depuis le retrait du « tonight only », 2026-12-08) — elles
         # voyagent avec le miroir et sont EFFACÉES dès qu'il est accepté. Une consigne n'est pas un
         # état : la garder ferait dire à une vieille ligne où irait une retouche qu'on ne fait plus.
         # ⚠ `scopes` part TOUJOURS, même VIDE (golem.fm, 2026-09-18) : sa PRÉSENCE dit que ce rack sait

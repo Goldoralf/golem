@@ -17,7 +17,7 @@ engine), [golem-format.md](golem-format.md) (the `.golem` container), [song-fold
 | **Setlist** | the running order — and, per line, optional evening exceptions ([setlists.md](setlists.md) §5) |
 
 Everything edited on the song page **is** the song: there is no scope switch in Songs. Editing a song changes
-every setlist that plays it, except fields a line explicitly overrides.
+every setlist that plays it.
 
 ## 2. Identity
 
@@ -86,8 +86,8 @@ carried preset is created if absent, kept if identical, and **the rack's own pre
 
 A setlist line that carries `band_song` plays its song ([setlists.md](setlists.md) §3–4):
 
-- `songs.line_sheet(line)` = the song's sheet, overridden **only** by the keys listed in the line's
-  `line_overrides`. A line without `band_song` uses its own fields; a song missing from the rack lets the line
+- `songs.line_sheet(line)` = the song's sheet, with no evening exception since 2026-12-08; a field the line
+  declares in `line_overrides` only fills a field the sheet lacks ([setlists.md](setlists.md) §5). A line without `band_song` uses its own fields; a song missing from the rack lets the line
   play what it carries.
 - `setlists.pid_of(line)` returns the preset of that sheet — so changing a song's preset changes the bank of
   every setlist that plays it (reflash the foot controller chip if its claims depend on it,
@@ -177,10 +177,5 @@ The rack is autonomous: a rack-born song plays, is arranged and joins setlists w
 
 - Pulling a band's full repertoire on demand: `GET /api/songs/source` reports that no source is available yet
   (`available: false` with a sentence for the screen); songs arrive through `song-push` jobs and with setlists.
-- Creating an evening exception **on the rack**. No rack screen sends `scope: "line"`: a song line is read in the
-  setlist and edited in its song (`app/page-setlist-groups.js` `SongLine`), so every rack edit goes to the song.
-  Exceptions are made on golem.fm and arrive with the setlist; the rack plays them (`line_overrides`).
-  `POST /api/setlists/{sid}/line {scope: "line"}` and the Gig default (`setlists.default_scope`) exist for a
-  future screen ([setlists.md](setlists.md) §5).
 - Local propagation of a song edit to other racks' resolved lines: the rack writes into its local song; other
   setlists on golem.fm follow after sync.

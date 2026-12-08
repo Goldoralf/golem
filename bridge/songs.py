@@ -1001,26 +1001,28 @@ def delete(sid):
 
 # ── la fiche d'une LIGNE de setlist ─────────────────────────────────────────────────────────
 def line_sheet(line):
-    """La fiche que CETTE ligne joue (docs/songs.md §9.7) : celle de sa chanson, surchargée par les
-    SEULES clés que la ligne déclare dans `line_overrides` (« ce soir à 108 »).
+    """La fiche que CETTE ligne joue (docs/songs.md §4) : celle de sa chanson, sans exception.
 
-    ⚠ POURQUOI PAS « la ligne gagne champ par champ » (la règle d'avant le 2026-09-22) : golem.fm
-    pousse des lignes RÉSOLUES, qui portent une copie de la fiche. Avec cette règle, une retouche de la
-    chanson au rack ne jouait jamais — la vieille copie de la ligne gagnait. `line_overrides` est le
-    seul endroit qui distingue une exception d'une copie (§9.12 : « il débloque la propagation locale
-    en v2 » — c'est la v2).
+    ⚠ PLUS D'EXCEPTION DU SOIR (2026-12-08) : `line_overrides` (« ce soir à 108 ») est retiré, ici et sur
+    golem.fm. Une vieille ligne qui en porte encore joue la chanson : l'exception d'un soir est passée.
+    SAUF un trou de la fiche : un champ que la ligne déclare et que la chanson N'A PAS (un rig posé sur la
+    ligne avant que la chanson ait une fiche) joue encore — golem.fm le garde aussi (migration du
+    2026-12-08) ; le retirer laisserait la ligne sans rig. La fiche gagne dès qu'elle a le champ.
+    golem.fm pousse des lignes RÉSOLUES, qui portent une copie de la fiche : c'est la chanson qui gagne,
+    sinon une retouche de la chanson au rack ne jouerait jamais.
 
-    Une ligne SANS `band_song` (ligne libre d'avant) est maîtresse de son contenu ; une chanson ABSENTE
-    du rack (setlist reçue avant son répertoire) laisse la ligne jouer ce qu'elle porte."""
+    Une ligne SANS `band_song` (ligne libre) est maîtresse de son contenu ; une chanson ABSENTE du rack
+    (setlist reçue avant son répertoire) laisse la ligne jouer ce qu'elle porte."""
     if not isinstance(line, dict):
         return {}
-    own = {k: line[k] for k in SHEET_FIELDS if k in line and line[k] not in (None, "")}
     bs = line.get("band_song")
     song = load(bs) if bs else None
     if not song:
-        return own
-    ov = [k for k in (line.get("line_overrides") or []) if k in own]
-    return {**(song.get("sheet") or {}), **{k: own[k] for k in ov}}
+        return {k: line[k] for k in SHEET_FIELDS if k in line and line[k] not in (None, "")}
+    sheet = {k: v for k, v in (song.get("sheet") or {}).items() if v not in (None, "")}
+    gaps = {k: line[k] for k in (line.get("line_overrides") or [])
+            if k in SHEET_FIELDS and k not in sheet and line.get(k) not in (None, "")}
+    return {**(song.get("sheet") or {}), **gaps}
 
 
 def line_title(line):

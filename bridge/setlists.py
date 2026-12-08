@@ -587,56 +587,34 @@ def save(sl):
 
 
 # ── `scope` — OÙ VA UNE RETOUCHE FAITE ICI (§9.12, sens retour) ───────────────────────────────
-# « song » : la modification va à la CHANSON, toutes ses setlists suivent. « line » : elle ne vaut que
-# pour CE SOIR. C'est une CONSIGNE D'ÉCRITURE : elle dit où ça va, pas ce que la ligne EST — stockée
-# sur la ligne, on ne saurait plus distinguer une ligne héritée d'une ligne surchargée à l'identique.
-# Elle voyage donc à part, dans `sl["scopes"] = {line_id: {champ: scope}}`, et elle est EFFACÉE dès que
-# le miroir est accepté (golemfm.push_setlist) : c'est une instruction en attente, pas un état.
-# ⚠ UNE CONSIGNE PAR CHAMP, pas par ligne (golem.fm, 2026-09-18) : la consigne est par ÉCRITURE, mais
-# le miroir FUSIONNE les écritures. Hors ligne, en répète : on corrige l'arrangement (scope `song`),
-# puis on règle un tempo « tonight only » (scope `line`) sur la même ligne. Avec une consigne par
-# ligne, la dernière gagnait et l'arrangement corrigé partait en exception du soir, sans que personne
-# le sache. Une retouche ULTÉRIEURE du même champ remplace sa consigne — ça, c'est voulu.
-# ⚠ Elle ne couvre QUE les champs de la FICHE — `title` (l'exception du soir « Toxicity (acoustic) »)
-# et `song_slug` (l'attachement au catalogue, qui se change dans Band ▸ Songs) en sont EXCLUS.
-SCOPES = ("song", "line")
+# TOUJOURS LA CHANSON (2026-12-08, le mainteneur : « le réglage d'un soir […] feature inutile dans la pratique »).
+# Le « tonight only » (scope `line`, et son défaut `line` en mode Gig) est RETIRÉ, ici et sur golem.fm : une
+# retouche faite au rack sur une ligne qui a une chanson va à la chanson, toutes ses setlists suivent.
+# La consigne `scopes` voyage encore vers golem.fm, toujours `song`, tant que leur serveur la lit.
+# Elle ne couvre QUE les champs de la FICHE — `title` (le titre de la ligne) et `song_slug` (l'attachement au
+# catalogue, qui se change dans Band ▸ Songs) en sont EXCLUS. Une ligne SANS chanson porte ses champs, par nature.
+SCOPES = ("song",)
 SCOPED_FIELDS = ("preset", "bpm", "tuning", "capo", "note", "backing", "arrangement", "blocks")
 
 
-def default_scope(mode=None):
-    """Le défaut se LIT dans la carte du mode : « line » quand ce mode joue UN CONCERT (`take_kind`
-    vaut `gig` — sur scène, ce qu'on retouche est ce soir), « song » partout ailleurs (en répète on
-    corrige le morceau). Aucune énumération d'ids : une règle qui énumère rate le mode suivant.
-
-    ⚠ CORRIGÉ le 2026-09-18 (golem.fm) : la première version lisait `ui.locked`. Il coïncide
-    aujourd'hui — seul Gig est verrouillé — mais c'est une NATURE lue sur un champ déclaré pour AUTRE
-    CHOSE : `ui.locked` ne commande que la sortie par appui long sur le logo (mesuré le matin même,
-    docs/modes.md §7 bis). Un mode maison verrouillé pour qu'un enfant ne sorte pas du kiosque aurait
-    rangé ses corrections de répète en « tonight only ». `take_kind` DIT la situation de jeu, et c'est
-    le vocabulaire partagé avec golem.fm (Agenda, Recordings)."""
-    from . import modes as _modes
-    return "line" if _modes.take_kind(mode if mode is not None else _modes.current()) == "gig" else "song"
-
-
-def update_line(sid, line_id, scope=None, **fields):
+def update_line(sid, line_id, **fields):
     """Édite UNE ligne : rev de ligne +1. Rend la setlist, None si inconnue. `bpm: None` retire le
-    tempo (jamais 0, jamais celui du preset recopié). `scope` (§9.12) : la consigne d'écriture posée
-    à part pour le prochain miroir — seulement si ce geste touche un champ de la FICHE."""
+    tempo (jamais 0, jamais celui du preset recopié). Un geste qui touche un champ de la FICHE pose la
+    consigne `song` (§9.12) pour le prochain miroir."""
     sl = load(sid)
     if not sl:
         return None
     for ln in sl["lines"]:
         if ln.get("id") == line_id:
             # ── UNE LIGNE QUI JOUE UNE CHANSON DU RACK (docs/songs.md §9.7) ─────────────────────────
-            # Ses champs de fiche ne jouent que s'ils sont déclarés dans `line_overrides`. Donc : portée
-            # « song » -> la retouche va à la CHANSON (toutes ses setlists suivent), la ligne n'y touche
-            # pas ; portée « line » -> la ligne la porte ET la déclare en exception. Sans ça, une retouche
-            # de l'arrangement depuis le Designer s'écrivait sur la ligne et ne jouait jamais.
+            # Ses champs de fiche sont ceux de la CHANSON : la retouche va à la chanson (toutes ses setlists
+            # suivent), la ligne n'y touche pas. Sans ça, une retouche de l'arrangement depuis le Designer
+            # s'écrivait sur la ligne et ne jouait jamais.
             from . import songs as _songs
             song = _songs.load(ln["band_song"]) if ln.get("band_song") else None
             if song:
                 sheet_f = {k: v for k, v in fields.items() if k in SCOPED_FIELDS}
-                if sheet_f and scope != "line":
+                if sheet_f:
                     _songs.update(song["id"], **sheet_f)
                     ov = [k for k in (ln.get("line_overrides") or []) if k not in sheet_f]
                     for k in sheet_f:
@@ -648,14 +626,6 @@ def update_line(sid, line_id, scope=None, **fields):
                         cleaned["rev"] = int(ln.get("rev") or 1) + 1
                         ln.clear(); ln.update(cleaned)
                         return save(sl)
-                elif sheet_f:
-                    ov = list(ln.get("line_overrides") or [])
-                    for k, v in sheet_f.items():
-                        if v in (None, "") and k in ov:
-                            ov.remove(k)              # vider l'exception = rendre le champ à la chanson
-                        elif v not in (None, "") and k not in ov:
-                            ov.append(k)
-                    ln["line_overrides"] = ov
             for k, v in fields.items():
                 if k not in LINE_FIELDS or k in ("id", "rev"):
                     continue
@@ -669,8 +639,8 @@ def update_line(sid, line_id, scope=None, **fields):
             cleaned = _clean_line(ln, sid)
             cleaned["rev"] = int(ln.get("rev") or 1) + 1
             ln.clear(); ln.update(cleaned)
-            touched = {k: scope for k in fields if k in SCOPED_FIELDS}
-            if scope in SCOPES and touched:
+            touched = {k: "song" for k in fields if k in SCOPED_FIELDS}
+            if touched:
                 allsc = {**(sl.get("scopes") or {})}
                 allsc[str(line_id)] = {**(allsc.get(str(line_id)) or {}), **touched}
                 sl["scopes"] = allsc

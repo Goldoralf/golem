@@ -3104,18 +3104,14 @@ def setlists_update_line(sid: str, body: dict):
     """Édite UNE ligne (docs/setlists.md §9) : {id, title?, bpm?, preset?, song_slug?}. `bpm: null`
     retire le tempo de ligne. Rev de ligne +1, push miroir.
 
-    `scope` (§9.12, sens retour) : « song » = la retouche va à la CHANSON (toutes ses setlists
-    suivent) · « line » = ce soir seulement. Absent, le DÉFAUT SE LIT DANS LA CARTE DU MODE
-    (`ui.locked` -> line). C'est une consigne d'écriture : elle n'entre jamais dans la ligne."""
+    Sur une ligne qui a une chanson, une retouche de la fiche va à la CHANSON, toujours (§9.12 ; le « tonight
+    only » est retiré le 2026-12-08). Un `scope` envoyé par un vieux client est ignoré."""
     from . import setlists as sl
     lid = (body or {}).get("id")
     fields = {k: body.get(k) for k in ("title", "bpm", "preset", "song_slug", "backing", "arrangement", "blocks",
                                        "tuning", "capo", "note") if k in (body or {})}
-    scope = (body or {}).get("scope")
-    if scope not in sl.SCOPES:
-        scope = sl.default_scope()
     # sans id : une ligne NEUVE à la fin (« + Add a song », §9.9) — rend la setlist + `line_id`
-    out = sl.update_line(sid, lid, scope=scope, **fields) if lid else sl.add_line(sid, **fields)
+    out = sl.update_line(sid, lid, **fields) if lid else sl.add_line(sid, **fields)
     if isinstance(out, dict) and out.get("error"):
         return JSONResponse(out, status_code=409)
     if out is None:
@@ -3123,7 +3119,7 @@ def setlists_update_line(sid: str, body: dict):
     with contextlib.suppress(Exception):
         from . import golemfm
         golemfm.push_setlist(sid)
-    return {**out, "scope": scope} if isinstance(out, dict) else out       # l'écran lit la portée appliquée
+    return out
 
 
 # ── LE RÉPERTOIRE (docs/songs.md) ──────────────────────────────────────────────────────────
@@ -3487,17 +3483,6 @@ def api_song_delete(sid: str):
         return JSONResponse({"error": "remove it from " + ", ".join(x.get("name") or x["id"] for x in used) + " first",
                              "setlists": used}, status_code=409)
     return {"ok": SG.delete(sid)}
-
-
-@router.get("/api/setlists/scope")
-def setlists_scope():
-    """La portée par DÉFAUT d'une écriture de ligne ici et maintenant (§9.12) : le tiroir l'affiche
-    (« saves into the song » / « tonight only ») au lieu de poser une question à qui joue."""
-    from . import setlists as sl
-    from .state import state as _st
-    m = _st.mode or {}
-    return {"scope": sl.default_scope(m), "mode": m.get("id"), "mode_name": m.get("name"),
-            "locked": bool((m.get("ui") or {}).get("locked"))}
 
 
 @router.post("/api/setlists/{sid}/songs")

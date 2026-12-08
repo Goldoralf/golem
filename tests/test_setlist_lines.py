@@ -225,39 +225,24 @@ def test_les_trois_champs_de_golem_fm_sont_transportes_et_valides(sldir):
 
 def test_le_scope_est_une_consigne_a_part_jamais_un_champ_de_ligne(sldir):
     sl.save({"id": "s", "lines": [{"id": "w:1", "rev": 1, "preset": "p"}]})
-    out = sl.update_line("s", "w:1", scope="song", arrangement={"type": "arrangement", "params": {"sections": []}})
+    out = sl.update_line("s", "w:1", arrangement={"type": "arrangement", "params": {"sections": []}})
     assert out["scopes"] == {"w:1": {"arrangement": "song"}}
     assert "scope" not in out["lines"][0]                       # la ligne ne dit pas où va une retouche
     # un geste qui ne touche AUCUN champ de la fiche ne pose pas de consigne (title, song_slug exclus)
     sl.save({"id": "s2", "lines": [{"id": "w:2", "rev": 1, "preset": "p"}]})
-    out = sl.update_line("s2", "w:2", scope="song", title="Toxicity (acoustic)")
+    out = sl.update_line("s2", "w:2", title="Toxicity (acoustic)")
     assert not out.get("scopes") and out["lines"][0]["title"] == "Toxicity (acoustic)"
-    # une consigne inconnue est ignorée (un rack d'un autre âge, un client bavard)
-    out = sl.update_line("s2", "w:2", scope="partout", bpm=120)
-    assert not out.get("scopes")
 
 
-def test_une_consigne_par_CHAMP_survit_a_la_fusion_des_ecritures(sldir):
-    """Le miroir fusionne les écritures : hors ligne, corriger l'arrangement (song) puis régler un
-    tempo « tonight only » (line) sur la MÊME ligne ne doit pas envoyer l'arrangement en exception du
-    soir. Une retouche ultérieure du MÊME champ, elle, remplace bien sa consigne."""
+def test_plus_de_ce_soir_seulement_une_consigne_est_toujours_song(sldir):
+    """Le « tonight only » est retiré (2026-12-08) : plus de scope `line`, plus de défaut `line` en Gig."""
+    assert sl.SCOPES == ("song",) and not hasattr(sl, "default_scope")
     sl.save({"id": "s", "lines": [{"id": "w:1", "rev": 1, "preset": "p"}]})
-    sl.update_line("s", "w:1", scope="song", arrangement={"type": "arrangement", "params": {"sections": []}})
-    out = sl.update_line("s", "w:1", scope="line", bpm=128)
-    assert out["scopes"] == {"w:1": {"arrangement": "song", "bpm": "line"}}
-    out = sl.update_line("s", "w:1", scope="line", arrangement={"type": "arrangement", "params": {"sections": [{"name": "intro", "bars": 4}]}})
-    assert out["scopes"] == {"w:1": {"arrangement": "line", "bpm": "line"}}       # le même champ, réécrit
-
-
-def test_le_defaut_du_scope_se_lit_sur_la_situation_de_jeu_pas_sur_le_verrou(sldir):
-    """⚠ `ui.locked` ne commande que la sortie par le logo (docs/modes.md §7 bis) : un mode maison
-    verrouillé pour qu'un enfant ne sorte pas du kiosque aurait rangé ses répètes en « tonight only ».
-    C'est `take_kind` qui DIT la situation de jeu, et c'est le vocabulaire partagé avec golem.fm."""
-    assert sl.default_scope({"id": "gig", "take_kind": "gig"}) == "line"          # un concert : ce soir
-    assert sl.default_scope({"id": "kiosque", "ui": {"locked": True}}) == "song"  # verrouillé ≠ sur scène
-    for m in ({"id": "studio"}, {"id": "rehearsal", "take_kind": "rehearsal"}, {"id": "pedalboard", "ui": {}},
-              {"id": "un-mode-a-venir"}, {}):
-        assert sl.default_scope(m) == "song", m                                   # aucune énumération d'ids
+    sl.update_line("s", "w:1", arrangement={"type": "arrangement", "params": {"sections": []}})
+    out = sl.update_line("s", "w:1", bpm=128)
+    assert out["scopes"] == {"w:1": {"arrangement": "song", "bpm": "song"}}
+    out = sl.update_line("s", "w:1", scope="line", bpm=120)  # un vieux client : son scope est ignoré
+    assert out["scopes"]["w:1"]["bpm"] == "song" and "scope" not in out["lines"][0]
 
 
 def test_une_consigne_ne_voyage_que_du_rack_vers_le_web(sldir):

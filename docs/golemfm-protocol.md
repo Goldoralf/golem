@@ -531,7 +531,7 @@ What a change on either side must not break:
 8. **`404` = not served yet**, never a crash, for every optional endpoint (heartbeat, presence, state,
    patches, setlists, songs, plan, bars).
 9. **Whole-catalogue pushes say so**: patches and setlists carry `complete: true`; setlists always carry
-   `scopes` (possibly empty) — its presence says the rack can declare a scope.
+   `scopes` (possibly empty, always `song` since the evening exception was removed on 2026-12-08).
 10. **What the rack holds is not removed by a sync**: un-starred backings stay; inventory snapshots are only
     sent after an error-free library read (otherwise additions only).
 

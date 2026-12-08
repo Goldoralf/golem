@@ -170,10 +170,20 @@ def test_une_COPIE_sur_la_ligne_ne_surcharge_pas_la_chanson():
     assert out["bpm"] == 118 and out["preset"] == "paper-kite"
 
 
-def test_une_exception_DECLAREE_surcharge_la_chanson():
+def test_une_exception_du_soir_ne_joue_plus():
+    """2026-12-08 : le « tonight only » est retiré — une ligne qui déclare encore une exception joue la chanson."""
     S.save(_song(), bump=False)
     out = S.line_sheet({"band_song": "bs:42", "bpm": 108, "line_overrides": ["bpm"]})
-    assert out["bpm"] == 108 and out["preset"] == "paper-kite"
+    assert out["bpm"] == 118 and out["preset"] == "paper-kite"
+
+
+def test_un_champ_declare_que_la_chanson_n_a_pas_joue_encore():
+    """Un rig posé sur la ligne avant que la chanson ait une fiche : le retirer laisserait la ligne sans rig.
+    Seul un champ DÉCLARÉ comble un trou — une simple copie, non."""
+    S.save({"id": "bs:7", "rev": 1, "title": "Sans fiche", "kind": "cover", "sheet": {"bpm": 90}}, bump=False)
+    out = S.line_sheet({"band_song": "bs:7", "preset": "riot", "bpm": 120, "line_overrides": ["preset", "bpm"]})
+    assert out == {"bpm": 90, "preset": "riot"}
+    assert "preset" not in S.line_sheet({"band_song": "bs:7", "preset": "riot"})
 
 
 def test_une_ligne_SANS_chanson_est_maitresse_de_son_contenu():

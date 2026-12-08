@@ -93,7 +93,7 @@ lines may play the same preset; a preset never knows which songs it serves.
 | `blocks` | | per-song block overrides (§4.2) |
 | `tuning`, `capo`, `note` | | opaque prep info read by the phones' "Between songs" page: text ≤ 24, integer 1–12, text ≤ 140 |
 | `band_song` | | id of the song played (`bs:`/`rs:`/`us:`/`ct:` — [songs.md](songs.md) §3). Opaque |
-| `line_overrides` | | the sheet keys **this line** overrides; the rest comes from the song |
+| `line_overrides` | | received from golem.fm; since 2026-12-08 it only fills fields the song's sheet lacks (§5) |
 | `song_setlists` | golem.fm | how many setlists play this song (information, §8.2) |
 | `patch` | | sound lists only: the patch id |
 
@@ -114,8 +114,8 @@ song title if the line has none, `song: {id, title, artist, kind, born, band}`).
 When a preset is recalled **through a line** (foot bank, line tapped on the tablet, ▶ Play of a song), the
 preset is recomposed — nothing is written into the preset file:
 
-- the played sheet is `songs.line_sheet(line)`: the song's sheet, overridden **only** by the keys listed in
-  `line_overrides`; a free line uses its own fields; a song missing from the rack lets the line play what it
+- the played sheet is `songs.line_sheet(line)`: the song's sheet (no evening exception; a declared field only fills
+  a gap of the sheet, §5); a free line uses its own fields; a song missing from the rack lets the line play what it
   carries;
 - `arrangement` of the sheet → `config.arr` (merged with the preset's own Arrangement block, which carries the
   pedal and the advance rule — `recall.merge_arrangement`). **Outside a line, no automation**;
@@ -143,26 +143,26 @@ reported; a block absent from the rig is never invented from the line. The line 
 "Song blocks" strip: lit + dot = set for this song, lit = in the preset, dashed = not in this preset. The list
 is derived from `CONFIG_GEN_TYPES` + `click`.
 
-## 5. Write scope: song or line
+## 5. Write scope: always the song
 
-When a line that plays a song is edited on the rack, the write goes either to the **song** (every setlist
-follows) or to **this line only** ("tonight only"). `POST /api/setlists/{sid}/line {id, …, scope}`:
+> **FIXED 2026-12-08** (the maintainer): the evening exception ("tonight only", scope `line`, and its `line`
+> default in Gig mode) is **removed**, on the rack and on golem.fm — "a useless feature in practice".
 
-- `scope` applies to the whole body of that write; it is **never stored on the line**.
-- Default when absent: `setlists.default_scope()` → **`line` when the mode's `take_kind` is `gig`**, `song`
-  everywhere else. It reads a field, never a mode id. `GET /api/setlists/scope` returns
-  `{scope, mode, mode_name, locked}` so the drawer can display "saves into the song" / "tonight only" without
-  asking the player; a tap switches it. **No rack screen does this today**: a song line is read in the setlist
-  and edited in its song ([songs.md](songs.md) §7), so rack edits go to the song; line exceptions come from golem.fm.
-- Only sheet fields are scoped (`SCOPED_FIELDS` = `preset, bpm, tuning, capo, note, backing, arrangement,
-  blocks`). `title` stays a line exception and never renames the song; `song_slug` is changed on the song.
-- In `update_line()`: scope `song` writes the fields into the song (`songs.update`) and removes them from the
-  line's `line_overrides`; scope `line` stores them on the line and adds them to `line_overrides` (an empty
-  value gives the field back to the song).
+When a line that plays a song is edited on the rack, the write goes to the **song**: every setlist that plays it
+follows (`update_line()` writes the fields with `songs.update` and keeps them off the line). A `scope` sent by an
+old client is ignored; `GET /api/setlists/scope` is gone.
+
+- Only sheet fields go to the song (`SCOPED_FIELDS` = `preset, bpm, tuning, capo, note, backing, arrangement,
+  blocks`). `title` stays on the line and never renames the song; `song_slug` is changed on the song.
+- A line **without** a song (a bank's `patch` line, an old free line) carries its fields by nature: that is not an
+  evening exception, and it stays.
+- `line_overrides` received from golem.fm is kept on the line as data and **never overrides** the song
+  (`songs.line_sheet`): an old exception is abandoned, not copied into the song. One case still plays: a field the
+  line declares and the song's sheet **lacks** (a rig set on the line before the song had a sheet) fills that gap —
+  golem.fm keeps those too (its migration of 2026-12-08); removing it would leave the line without a rig.
 - For the mirror (§8.1), pending instructions are stored **per field** on the list:
-  `scopes: {line_id: {field: "song" | "line"}}`. They are cleared field by field once golem.fm accepts the
-  push (a write that happened during the push keeps its own); a failed push keeps them. `scopes` is always
-  sent, even empty — its presence says this rack can declare a scope. Incoming `scopes` are discarded.
+  `scopes: {line_id: {field: "song"}}`, cleared field by field once golem.fm accepts the push. `scopes` is always
+  sent, even empty, while golem.fm's server still reads it. Incoming `scopes` are discarded.
 
 ## 6. Gestures and endpoints
 
@@ -173,7 +173,7 @@ follows) or to **this line only** ("tonight only"). `POST /api/setlists/{sid}/li
 | `POST /api/setlists/{sid}/activate` | make it the foot list (the only list gesture with an effect on the foot) |
 | `POST /api/setlists/{sid}/duplicate {name?}`, `/rename {name}`, `DELETE /api/setlists/{sid}` | the active list cannot be deleted; deleting a list never deletes presets |
 | `POST /api/setlists/{sid}/presets {presets: [ids]}` | reorder by preset ids (`set_presets`): lines follow their preset, `""` keeps a rig-less line, a new id creates a line |
-| `POST /api/setlists/{sid}/line {id?, title?, bpm?, preset?, song_slug?, backing?, arrangement?, blocks?, tuning?, capo?, note?, scope?}` | edit a line (rev +1); without `id`, append a line |
+| `POST /api/setlists/{sid}/line {id?, title?, bpm?, preset?, song_slug?, backing?, arrangement?, blocks?, tuning?, capo?, note?}` | edit a line (rev +1); without `id`, append a line |
 | `DELETE /api/setlists/{sid}/line/{line_id}[?keep_slot=1]` | "Remove from setlist" (never the preset); `keep_slot` empties the bank without shifting the next ones |
 | `POST /api/setlists/{sid}/songs {ids}` | "Add a song" from the repertoire: lines `{id, rev, band_song}`; unknown or duplicate songs are returned in `skipped` |
 | `POST /api/setlists/{sid}/line/{line_id}/to-song {kind, band?}` | "◆ Make it a song": a free line becomes a song; the line keeps only `band_song` |

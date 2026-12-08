@@ -8218,7 +8218,7 @@ button.linkish{white-space:nowrap}
 .dsc-chips button{min-width:28px; padding:4px 6px; border-radius:6px; border:1px solid var(--line); background:var(--panel2); color:var(--text); font-weight:700; cursor:pointer}
 .dsc-chips button.on{border-color:var(--sect-songs); color:var(--sect-songs)}
 .dsc-rst{border:none; background:none; color:var(--sect-songs); font-weight:700; font-size:12px; cursor:pointer; padding:0}
-.dsc-on{color:#7be3a6} .dsc .dsc-tn{color:var(--warn, #e8c547)}
+.dsc-on{color:#7be3a6}
 .dsong-layer{flex:1 1 100%; display:flex; align-items:center; gap:6px}
 .dsong-layer button{padding:6px 12px; border-radius:8px; border:1px solid var(--line); background:var(--panel2); color:var(--muted); font-weight:700; cursor:pointer}
 .dsong-layer button.on{color:var(--text); border-color:var(--text)}

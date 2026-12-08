@@ -4,7 +4,7 @@
 > preset's. A value set "for this song" is saved **in the song** (its sheet), so every setlist that plays the song
 > plays it. Follows [song-backing.md](song-backing.md) (the backing belongs to the song).
 
-Related: [songs.md](songs.md) (the sheet, §9.7 lines and `line_overrides`), [setlists.md](setlists.md) (§9.9 blocks
+Related: [songs.md](songs.md) (the sheet, how a line plays a song), [setlists.md](setlists.md) (§9.9 blocks
 per song), [arrangement.md](arrangement.md), [song-backing.md](song-backing.md).
 
 ## 1. Why
@@ -48,9 +48,8 @@ exist (songs.md, setlists.md §9.9):
 | Stems muted for this song | the song's mix (song-backing.md §4) |
 | Arrangement | `arrangement` (already edited in the arrangement drawer) |
 
-`↺ use the preset's` removes the song's value (an empty value removes the field, songs.md). A **setlist line**
-that declares an exception for tonight (`line_overrides`) still wins on that line: the drawer says so ("Covers #02
-plays 92 tonight") instead of hiding it.
+`↺ use the preset's` removes the song's value (an empty value removes the field, songs.md). There is no
+exception for one evening: a setlist line that plays a song plays its values (setlists.md §5, removed 2026-12-08).
 
 A change plays from the next **Load** or **▶ Play** — the Designer re-arms the loaded song after each edit
 (`{op: "select"}`), it never restarts what is playing.

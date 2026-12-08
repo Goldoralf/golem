@@ -2,9 +2,10 @@
 
 > **Status: PARTLY CODED** — the container, manifest, verification, writing rules, outbound filter,
 > content id and signature check are coded in `bridge/golemfile.py` and `bridge/signatures.py`, and songs
-> are installed by `bridge/songs.py`; several reserved parts (booklet, record tones, versions, fan layer,
+> are installed by `bridge/songs.py`; several reserved parts (booklet, record tones, fan layer,
 > licence, albums on the rack, the desktop reader *golem player*) are **specified but not built** (§12); the album
-> reader rules (§12.1) and the video rule (a clip, §12) are **FIXED**, not built.
+> reader rules (§12.1) and the video rule (a clip, §12) are **FIXED**, not built. **Versions** (§12.4, FIXED
+> 2026-12-08) are checked by `golemfile.py`; nothing writes them yet.
 
 `bridge/golemfile.py` is a **standalone module** (standard library only, no bridge import) so that golem.fm
 can use the very same code; its error messages are in English because they reach the screen.
@@ -43,7 +44,8 @@ A **zip**. Layout (`golemfile.KNOWN_DIRS`, `KNOWN_FILES`):
 ├── lyrics/song.lrc
 ├── sync/                 bars, tab timing, lyrics offset (§8)
 ├── art/                  images (§9)
-├── booklet/ video/ tones/ versions/   reserved (§12)
+├── versions/             earlier versions of the song, audio only (§12.4)
+├── booklet/ video/ tones/   reserved (§12)
 ├── sheet.json            how someone plays it — optional (§9)
 ├── sheets/               reserved for one sheet per musician; ignored by a golem/1 reader
 ├── mine/                 the owner's layer (their takes), outside the manifest and the signature
@@ -163,7 +165,7 @@ normalized (NFKD, accents removed, casefolded, non-alphanumerics → one space) 
 `cover`). id = `ct:` + the first 32 hex of `sha256("golem-ct/1|" + key)`. golem.fm computes it; the rack
 passes it to `outbound(id=…)`. Changing the rule means changing `CONTENT_ID_VERSION`.
 
-**Light copy** (`golemfile.light_copy`): everything except `audio/`, `stems/`, `video/`, with the **same**
+**Light copy** (`golemfile.light_copy`): everything except `audio/`, `stems/`, `video/`, `versions/`, with the **same**
 manifest (those entries then read as `missing`). It is still the same song.
 
 **Category** (`golemfile.category`): `song` if `scores/song.gp` is present; `standard` if
@@ -328,8 +330,7 @@ nothing on the rack produces or uses them yet:
   (`golemfile.replace` writes any member).
 - **Record tones** `tones/`: one preset per part (`guitar-1.json`…) and the band's own captures in
   `tones/captures/`; third-party captures stay references.
-- **Versions** `versions/`: earlier versions (idea, demo, live), each with a label, date, audio and
-  `production`.
+- **Versions** `versions/`: see §12.4 (FIXED 2026-12-08).
 - **Owner's layer** `mine/`: the owner's own takes with `mine/mine.json` (takes, part, date — no person or
   account id), outside the signature; never replaces a band stem.
 - **Machine-readable licence** `license: {tier: "repertoire" | "cover" | "open", attribution, since}`, and
@@ -418,3 +419,38 @@ folder** (`inbox.py`) when the reader runs on the rack's own machine or the fold
 /api/golem/drop` on the rack's LAN, which needs a paired device token (a non-local caller). The rack installs
 **songs only**: an album is refused ("albums are not installed yet — only songs") — a reader sends an album's
 songs one by one, or waits for albums on the rack.
+
+### 12.4 Versions — `versions/` (FIXED 2026-12-08)
+
+One song is one `.golem`; its earlier or other versions (an idea, a demo, a live, another mix) live **inside it**.
+A version is **listened to, never played**: one audio file, a label, a date. No stems, tab, sync, preset or video
+per version. The **reference** stays the main members (`audio/original`, `stems/`, `scores/`, `sync/`,
+`sheet.json`), and only the reference carries the patch played live. A filmed live is **another title**
+(`release.kind: "live"`, its own `.golem`), never a version: `video/` stays the song's clip (§12).
+
+```json
+"versions": [ { "id": "v-3f9a1c", "kind": "live", "label": "Le Hangar", "date": "2026-12-05",
+                "file": "versions/v-3f9a1c.mp3", "duration_ms": 102400, "place": "Le Hangar, Lyon",
+                "production": { } } ]
+```
+
+Checked by `golemfile.check_manifest` (`_check_versions`) and `verify`:
+
+- `id`: required, opaque, unique within the file.
+- `kind`: required. Known values: `idea` | `demo` | `live` | `mix`. A reader shows an unknown kind as `mix`
+  (`golemfile.version_kind`), never refuses it. `final` is **not** a kind: the final version is the reference.
+- `date`: required, `YYYY`, `YYYY-MM` or `YYYY-MM-DD`. It orders the versions.
+- `file`: required, a safe path under `versions/`, listed in `files` with its `sha256` like any member, in
+  **WAV, MP3 or FLAC**, stored without recompression. The audio check under `versions/` is separate from
+  `AUDIO_DIRS`: a song with versions but no reference is not a song with audio (`category`).
+- `duration_ms` (integer), `label`, `place`, `production` are optional. `production` is exactly the object of §3;
+  the outbound filter drops `versions[].production.*.serial` (§4).
+- `label` and `place` are the band's text. A version names **no person nor account**: a version carrying an
+  `OWNER_KEYS` key is refused.
+- Adding a version changes `files`, so a signed original is signed again when golem.fm writes it (§10).
+- The light copy leaves `versions/` out (§4): the entries stay in the manifest and read as `missing`.
+- **Changing the reference** is not a format operation: golem.fm rewrites the main members, rewrites `recording`
+  (fingerprint, duration), and removes the `sync/` and `stems/` that are not re-timed on the new reference (they
+  were timed on the old one, §5, §8). The old reference may become a version. The song's `id` does not change.
+- **The rack does nothing with versions**: it keeps them in the file (the `.golem` is its storage), and its work
+  cache (`golemfile.extract`, `NOT_EXTRACTED`) does not unpack them. golem player does not show them either.

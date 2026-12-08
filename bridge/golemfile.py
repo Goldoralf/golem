@@ -54,6 +54,11 @@ def listed(arc):
     return not arc.startswith(UNLISTED_DIRS)
 AUDIO_EXT = (".wav", ".mp3", ".flac")          # §4 : trois formats, pas un de plus (2026-10-08)
 AUDIO_DIRS = ("audio/", "stems/")
+# §12 : les VERSIONS d'une chanson (idée, démo, live, mix) — de l'audio qui s'écoute et ne se joue pas. Contrôlé à part :
+# dans AUDIO_DIRS, une chanson sans référence mais avec des versions passerait pour une chanson qui a de l'audio.
+VERSIONS_DIR = "versions/"
+VERSION_KINDS = ("idea", "demo", "live", "mix")  # un kind inconnu se lit `mix`, jamais une erreur
+_VERSION_DATE = re.compile(r"\d{4}(-\d{2}(-\d{2})?)?")
 # rangés sans recompression : déjà compressés, et lus sans extraction (§2)
 STORED_EXT = AUDIO_EXT + (".png", ".jpg", ".jpeg", ".webp", ".mp4", ".webm", ".mov", ".golem", ".gp", ".gpx")
 
@@ -135,13 +140,55 @@ def check_manifest(m):
             raise GolemError("unsafe path in the manifest: %s" % p)
         if not isinstance(e, dict) or not re.fullmatch(r"[0-9a-f]{64}", str(e.get("sha256") or "")):
             raise GolemError("manifest entry without a valid sha256: %s" % p)
-        if any(p.startswith(d) for d in AUDIO_DIRS) and _ext(p) not in AUDIO_EXT:
+        if p.startswith(AUDIO_DIRS + (VERSIONS_DIR,)) and _ext(p) not in AUDIO_EXT:
             raise GolemError("%s: audio must be WAV, MP3 or FLAC — convert it first" % p)
     g = m.get("genres")
     if g is not None and (not isinstance(g, list) or len(g) > 2
                           or not all(isinstance(x, dict) and isinstance(x.get("family"), str) for x in g)):
         raise GolemError("`genres`: one or two {family, subgenre} pairs")
+    _check_versions(m.get("versions"), files)
     return m
+
+
+def _check_versions(versions, files):
+    """§12 `versions[]` : chaque entrée a un `id` unique, un `kind`, une `date` (AAAA, AAAA-MM ou AAAA-MM-JJ) et un
+    `file` sous `versions/`, inscrit dans `files`, en WAV, MP3 ou FLAC. Ni personne ni compte (§4)."""
+    if versions is None:
+        return
+    if not isinstance(versions, list):
+        raise GolemError("`versions` must be a list")
+    seen = set()
+    for v in versions:
+        if not isinstance(v, dict):
+            raise GolemError("`versions`: every version is an object")
+        vid = v.get("id")
+        if not isinstance(vid, str) or not vid.strip():
+            raise GolemError("a version has no id")
+        if vid in seen:
+            raise GolemError("two versions share the id %s" % vid)
+        seen.add(vid)
+        if not isinstance(v.get("kind"), str) or not v["kind"]:
+            raise GolemError("version %s: no kind (idea, demo, live or mix)" % vid)
+        if not isinstance(v.get("date"), str) or not _VERSION_DATE.fullmatch(v["date"]):
+            raise GolemError("version %s: the date must be YYYY, YYYY-MM or YYYY-MM-DD" % vid)
+        f = v.get("file")
+        if not isinstance(f, str) or not f.startswith(VERSIONS_DIR) or not safe_path(f):
+            raise GolemError("version %s: its file must be under versions/" % vid)
+        if _ext(f) not in AUDIO_EXT:
+            raise GolemError("%s: audio must be WAV, MP3 or FLAC — convert it first" % f)
+        if f not in files:
+            raise GolemError("version %s: %s is not listed in files" % (vid, f))
+        d = v.get("duration_ms")
+        if d is not None and (not isinstance(d, int) or isinstance(d, bool) or d < 0):
+            raise GolemError("version %s: duration_ms must be a whole number of milliseconds" % vid)
+        if any(k in OWNER_KEYS for k in v):
+            raise GolemError("version %s: a version names no person nor account" % vid)
+
+
+def version_kind(v):
+    """Le kind d'une version tel qu'un lecteur le montre : un kind inconnu se lit `mix` (§12)."""
+    k = (v or {}).get("kind")
+    return k if k in VERSION_KINDS else "mix"
 
 
 # ── lire / vérifier ──────────────────────────────────────────────────────────────
@@ -208,7 +255,7 @@ def verify(path, hashes=True):
             if not is_known(n):
                 rep["unknown"].append(n)
                 continue
-            if any(n.startswith(d) for d in AUDIO_DIRS) and _ext(n) not in AUDIO_EXT:
+            if n.startswith(AUDIO_DIRS + (VERSIONS_DIR,)) and _ext(n) not in AUDIO_EXT:
                 raise GolemError("%s: audio must be WAV, MP3 or FLAC — convert it first" % n)
             if n not in files:
                 rep["undeclared"].append(n)
@@ -263,6 +310,9 @@ def read_member(path, name):
         return f.read()
 
 
+NOT_EXTRACTED = (VERSIONS_DIR,)                 # le cache de travail sert à JOUER : les versions n'y vont pas (§12)
+
+
 def extract(path, dest, hashes=True):
     """Le CACHE DE TRAVAIL (§2) : vérifie, puis décompresse les membres CONNUS dans `dest` (les inconnus
     ne sortent jamais). Écrit dans un dossier voisin puis le met en place d'un coup : un cache est
@@ -275,6 +325,8 @@ def extract(path, dest, hashes=True):
     try:
         with zipfile.ZipFile(path) as zf:
             for n in [MANIFEST] + rep["present"] + rep["undeclared"]:
+                if n.startswith(NOT_EXTRACTED):
+                    continue                    # s'écoute ailleurs, ne se joue pas : rien à recopier sur disque
                 out = os.path.abspath(os.path.join(tmp, n))
                 if not out.startswith(tmp + os.sep):
                     raise GolemError("unsafe path in the archive: %s" % n)
@@ -587,7 +639,7 @@ def tab_parts(manifest):
     return [gate for _, gate in TAB_PARTS if gate in have]
 CHART = "chart/song.gsx"
 LYRICS = "lyrics/song.lrc"
-LIGHT_DIRS = ("audio/", "stems/", "video/")    # ce qu'une copie LÉGÈRE ne porte pas (§2.7, point 3)
+LIGHT_DIRS = ("audio/", "stems/", "video/", VERSIONS_DIR)    # ce qu'une copie LÉGÈRE ne porte pas (§4)
 
 
 def category(present, declared=()):
@@ -625,7 +677,7 @@ def category_of(path):
 
 
 def light_copy(src, dst):
-    """Écrit dans `dst` la copie LÉGÈRE de `src` : tout sauf `audio/`, `stems/` et `video/` — avec le MÊME manifeste
+    """Écrit dans `dst` la copie LÉGÈRE de `src` : tout sauf `audio/`, `stems/`, `video/` et `versions/` — avec le MÊME manifeste
     (leurs entrées restent dans `files`, et `verify` les range en `missing`). La copie légère reste la même chanson.
     Rend la taille écrite."""
     verify(src, hashes=False)

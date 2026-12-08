@@ -246,10 +246,11 @@ def test_la_copie_de_sortie_ne_mene_a_personne(tmp_path):
     m = dict(MAN, golemfm={"slug": "glass_lanterns_paper_kite"},
              repertoire={"rev": 140, "band": "b_djsqupcj2e", "song_slug": "x", "born": "rack"},
              production={"recorded": {"by": "golem", "serial": "golem_1"}},
-             versions=[{"id": "demo", "production": {"recorded": {"by": "golem", "serial": "golem_1"}}}],
+             versions=[{"id": "demo", "kind": "demo", "date": "2026-05", "file": "versions/demo.mp3",
+                        "production": {"recorded": {"by": "golem", "serial": "golem_1"}}}],
              credits={"recording": {"performers": [{"name": "Billy", "part": "guitar-1", "person": "u_42"}]}})
     G.write(src, m, {"sheet.json": json.dumps(SHEET).encode(), "mine/mine.json": json.dumps({"takes": [{"part": "guitar-1", "person": "alex"}]}).encode(),
-                     "lyrics/song.lrc": b"x", "sync/bars.json": json.dumps({"version": 1, "slug": "glass_lanterns_paper_kite", "bars": []}).encode()})
+                     "versions/demo.mp3": b"ID3x", "lyrics/song.lrc": b"x", "sync/bars.json": json.dumps({"version": 1, "slug": "glass_lanterns_paper_kite", "bars": []}).encode()})
     rep = G.outbound(src, out)
     assert json.loads(G.read_member(out, "sync/bars.json")) == {"version": 1, "bars": []}   # la carte, sans le slug
     o = G.verify(out)["manifest"]                           # toujours un .golem valide (sha256 de sheet.json suivi)
@@ -319,3 +320,58 @@ def test_l_id_ct_designe_la_chanson_et_tombe_pareil_des_deux_cotes():
     mb = "A1B2C3D4-0000-1111-2222-333344445555"
     assert G.content_id("A", "B", "cover", isrc="bad", mbid=mb) == G.content_id("Z", "Y", "cover", mbid=" " + mb.lower())
     assert G.content_id("A", "B", "cover", mbid=mb) == "ct:" + hashlib.sha256(("golem-ct/1|mbid:" + mb.lower()).encode()).hexdigest()[:32]
+
+
+# ── §12 versions/ (validé 2026-12-08) ────────────────────────────────────────────────────────────
+MP3 = b"ID3" + b"\2" * 400
+LIVE = {"id": "v-3f9a1c", "kind": "live", "label": "Le Hangar", "date": "2026-12-05",
+        "file": "versions/v-3f9a1c.mp3", "duration_ms": 102400, "place": "Le Hangar, Lyon",
+        "production": {"recorded": {"by": "golem", "at": "2026-12-05"}}}
+
+
+def _with_versions(tmp_path, versions, **members):
+    p = str(tmp_path / "v.golem")
+    members = {"audio/original.wav": WAV, "versions/v-3f9a1c.mp3": MP3, **members}
+    G.write(p, dict(MAN, versions=versions), members)
+    return p
+
+
+def test_une_version_s_ecoute_et_ne_sort_ni_en_copie_legere_ni_au_cache(tmp_path):
+    p = _with_versions(tmp_path, [LIVE, {"id": "v-1", "kind": "rough-take", "date": "2019",
+                                         "file": "versions/v-1.flac"}], **{"versions/v-1.flac": b"fLaC" + b"\0" * 9})
+    rep = G.verify(p)
+    assert "versions/v-3f9a1c.mp3" in rep["present"]
+    assert [G.version_kind(v) for v in rep["manifest"]["versions"]] == ["live", "mix"]   # inconnu → mix
+    # une chanson qui n'aurait que des versions n'a pas d'audio à jouer
+    assert G.category(["versions/v-3f9a1c.mp3", "lyrics/song.lrc"]) is None
+    light = str(tmp_path / "light.golem")
+    G.light_copy(p, light)
+    rep = G.verify(light)
+    assert set(rep["missing"]) >= {"versions/v-3f9a1c.mp3", "versions/v-1.flac"}
+    work = tmp_path / "work"
+    G.extract(p, str(work))
+    assert (work / "audio" / "original.wav").is_file() and not (work / "versions").exists()
+
+
+@pytest.mark.parametrize("bad, why", [
+    ({"kind": "live"}, "no id"),
+    ({"date": "05/12/2026"}, "YYYY"),
+    ({"kind": ""}, "no kind"),
+    ({"file": "audio/v.mp3"}, "under versions/"),
+    ({"file": "versions/absent.mp3"}, "not listed"),
+    ({"duration_ms": 102.4}, "duration_ms"),
+    ({"person": "Raph"}, "no person"),
+])
+def test_une_version_mal_formee_est_refusee(tmp_path, bad, why):
+    v = dict(LIVE, **bad)
+    if why == "no id":
+        v.pop("id")
+    with pytest.raises(G.GolemError, match=why):
+        _with_versions(tmp_path, [v])
+
+
+def test_deux_versions_au_meme_id_et_un_format_audio_hors_liste_sont_refuses(tmp_path):
+    with pytest.raises(G.GolemError, match="share the id"):
+        _with_versions(tmp_path, [LIVE, LIVE])
+    with pytest.raises(G.GolemError, match="WAV, MP3 or FLAC"):
+        _with_versions(tmp_path, [], **{"versions/v.ogg": b"OggS"})

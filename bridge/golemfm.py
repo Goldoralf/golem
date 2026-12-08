@@ -115,15 +115,35 @@ def http_error_text(e):
         return str(e)
 
 
-def _save_token(token):
+def _save_token(token, device_id=None):
+    """`device_id` (2026-12-08, docs/shared-rack.md §5.7.5) : l'id STABLE de ce rack chez golem.fm — un ré-appairage de
+    la même machine sur le même compte garde la même ligne, donc le même id. Il porte la mémoire « déjà poussé »
+    (tones_sync._dest_key) : changer le jeton (rotation) ne renvoie plus tout."""
     from .routes_content import _INTEGRATIONS_PATH, _load_integrations, _write_json_atomic
     d = _load_integrations()
     d["golemfm"]["token"] = token
     # rangé AUSSI sous son serveur (panneau de dev) : une bascule vers l'autre serveur puis retour le retrouve
     cur = (d["golemfm"].get("base_url") or "").strip().rstrip("/")
     if cur:
-        d["golemfm"]["servers"].setdefault(cur, {"label": "Custom", "token": ""})["token"] = token
+        srv = d["golemfm"]["servers"].setdefault(cur, {"label": "Custom", "token": ""})
+        srv["token"] = token
+        if device_id not in (None, ""):
+            srv["device_id"] = str(device_id)[:64]
+        else:
+            srv.pop("device_id", None)
     _write_json_atomic(_INTEGRATIONS_PATH, d)
+
+
+def device_id():
+    """L'id de ce rack chez le serveur ACTIF (rendu par `pair/poll`), ou None (appairé avant le 2026-12-08)."""
+    try:
+        from .routes_content import _load_integrations
+        d = _load_integrations()["golemfm"]
+        cur = (d.get("base_url") or "").strip().rstrip("/")
+        v = ((d.get("servers") or {}).get(cur) or {}).get("device_id")
+        return str(v) if v else None
+    except Exception:
+        return None
 
 
 _UNPAIRED_OK = ("/api/ext/pair/start", "/api/ext/pair/poll")
@@ -221,7 +241,7 @@ def pair_status():
         poll_token, code, url = _pair["poll_token"], _pair["code"], _pair["approve_url"]
     st, data = _req("/api/ext/pair/poll", body={"poll_token": poll_token})
     if st == 200 and isinstance(data, dict) and data.get("status") == "approved":
-        _save_token(data["token"])
+        _save_token(data["token"], data.get("device_id"))
         try:                                            # le numéro à vie (docs/connect.md §4.5) — ou null
             from . import serial
             serial.record(data.get("serial"))

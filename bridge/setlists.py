@@ -876,8 +876,12 @@ def create(name, presets=None, kind="songs"):
     taken = {s["id"] for s in list_all()}
     sid = _slug(name, taken)
     kind = kind if kind in KINDS else "songs"
+    # une setlist NÉE pendant qu'un groupe RATTACHÉ joue est à lui (docs/shared-rack.md §3) : sans groupe = au propriétaire
+    from . import rack_spaces
+    band = rack_spaces.band_for_new()
     return save({"id": sid, "name": (name or sid).strip(), "fcb": True, "rev": 1, "kind": kind,
-                 "presets": list(presets or []) if kind == "songs" else [], "origin": "local", "created_at": _now()})
+                 "presets": list(presets or []) if kind == "songs" else [], "origin": "local", "created_at": _now(),
+                 **({"band": band} if band else {})})
 
 
 def add_patches(sid, patch_ids):

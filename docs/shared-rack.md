@@ -174,9 +174,10 @@ Attaching copies onto the owner's machine the roster of another band: names, rol
   by <owner>, who is not in your band". golem.fm sends an attached band's roster **reduced** to what the rack uses
   (`id`, `name`, `roles`; the avatar only if the band's admin allows it); the owner's own band keeps today's roster.
 - **Avatars**: no setting exists today, and members' `photo_url` are public URLs. A new setting on the space,
-  "show our photos on attached golems", **default off**, shown on the approval page. When on, the roster of an
-  attached band carries **short-lived signed** avatar URLs: the rack downloads them at sync (it already caches
-  avatars, no Internet on stage), and a URL copied before a detach stops working.
+  "show our photos on attached golems" (`rack_avatars`), **default off**, shown on the approval page. When on, the
+  roster of an attached band carries an avatar path served by `GET /api/ext/people/{handle}/avatar`, behind the
+  rack's token, which **checks the right on every request** (built by golem.fm instead of signed URLs, 2026-12-08):
+  a detach, or the band turning photos off, cuts the image at once. The rack downloads it at sync, as today.
 - The rack keeps only what it needs (`roster.PERSON_KEYS`, already minimal) and deletes it on detach (§6).
 - **Backups and the vault**: the roster cache (`config/.band.json`) and avatars are already outside the settings
   allow-list (checked 2026-12-08). Takes are not: the `recordings` category carries every take on disk. On a shared
@@ -205,11 +206,13 @@ Each one is a test on golem.fm's side, and where it applies, on the rack's:
    that shows spaces in `ext/band`, a band's subscription) are read on **B** for B's data. **Already violated
    today**: `band_recordings._authorize_emitter` reads the `bands` flag on `device.user_id`, the rack's owner, to
    decide whether a take may go up to a band; the single function (1) fixes it.
-5. **Rotating the rack's token** = a **new hash on the same token row** (old hash revoked, `last_used` reset), never a
-   new row: jobs (`ToneJob`), rig state (`GolemRigState`) and Follow sessions point at that row's id. The serial
-   `golem_N` (keyed by user and `rack_id`) is kept. On the rack, the "already pushed" state (`tones_sync._dest_key`,
-   keyed by the token hash today) moves to a **stable id** — the serial, or a `token_id` golem.fm returns at pairing
-   and rotation — so a rotation triggers no full re-send.
+5. **Rotating the rack's token** keeps the **same token row**: jobs (`ToneJob`), rig state (`GolemRigState`) and
+   Follow sessions point at that row's id. As built by golem.fm (2026-12-08): the owner calls
+   `POST /api/devices/{id}/rotate`, the old token is refused at once (401), and the rack **re-pairs**; a re-pairing of
+   the same machine (`rack_id`) on the same account lands on the existing row, so `device_id` and `golem_N` stay. On
+   the rack, the "already pushed" state is keyed by that `device_id` (returned by `pair/poll`, kept in
+   `integrations.json` under its server; `tones_sync._dest_key`), so a rotation triggers no full re-send. A rack
+   paired before 2026-12-08 has no `device_id` until it re-pairs and keeps the token-hash key.
 6. **What B reads of the rack**: rig state, preset documents and the known-presets list are aggregated **per
    account** on golem.fm today (`GolemRigState`, `GolemPresetDoc`). Read rule: band B sees of the rack's catalogue and
    rig manifest only what carries `band` = B, plus factory content — never the owner's private presets. This needs the
@@ -256,9 +259,15 @@ On the next roster sync after a detach, the rack:
 
 1. golem.fm: the single authorization function and its test over every route that accepts the device token (§5.7.1),
    then the attachment table and its gestures, `bands[]`, `devices_for` and Follow (§2), the read rule (§5.7.6),
-   jobs `space` + `by_owner`, upload checks, the avatar setting and signed URLs (§5.6), token rotation on the same
-   row (§5.7.5). No migration on the maintainer's dev database without the maintainer's consent.
-2. Rack: job classes (§5.2) checked locally; uploads route by band (§4); presets carry `band` in the heartbeat and
-   the catalogue (§5.7.6); "already pushed" keyed by a stable id (§5.7.5); detach cleanup (§6).
-3. Rack: per-band input map; setlists carry `band`; screens filter by current band (§3).
+   jobs `space` + `by_owner`, upload checks, the avatar setting and its token-gated route (§5.6), token rotation on
+   the same row (§5.7.5). **Coded on golem.fm 2026-12-08**, not yet committed. No migration on the maintainer's dev database without the maintainer's consent.
+2. Rack: job classes (§5.2) checked locally (`bridge/rack_spaces.gate`, before every handler); uploads route by band
+   (§4: preset envelope `band`, patch and setlist documents carry `band`); presets carry `band` in the rig state
+   (§5.7.6); "already pushed" keyed by `device_id` (§5.7.5); detach cleanup (§6, `rack_spaces.on_detached`, run by
+   `roster.sync`; a band that was playing falls back to **no** space, `fallback: "detached"`) — **CODED 2026-12-08**.
+3. Rack: per-band input map (`config/inputmaps/<card>@<band>.json` for an **attached** band, first seeded from the
+   room's map without its people; the owner's spaces keep the card's map; `inputmap-set` from golem.fm is accepted
+   only for the band that is playing); setlists born while an attached band plays carry its `band`; Songs and
+   Setlists show the playing band's (the owner and "no band" see everything that is not an attached band's; the
+   setlist on the pedalboard always shows) — **CODED 2026-12-08**.
 4. Rack: attach screen with the warning (§5.4); phones read-only outside their band (§5.5); backup exclusions (§5.6).

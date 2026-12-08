@@ -297,7 +297,8 @@ def build_export(pid):
             dep_blobs[dep["sha256"]] = _pblobs[dep["sha256"]]
 
     out = {"schema_version": SCHEMA_VERSION, "catalog_version": catalog_version,
-           "preset": preset, "inputs": _inputs(preset), "deps": list(deps.values()),
+           # `band` reste sur CE rack (docs/shared-rack.md §4) : il dit à quel groupe le publier, jamais à un autre rack
+           "preset": {k: v for k, v in preset.items() if k != "band"}, "inputs": _inputs(preset), "deps": list(deps.values()),
            # empreinte du doc natif (son) : golem.fm la compare à celle du preview stocké
            # pour afficher « démo peut-être périmée · régénérer » (Ré-réponse 14).
            "preview_fingerprint": fingerprint(preset)}

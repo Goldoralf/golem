@@ -59,7 +59,7 @@ def test_la_fiche_machine_est_une_liste_blanche_typee():
 
 def test_l_appairage_garde_le_numero_qui_arrive_avec_l_approbation(rack, monkeypatch):
     from bridge import golemfm as M
-    monkeypatch.setattr(M, "_save_token", lambda t: None)
+    monkeypatch.setattr(M, "_save_token", lambda t, device_id=None: None)
     M._pair.update(active=True, code="ABCD", poll_token="pt", approve_url="u", error=None)
     monkeypatch.setattr(M, "_req", lambda *a, **k: (200, {"status": "approved", "token": "gmt_x", "serial": S1}))
     assert M.pair_status() == {"active": False, "approved": True}

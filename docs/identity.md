@@ -49,7 +49,9 @@ serves **every** space the token owner belongs to (the personal space first).
 - `band` = the **current** space: only a default for future takes. The truth is the band tag frozen
   on each take.
 - `bands[]` = the spaces this rack knows, **each with its members** (`roster._entry`), so switching
-  space offline shows the right people.
+  space offline shows the right people. A band **attached** to the rack without the owner being a member carries
+  `attached: true` and `attached_by` (the admin who approved), comes after the owner's spaces, and has reduced
+  people (`id, name, roles, pending`, an avatar only if the band allows it) — [shared-rack.md](shared-rack.md).
 - `people` at the root is written by the rack: the mirror of the current space, read by the input
   map and the screens. It follows every switch, even to an empty space.
 - Person keys kept (`roster.PERSON_KEYS`): `id, name, roles, gear, rights, prefs, pending, avatar`.
@@ -66,7 +68,8 @@ Rules, in order:
    device's attachment); reading them would switch the room at every sync. Only `bands[]`,
    `default` and `synced` are read.
 3. **A current space that disappeared** falls back to `default`, else the unique `personal` space —
-   logged, never silent. "None" chosen explicitly stays none. First pairing → `default`.
+   logged, never silent. Exception: a band **attached** to the rack that is detached falls back to **no** space
+   (`fallback: "detached"`), so its next takes never go to the owner ([shared-rack.md](shared-rack.md) §6). "None" chosen explicitly stays none. First pairing → `default`.
 4. **Migration of a hand-made seed**: a current space with `source: "local-temporary"` whose id
    matches (case/dash-insensitive) the slug, id or name of **exactly one** served space takes that
    space's opaque id, and takes carrying the old id are re-addressed with `band_history[]`

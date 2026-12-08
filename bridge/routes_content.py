@@ -2065,7 +2065,15 @@ async def save_preset(preset: dict):
     bdupes = duplicate_branch_ids(preset)
     if bdupes:
         return JSONResponse({"error": "duplicate branch ids: " + ", ".join(bdupes) + " — two lanes share a split branch id; scene mutes would hit both"}, status_code=409)
-    _write_json_atomic(os.path.join(C.PRESETS_DIR, f"{pid}.json"), preset)
+    # LE GROUPE D'UN PRESET (docs/shared-rack.md §3-4) : celui du fichier, jamais celui qu'envoie l'écran ; un preset NÉ
+    # pendant qu'un groupe RATTACHÉ joue est à lui (publié chez lui). Sans groupe = au propriétaire.
+    from . import rack_spaces
+    _pp = os.path.join(C.PRESETS_DIR, f"{pid}.json")
+    _band = (_rj(_pp, {}) or {}).get("band") if os.path.exists(_pp) else rack_spaces.band_for_new()
+    preset.pop("band", None)
+    if _band:
+        preset["band"] = _band
+    _write_json_atomic(_pp, preset)
     # miroir du compte sur golem.fm, AU FIL DE L'EAU (docs/private/exchanges/message-maestrium-ranger-prises.md
     # §6) : débouncé, et seulement si l'EMPREINTE SONORE a bougé — renommer une couleur de
     # tuile ne déclenche rien. Un preset poussé est privé au compte (vérifié côté serveur), et
@@ -2958,8 +2966,11 @@ def setlists_list():
     besoin des deux, et elles sont minuscules."""
     from . import setlists as sl
     # les lignes telles qu'elles JOUENT (`view`) : une ligne {band_song} montre sa chanson (§9.7)
-    from . import factory
-    return {"active": sl.active_id(), "setlists": factory.mark("setlists", [sl.view(x) for x in sl.list_all()]),
+    from . import factory, rack_spaces
+    # LE GROUPE QUI JOUE voit ses setlists (docs/shared-rack.md §3) ; la liste au pied reste montrée, elle joue
+    act, doc = sl.active_id(), rack_spaces._band_doc()
+    mine = [x for x in sl.list_all() if x.get("id") == act or rack_spaces.visible(x.get("band"), doc)]
+    return {"active": act, "setlists": factory.mark("setlists", [sl.view(x) for x in mine]),
             "snapshots": sl.list_snapshots()}
 
 
@@ -3142,7 +3153,11 @@ def api_songs():
         setlists = SG.SL.list_all()                  # une fois, pas une fois par chanson (songs.setlists_of)
     except Exception:
         setlists = []
+    from . import rack_spaces
+    _doc = rack_spaces._band_doc()
     for d in SG.list_all():
+        if not rack_spaces.visible(d.get("band"), _doc):     # le répertoire du groupe QUI JOUE (docs/shared-rack.md §3)
+            continue
         # la pochette, la photo de l'artiste et les instruments de la tab, comme les cartes de Library ▸ Tracks
         # (servis par /api/backing/asset/<id>/cover|photo) — le constat seul, rien n'est copié ici
         try:

@@ -56,7 +56,7 @@ or `<server>`.
 | Step | Call | Rack behaviour |
 |---|---|---|
 | start | `POST /api/ext/pair/start` `{device_name, rack}` (no token) | `rack` = `rigstatus.rack_identity()`: `version, profile, installed_at, installer, catalog_version, classifier_version, rack_id, arch, cpu, cores, ram_mb, disk_gb, hostname, board`. Expects `{code, poll_token, approve_url?, expires_in?}`; the code and a QR to `approve_url` are shown |
-| poll | `POST /api/ext/pair/poll` `{poll_token}` (no token), driven by the UI every ~2 s | `200 {status:"approved", token, serial?}` → token saved (active + under its server in `servers`), `serial` recorded (§2); **any 4xx closes the request** (`409` = "already claimed", other 4xx = "expired"); `5xx` or `0` → still pending (`unreachable: true` when 0) |
+| poll | `POST /api/ext/pair/poll` `{poll_token}` (no token), driven by the UI every ~2 s | `200 {status:"approved", token, serial?, device_id?}` → token saved (active + under its server in `servers`, with `device_id` — the rack's stable id on golem.fm, the key of the "already pushed" state), `serial` recorded (§2); **any 4xx closes the request** (`409` = "already claimed", other 4xx = "expired"); `5xx` or `0` → still pending (`unreachable: true` when 0) |
 
 Only one pairing request runs at a time. Health probe used by Settings: `GET /api/health` (no token),
 then `GET /api/ext/songs` with the token (`200` = authenticated).
@@ -132,6 +132,16 @@ that downloads a blob from golem.fm still needs a paired rack.
 _job?, space?}` — the payload keys sit beside the envelope keys (`JOB_ENVELOPE`). The job id used for
 ack/progress is `_job` when present, else `id` (`job_id()`): a payload that carries its own `id`
 overwrites the envelope's, so golem.fm must send `_job` for such actions.
+
+**A shared rack** ([shared-rack.md](shared-rack.md), 2026-12-08): the envelope carries `space` (the public id of the
+space the job acts for; `null` = the rack's owner — set by the server, it overrides a payload `space`) and `by_owner`
+(the author is the rack's owner, or unknown). Before every handler, `rack_spaces.gate` checks it again on the rack:
+a space the rack does not serve is refused; rig-wide actions (`rack_spaces.RIG_WIDE`) need the owner; a take, song,
+setlist, preset or patch named by the job must belong to the job's space (no band, or a band of the owner = the
+owner's); "upload everything" (`take-upload` / `take-cut` without `takes`) is narrowed to the space's takes;
+`di-record` needs a person of the band that is playing; `inputmap-set` writes the map of the band that is playing
+and is refused for anyone else. Installs add: `preset-install` and `patch-install` replace only an object of the same band, and
+stamp `band` when they act for an attached band. On a rack with no attached band nothing changes.
 
 **What the rack accepts** (security audit 2026-12-03, lot A, R6 — `tones_jobs._clean_job`): an answer that is not an
 object, or whose `jobs` is not a list, counts as an empty queue. A job that is not an object, or whose id is not a string
@@ -294,8 +304,8 @@ All carry the Bearer token except the two pairing calls.
 | `/api/ext/tones/assets` | POST `?sha256=&filename=` (raw body) | tones_sync:_worker, publish_preset; preview:push_clip | upload a blob (507 = skipped, retried at next sync) |
 | `/api/ext/tones/assets/{sha}` | GET | tones_jobs:_download_raw | download a blob by sha256 |
 | `/api/ext/tones/rig-manifest` | PUT | tones_sync:_worker | `{device, at, packs[], blobs_bytes, store[]}` — what is installed; `store[] = {pack, kits, grooves, samples}` = the store libraries built here, never pushed back as packs ([store-libraries.md](store-libraries.md) §5) |
-| `/api/ext/golem/state` | PUT | tones_sync:_worker | read-only snapshot `{device, presets[], setlists[]}` |
-| `/api/ext/golem/presets` | POST | tones_sync:publish_preset | `{presets: [export envelope]}` (§7) |
+| `/api/ext/golem/state` | PUT | tones_sync:_worker | read-only snapshot `{device, presets[], setlists[]}`; each preset carries `band` (null = the owner's; [shared-rack.md](shared-rack.md) §5.7.6) |
+| `/api/ext/golem/presets` | POST | tones_sync:publish_preset | `{presets: [export envelope]}` (§7); the envelope carries `band` (null = the owner's), the exported preset never does |
 | `/api/ext/golem/patches` | POST | golemfm:push_patches | `{patches[], complete: true}` — whole patch catalogue, debounced 5 s |
 | `/api/ext/golem/setlists` | POST | golemfm:push_setlist | `{setlist: {…, complete: true, scopes: {}}}`, debounced; songs it cites go first |
 | `/api/ext/golem/songs` | POST | golemfm:push_songs_now | `{songs[]}` pending repertoire entries; answer `{applied, rejected}` |

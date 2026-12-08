@@ -8,7 +8,7 @@ module was renamed from "patch" and `inputmap._migrate()` moves an old `config/p
 
 | | |
 |---|---|
-| Files | `config/inputmaps/<card-slug>.json` — **local state** (git-ignored), created by `inputmap._seed()` on first sight of a card |
+| Files | `config/inputmaps/<card-slug>.json` — **local state** (git-ignored), created by `inputmap._seed()` on first sight of a card; a band **attached** to a shared rack plays on `<card-slug>@<band>.json`, seeded from the card's map without its people ([shared-rack.md](shared-rack.md) §3) |
 | Module | `bridge/inputmap.py` |
 | Routes | `bridge/routes_inputmap.py` — `GET /api/inputmap`, `POST /api/inputmap`, `POST /api/inputmap/pair` |
 | Broadcast | `state.inputmap` (= `inputmap.current()`), pushed on every change |

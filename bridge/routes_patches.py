@@ -183,7 +183,7 @@ async def api_create(body: dict):
         except ValueError as e:
             log.warning(f"patch de kit refusé ({ds}) : {e}")             # un 400 muet ne se diagnostique pas
             return JSONResponse({"error": str(e)}, status_code=400)
-        return _pushed({"ok": True, "patch": doc, "preset": preset})
+        return _pushed({"ok": True, "patch": _band_of_new(doc), "preset": preset})
     if not isinstance(preset, dict) or lane not in P.lane_ids(preset):
         log.warning(f"patch refusé : lane « {lane} » absente du preset (lanes : {P.lane_ids(preset) if isinstance(preset, dict) else '—'})")
         return JSONResponse({"error": "need {preset:doc, lane:<lane id>}"}, status_code=400)
@@ -193,7 +193,16 @@ async def api_create(body: dict):
     except ValueError as e:
         log.warning(f"patch refusé (lane {lane}) : {e}")
         return JSONResponse({"error": str(e)}, status_code=400)
-    return _pushed({"ok": True, "patch": doc, "preset": preset})
+    return _pushed({"ok": True, "patch": _band_of_new(doc), "preset": preset})
+
+
+def _band_of_new(doc):
+    """Un patch NÉ pendant qu'un groupe RATTACHÉ joue est à lui (docs/shared-rack.md §3-4) : publié chez lui."""
+    from . import rack_spaces
+    band = rack_spaces.band_for_new()
+    if band and isinstance(doc, dict) and doc.get("id") and not doc.get("band"):
+        doc = P._write({**doc, "band": band})
+    return doc
 
 
 # ⚠ ROUTE À SEGMENT LIBRE : elle doit rester APRÈS toutes les routes à verbe fixe

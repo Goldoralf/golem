@@ -97,7 +97,13 @@ def _dest_key():
     côté serveur, le sens d'erreur sûr. Sans jeton : l'adresse seule (rien ne part de toute façon)."""
     base, token = _cfg()
     key = _norm_base(base)
-    if token:
+    # L'ID STABLE DU RACK d'abord (docs/shared-rack.md §5.7.5) : une rotation du jeton garde la même ligne chez golem.fm,
+    # donc le même `device_id` — et plus de renvoi complet. Un rack appairé avant le 2026-12-08 n'en a pas : l'empreinte.
+    from .golemfm import device_id
+    dev = device_id() if token else None
+    if dev:
+        key += "@" + dev
+    elif token:
         key += "#" + __import__("hashlib").sha256(token.encode()).hexdigest()[:12]
     return key
 
@@ -487,6 +493,8 @@ def _rig_state_doc():
         presets.append({
             "id": p["id"], "name": p.get("name") or p["id"], "style": p.get("style"),
             "bpm": p.get("bpm"),
+            # le GROUPE qui a apporté ce preset (docs/shared-rack.md §5.7.6) : un groupe rattaché ne voit que les siens
+            "band": p.get("band") or None,
             "scenes": [{"id": s.get("id"), "name": s.get("name")} for s in p.get("scenes") or []],
             "blocks": [_block_out(b) for b in _iter_blocks(p) if b.get("type")],
         })
@@ -868,6 +876,8 @@ def publish_preset(pid):
     out, dep_blobs = preset_export.build_export(pid)
     if out is None:
         return {"ok": False, "error": "preset not found"}
+    # LE GROUPE du preset (docs/shared-rack.md §4) : null = au propriétaire ; un groupe rattaché = publié chez lui
+    out = {**out, "band": ((store.load_preset(pid) or {}).get("band") or None)}
     if out.get("unresolved"):
         return {"ok": False, "error": "unresolved assets on rack", "unresolved": out["unresolved"]}
 

@@ -35,3 +35,18 @@ def test_les_presets_publies_suivent_la_destination(monkeypatch, tmp_path):
     assert TS._published_map() == {"factory-x": "fp1"}
     _paired(monkeypatch, "gmt_compte2")
     assert TS._published_map() == {}
+
+
+def test_l_id_du_rack_porte_la_destination_et_survit_a_la_rotation(monkeypatch):
+    """docs/shared-rack.md §5.7.5 : golem.fm garde la même ligne (et le même `device_id`) quand le jeton change —
+    une rotation ne renvoie plus tout."""
+    from bridge import golemfm
+    monkeypatch.setattr(golemfm, "device_id", lambda: "42")
+    _paired(monkeypatch, "gmt_avant")
+    state = {}
+    TS._pushed_for(state)["t3k:246"] = "h1"
+    assert TS._dest_key() == BASE + "@42"
+    _paired(monkeypatch, "gmt_apres_rotation")
+    assert TS._pushed_for(state) == {"t3k:246": "h1"}
+    monkeypatch.setattr(golemfm, "device_id", lambda: None)              # appairé avant : l'empreinte, comme avant
+    assert TS._dest_key().startswith(BASE + "#")

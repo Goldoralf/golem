@@ -334,12 +334,17 @@ def _preset_install(job):
     env = _job_doc(job, ".preset-install.tmp")
     preset = env.get("preset") if isinstance(env.get("preset"), dict) else env
     pid = _safe_id(job.get("preset_id") or preset.get("id") or job.get("name") or preset.get("name") or "preset")
+    from . import rack_spaces
     path = lambda p: os.path.join(C.PRESETS_DIR, f"{p}.json")
-    if os.path.exists(path(pid)) and (_read_json(path(pid), {}) or {}).get("origin") != "golem.fm":
+    cur = (_read_json(path(pid), {}) or {}) if os.path.exists(path(pid)) else None
+    # remplacé seulement s'il vient de golem.fm ET qu'il est au MÊME groupe (docs/shared-rack.md §5.2)
+    if cur is not None and (cur.get("origin") != "golem.fm" or not rack_spaces.may_replace(cur.get("band"), job)):
         base, n = pid, 2
         while os.path.exists(path(pid)):
             pid, n = f"{base}-{n}", n + 1
-    preset = dict(preset, id=pid, origin="golem.fm")
+    preset = {k: v for k, v in preset.items() if k != "band"}
+    preset = dict(preset, id=pid, origin="golem.fm",
+                  **({"band": rack_spaces.acting_band(job)} if rack_spaces.acting_band(job) else {}))
     preset.setdefault("name", job.get("name") or pid)
     migrate_config(preset)
     ensure_volume(preset)
@@ -420,14 +425,16 @@ def _patch_install(job):
     base = P._safe_id(job.get("patch_id") or doc.get("id") or name)
     pid = base
     cur = P.get_patch(pid)
-    if cur is not None and cur.get("origin") != "golem.fm":
+    from . import rack_spaces
+    if cur is not None and (cur.get("origin") != "golem.fm" or not rack_spaces.may_replace(cur.get("band"), job)):
         n = 2
         while os.path.exists(P._path(pid)):
             pid, n = f"{base}-{n}", n + 1
     settled = _settle_captures(P.shape_blocks(shape))     # un patch rangé porte ses captures (2026-09-12)
     new = {"id": pid, "name": name, "person": doc.get("person") or None, "role": role, "origin": "golem.fm",
            "chain": shape, "scenes": scenes, "needs": P.needs_of(shape),
-           "tags": P.norm_tags(doc.get("tags") if isinstance(doc.get("tags"), list) else [])}
+           "tags": P.norm_tags(doc.get("tags") if isinstance(doc.get("tags"), list) else []),
+           **({"band": rack_spaces.acting_band(job)} if rack_spaces.acting_band(job) else {})}
     if P.is_v2(doc):
         # rangé en v2 (docs/patches.md §3) : la lane, son ⚙ et ses réglages de pied, miroir IDENTIQUE
         lane = {k: doc["lanes"][0][k] for k in P._LANE_KEEP if doc["lanes"][0].get(k) is not None}
@@ -1695,7 +1702,16 @@ def _setlist_push(job):
     from . import factory
     if factory.protected("setlists", _sl._safe_id(str(doc["id"]))):
         raise RuntimeError(f"setlist '{doc['id']}' is factory content: it is not merged from golem.fm")
+    from . import rack_spaces
+    sid0 = _sl._safe_id(str(doc["id"]))
+    was = _sl.load(sid0) is not None
     out = _sl.receive_push(doc)
+    band = rack_spaces.acting_band(job)
+    if band and not was:                    # née pour un groupe rattaché : elle est à lui (docs/shared-rack.md §3)
+        sl = _sl.load(sid0)
+        if sl is not None and not sl.get("band"):
+            sl["band"] = band
+            _sl.save(sl)
     if not out.get("deferred") and out.get("resend"):
         golemfm.push_setlist(_sl._safe_id(doc["id"]), delay=2.0)
     out["_log"] = ("deferred (locked mode)" if out.get("deferred") else
@@ -1842,6 +1858,8 @@ def _take_upload(job):
     if kinds is not None and not isinstance(kinds, list):
         raise RuntimeError("take-upload: kinds must be a list")
     kinds = tuple(uploader.DEFAULT_KINDS) + tuple(kinds) if kinds else None
+    if uids == []:                          # une liste VIDE = rien (un rack partagé restreint « tout » à un espace vide)
+        return {"queued": [], "skipped": [], "_log": "nothing to upload for this space"}
     out = uploader.queue(uids, kinds)
     out["_log"] = f"queued {len(out['queued'])}, skipped {len(out['skipped'])}"
     return out
@@ -1978,6 +1996,8 @@ def _take_cut(job):
     uids = job.get("takes")
     if uids is not None and not isinstance(uids, list):
         raise RuntimeError("take-cut: takes must be a list of uid")
+    if uids == []:                          # une liste VIDE = rien, jamais « tout »
+        return {"queued": [], "skipped": [], "_log": "nothing to cut for this space"}
     out = uploader.queue(uids, None)
     out["_log"] = f"queued {len(out['queued'])} (cut+upload)"
     return out
@@ -2159,7 +2179,11 @@ def _run_one(j, handler, _t0):
     try:
         if handler is None:
             raise RuntimeError(f"unknown action '{j.get('action')}'")
-        msg = handler(j)
+        # UN RACK PARTAGÉ (docs/shared-rack.md §5.2) : golem.fm a vérifié à la mise en file, le rack REVÉRIFIE —
+        # un groupe ne touche jamais aux prises, chansons, setlists ou presets d'un autre. Sans groupe rattaché : inchangé.
+        from . import rack_spaces
+        j2 = rack_spaces.gate(j)
+        msg = handler(j2)
         _diag_job(j, True, _t0)
         from .plugin_recipes import ASYNC_ACK
         if msg is ASYNC_ACK:                     # l'ack partira de la vérification (≈1 min, rack libre)

@@ -25,6 +25,7 @@ Trois règles font tout :
 roster de l'espace courant, ce que lisent déjà l'input map (la personne d'une entrée) et
 l'écran. Il suit donc la bascule, et ne vient jamais du serveur.
 """
+import contextlib
 import json
 import os
 import re
@@ -94,6 +95,9 @@ def _entry(b):
     return {"id": b.get("id"), "name": b.get("name") or b.get("id"),
             **({"slug": b["slug"]} if b.get("slug") else {}),
             **({"kind": b["kind"]} if b.get("kind") else {}),
+            # UN GROUPE RATTACHÉ au rack, pas un groupe du propriétaire (docs/shared-rack.md §2) : il ne voit, n'envoie
+            # et ne touche que ce qui est à lui (bridge/rack_spaces.py) ; `attached_by` = l'admin qui l'a validé
+            **({"attached": True, "attached_by": str(b.get("attached_by") or "")[:80]} if b.get("attached") is True else {}),
             "source": "cache", "people": _people(b)}
 
 
@@ -192,6 +196,11 @@ def reconcile(payload, cache):
     elif (hit := _seed_match(cur, served)):       # le seed d'avant la synchro -> son vrai id
         target = hit["id"]
         readdress = {"from": was, "to": target}
+    elif was and any(b.get("id") == was and b.get("attached") for b in (cache.get("bands") or [])
+                     if isinstance(b, dict)):
+        # UN GROUPE RATTACHÉ DÉTACHÉ (docs/shared-rack.md §6) : ses prises suivantes ne partent JAMAIS chez le propriétaire
+        # par repli — aucun espace, dit dans le rapport
+        target, fallback = None, "detached"
     elif was:                                     # l'espace courant a disparu du roster
         target = default if default in known else personal
         fallback = "default" if target == default else ("personal" if target else None)
@@ -252,9 +261,21 @@ def set_current(bid):
     # ⚠ `source` VOYAGE AVEC CHAQUE ENTRÉE : sans lui, quitter un espace puis y revenir
     # promouvait son tag de `local-temporary` à `cache` — le rack aurait dit au serveur que le
     # tag vient d'un roster synchronisé alors qu'il vient d'un seed.
-    d["bands"] = [{k: v for k, v in b.items() if k in ("id", "name", "slug", "kind", "source", "people")}
+    # ⚠ `attached` / `attached_by` VOYAGENT AUSSI (docs/shared-rack.md §5.2) : les perdre ici rendait un groupe rattaché
+    # au propriétaire dès la première bascule — ses jobs passaient alors pour ceux du propriétaire
+    d["bands"] = [{k: v for k, v in b.items()
+                   if k in ("id", "name", "slug", "kind", "source", "people", "attached", "attached_by")}
                   for b in known.values() if b.get("id")]
     write(d)
+    # LA CARTE D'ENTRÉES SUIT LE GROUPE (docs/shared-rack.md §3) : un groupe rattaché a la sienne. Seulement quand un
+    # groupe rattaché arrive ou part : entre les groupes du propriétaire, la carte ne change pas
+    if not any((known.get(x) or {}).get("attached") for x in (cur.get("id"), bid) if x):
+        return True, d["band"]
+    with contextlib.suppress(Exception):
+        from . import inputmap
+        from .state import state
+        state.inputmap = inputmap.current()
+        state.touch()
     return True, d["band"]
 
 
@@ -339,6 +360,11 @@ def sync():
 
     cache = read()
     d, rep = reconcile(data, cache)
+    # LES GROUPES DÉTACHÉS depuis la dernière synchro (docs/shared-rack.md §6) : leur trace quitte le rack
+    from . import rack_spaces
+    gone = rack_spaces.attached_ids(cache) - rack_spaces.known_ids(d)
+    if gone:
+        rep["detached"] = rack_spaces.on_detached(gone, cache, d)
     write(d)
     fetch_avatars(d)
 

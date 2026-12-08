@@ -707,3 +707,18 @@ def test_l_extrait_est_coupe_a_la_duree_demandee(tmp_path):
     assert PV._encode_opus(wav, str(tmp_path / "full.opus")) and PV._encode_opus(wav, str(tmp_path / "cut.opus"), max_s=3.0)
     assert abs(PV._clip_duration(str(tmp_path / "full.opus")) - 8.0) < 0.3
     assert abs(PV._clip_duration(str(tmp_path / "cut.opus")) - 3.0) < 0.3
+
+
+def test_un_groupe_rattache_n_ecrase_pas_le_preset_du_proprietaire(rack, monkeypatch):
+    """docs/shared-rack.md §5.2 : une installation AJOUTE ; elle ne remplace que l'objet du même groupe, et grave le sien."""
+    from bridge import rack_spaces as RS
+    doc = {"bands": [{"id": "b_kids", "attached": True, "people": []}]}
+    monkeypatch.setattr(RS, "_band_doc", lambda: doc)
+    _blob(monkeypatch, {"preset": {"id": "fuzz", "name": "Fuzz", "lanes": []}})
+    J._preset_install({"action": "preset-install", "sha": "x", "preset_id": "fuzz"})            # le propriétaire
+    r = J._preset_install({"action": "preset-install", "sha": "x", "preset_id": "fuzz", "space": "b_kids"})
+    assert r["preset_id"] == "fuzz-2"                                                            # pas écrasé
+    kid = json.load(open(rack["presets"] / "fuzz-2.json"))
+    assert kid["band"] == "b_kids" and "band" not in json.load(open(rack["presets"] / "fuzz.json"))
+    r = J._preset_install({"action": "preset-install", "sha": "x", "preset_id": "fuzz-2", "space": "b_kids"})
+    assert r["preset_id"] == "fuzz-2"                                                            # le sien : remplacé

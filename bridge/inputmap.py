@@ -115,8 +115,42 @@ def _slug(device):
     return re.sub(r"[^A-Za-z0-9_-]+", "-", device) or "unknown"
 
 
-def _path(device=None):
-    return os.path.join(INPUTMAPS_DIR, _slug(device or _card_device()) + ".json")
+_OWN = object()        # « la carte du groupe courant » (défaut de _path) — None = la carte nue, celle du propriétaire
+
+
+def _attached_band():
+    """Le groupe RATTACHÉ qui joue (docs/shared-rack.md §3), ou None : le propriétaire et ses groupes gardent la carte
+    de la carte son — un rack sans groupe rattaché ne change pas."""
+    try:
+        from . import rack_spaces
+        return rack_spaces.band_for_new()
+    except Exception:
+        return None
+
+
+def _path(device=None, band=_OWN):
+    """Le fichier de la carte d'entrées : par CARTE, et par GROUPE RATTACHÉ (`<carte>@<groupe>.json`) — deux groupes
+    branchent autrement sur la même carte, et la personne d'une entrée n'est membre que d'un groupe."""
+    band = _attached_band() if band is _OWN else band
+    return os.path.join(INPUTMAPS_DIR, _slug(device or _card_device()) + ("@" + _slug(band) if band else "") + ".json")
+
+
+def _band_seed(device, band):
+    """La première carte d'un groupe rattaché : celle de la salle (rôles, numéros, sorties), SANS les personnes —
+    elles sont d'un autre groupe. Rend None si la salle n'en a pas encore."""
+    try:
+        with open(_path(device, None), encoding="utf-8") as f:
+            base = json.load(f)
+    except (OSError, ValueError):
+        return None
+    out = json.loads(json.dumps(base))
+    for e in (out.get("inputs") or []) + (out.get("outputs") or []):
+        if isinstance(e, dict):
+            e.pop("person", None)
+    out["card"] = device
+    out["band"] = band
+    out.pop("inherited_from", None)
+    return out
 
 
 def _card_channels(device):
@@ -257,7 +291,8 @@ def _load(device=None):
         return result
     except Exception as _e:
         _swallowed(_e)
-    seeded = _seed(device)
+    band = _attached_band()
+    seeded = (_band_seed(device, band) if band else None) or _seed(device)
     _save(seeded)
     try:                                         # première rencontre : la page Soundcard proposera les sœurs (golem.fm)
         from . import card_setups

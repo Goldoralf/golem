@@ -85,7 +85,7 @@ JSFX from the repository, or listed as "install it yourself" (macOS `manual` pin
 installer's last page). Per-type status: the `unmapped` section of the desktop tables (§1). Known gaps:
 DrumGizmo (Aasimonster kit) is unavailable; the E-Piano (Dexed) and organ (setBfree) blocks are not
 mapped on desktop yet, the piano (sfizz) plays on Windows since 2026-10-22 and is untested on macOS; NAM A2 captures do not play with the official VST3 0.7.13 (`format`
-reason and playable twin, [block-status.md](block-status.md) §2) — they do with the NAM build golem makes (0.7.15 since 2026-10-22, 0.8.0 since 2026-12-07)
+reason and playable twin, [block-status.md](block-status.md) §2) — they do with the NAM build golem makes (0.7.15 since 2026-10-22, 0.8.0 since 2026-12-07, 0.8.1 since 2026-12-09)
 and installs over it ([platforms.md](platforms.md) §5.2).
 
 ## 5. Catalogue of plugin families (Linux)

@@ -6,10 +6,10 @@
   "sha256": "259f140eccd919b57d1faf5b2851a35ca077dd9993ca7cc5eb28d6d57b777866"
  },
  "nam_golem": {
-  "_comment": "NeuralAmpModeler 0.8.0 bâti par golem depuis le tag amont (MIT, source inchangée) : depuis 0.7.14 les versions officielles ne publient aucun binaire, et 0.7.13 ne lit pas les captures A2. Posé PAR-DESSUS le 0.7.13 officiel (dont l'installeur reste le propriétaire, désinstallation comprise) ou un build golem plus ancien (témoin différent). Run : https://github.com/Goldoralf/NeuralAmpModelerPlugin/actions/runs/47894389457 (bundle universel x86_64 + arm64, bâti sur un runner Intel). NON VÉRIFIÉ sur un Mac.",
-  "version": "0.8.0",
-  "url": "https://github.com/Goldoralf/golem-binaries/releases/download/nam-0.8.0-golem/NeuralAmpModeler-v0.8.0-mac.zip",
-  "sha256": "2f11e1cd091c2814c16584ae40723286ed16234eb201b637f2d4c7bda133424e"
+  "_comment": "NeuralAmpModeler 0.8.1 bâti par golem depuis le tag amont (MIT, source inchangée) : depuis 0.7.14 les versions officielles ne publient aucun binaire, et 0.7.13 ne lit pas les captures A2. 0.8.1 = correctif amont (NeuralAmpModelerCore 0.6.1, préchauffage). Posé PAR-DESSUS le 0.7.13 officiel (dont l'installeur reste le propriétaire, désinstallation comprise) ou un build golem plus ancien (témoin différent). Run : https://github.com/Goldoralf/NeuralAmpModelerPlugin/actions/runs/48184457323 (branche golem-mac-v0.8.1, bundle universel x86_64 + arm64, bâti sur un runner Intel). NON VÉRIFIÉ sur un Mac.",
+  "version": "0.8.1",
+  "url": "https://github.com/Goldoralf/golem-binaries/releases/download/nam-0.8.1-golem/NeuralAmpModeler-v0.8.1-mac.zip",
+  "sha256": "d667eb4e0948596b8a4674cce65504eeaaf13404479461663b9840e6d96d6e63"
  },
  "nam_vst3": {
   "version": "0.7.13",

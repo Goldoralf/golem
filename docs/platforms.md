@@ -24,7 +24,7 @@ Windows, `~/Library/Application Support/REAPER` on macOS (`GOLEM_REAPER_RESOURCE
 |---|---|---|---|
 | Target | x86-64, apt: Ubuntu 24.04 (reference) and 26.04, Debian 13, Linux Mint 22 | Windows 10 (build ≥ 19041) / 11 x64 | Apple Silicon (arm64) |
 | Audio API | PipeWire / JACK / ALSA | ASIO (the card's **native** driver) | Core Audio |
-| Plugin formats the core uses | LV2 (NAM LV2, x42 convolver — both compiled by the rack) | VST3 (official NAM `NeuralAmpModeler` 0.7.13 or 0.8.0) | VST3 (same) |
+| Plugin formats the core uses | LV2 (NAM LV2, x42 convolver — both compiled by the rack) | VST3 (official NAM `NeuralAmpModeler` 0.7.13, or the golem build 0.8.1) | VST3 (same) |
 | REAPER hidden | Virtual X display (Xvfb, `provision/start.sh`) | Win32 window hiding (`provision/desktop_window.py`) | `open -j` + System Events |
 | Launcher | `golem` (`provision/golem`) | `python -m provision.desktop` | `python -m provision.desktop` |
 | Audio engines | REAPER, Golem Engine | REAPER, Golem Engine | REAPER only (`config/engines/ardour.json`: not on macOS) |
@@ -248,6 +248,13 @@ Windows installer now also replaces the DLL of the golem 0.7.15 build (`upgrades
 copy it saved the first time; macOS replaces any golem build whose witness differs from the pin. **To do on the
 Windows box**: the same A1 / A2 measurement as 0.7.15, and the level of a patch with a cab (the gain law changed
 shape: the IR's own rate instead of the host's).
+**0.8.1 (CODED 2026-12-09, not measured on Windows or macOS).** A bug-fix release: upstream changes only the version
+number and the NeuralAmpModelerCore submodule (0.6.0 → 0.6.1: prewarming fixed for linear models, faster for
+sequential ones). No plugin source, state or parameter changed, so `nam_state_with_files` accepts "0.8.1" with the
+same surgery. Built by the same recipe in one run (48184457323, branch `golem-mac-v0.8.1` = tag `v0.8.1` with only the
+macOS runner changed; the Windows job builds the tag's source too), published as `nam-0.8.1-golem`. The Windows
+installer also replaces the DLL of the golem 0.8.0 build (its sha256 is added to `upgrades_sha256`); macOS replaces any
+golem build whose witness differs. The measurement still to do on Windows is the one listed for 0.8.0.
 
 ### 5.1 Surge XT Effects on desktop — measured 2026-10-22
 

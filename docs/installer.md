@@ -73,7 +73,8 @@ packages, real-time rights, REAPER, plugins), but it already has a graphical ins
   golem.fm's download page. Who wants to check the file verifies its **SSH signature** with the release key:
   `ssh-keygen -Y verify -f provision/release-signers -I golem -n git -s golem-setup.exe.sig < golem-setup.exe`
   (Linux, macOS); on Windows, from a PowerShell in a golem clone (PowerShell has no `<`, `cmd` does):
-  `cmd /c "ssh-keygen -Y verify -f provisionelease-signers -I golem -n git -s golem-setup.exe.sig < golem-setup.exe"`
+  `cmd /c "ssh-keygen -Y verify -f provision
+elease-signers -I golem -n git -s golem-setup.exe.sig < golem-setup.exe"`
   — Windows' own OpenSSH, verified 2026-12-04 (Windows 11, OpenSSH for Windows 9.5p2).
 - **Built** by `tools/build_setup_exe.py <tag>`, under Linux, with the MinGW-w64 cross-compiler
   (`gcc-mingw-w64-x86-64`). The build is **reproducible** (no PE timestamp, no build id, fixed build path): CI builds
@@ -207,7 +208,7 @@ apart from **steps** — what the server runs (`installer/phases.py`):
   runtime_libs`), and compiles only if that fails or `GOLEM_BUILD_FROM_SOURCE=1`. The phase "Plugins built for
   golem" then takes ~30 s instead of ~12 min; a script that must compile says so (`@@est-add`, its measured time)
   and the countdown grows accordingly. (GoleM Freeze, golem's own Rust plugin, left the installer on 2026-11-15
-  with its block; its `plugins/` source went with it.) The same repository hosts `nam-0.8.0-golem` (Windows, macOS; `nam-0.7.15-golem` before it) and
+  with its block; its `plugins/` source went with it.) The same repository hosts `nam-0.8.1-golem` (Windows, macOS; `nam-0.8.0-golem` and `nam-0.7.15-golem` before it) and
   `sfizz-1.2.3-golem`: a release of the private golem repository answers 404 to an installer not signed in to GitHub.
 - The NAM fix fetches Eigen from gitlab.com, which refuses "due to load" at times (2 VM installs out of 3):
   `install-nam.sh` retries the submodules 4 times (0, 20, 60, 120 s). Git checks the pinned commits, so a retry

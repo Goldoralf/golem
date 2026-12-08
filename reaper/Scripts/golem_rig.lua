@@ -1374,7 +1374,9 @@ local function nam_state_with_files(encoded, model, ir)
   -- 0.8.0 (build golem, 2026-12-07) : même en-tête lu dans le source (SerializeState : magie, version, modèle, baffle,
   -- puis les paramètres), « IRToggle » garde son nom
   -- et l'IR WAV garde ses -18 dB à 48 kHz (que NAM_IR_COMP_DB compense)
-  if fields[2] ~= "0.7.13" and fields[2] ~= "0.7.15" and fields[2] ~= "0.8.0" then
+  -- 0.8.1 (build golem, 2026-12-09) : correctif du cœur seul (NeuralAmpModelerCore 0.6.1, préchauffage) — le plugin
+  -- ne change que son numéro de version, l'état est le même
+  if fields[2] ~= "0.7.13" and fields[2] ~= "0.7.15" and fields[2] ~= "0.8.0" and fields[2] ~= "0.8.1" then
     return nil, "version NAM non qualifiée : " .. tostring(fields[2])
   end
   local function packstr(s) return string.pack("<I4", #s) .. s end
@@ -1757,7 +1759,7 @@ local function verify_files(root, second)
     if core_failed(tr) then
       checked = checked + 1
       issues[#issues + 1] = { track = track_name(tr), fx = -1, kind = "native_core",
-                             expected = "NAM VST3 0.7.13/0.8.0 et fichiers audio", repaired = false }
+                             expected = "NAM VST3 0.7.13/0.8.1 et fichiers audio", repaired = false }
     end
     local mem = ext_get(tr, FILES_KEY)
     if mem ~= "" then

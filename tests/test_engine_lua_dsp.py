@@ -435,3 +435,77 @@ def test_looper_decompte_et_calage_a_la_barre():
     g.CTRL[3] = 43
     run(1)
     assert state()["ci"] == 0 and state()["st"][0] == 2
+
+
+def test_le_click_du_morceau_joue_les_temps_poses_sur_la_position_du_transport():
+    """golem docs/bars-format.md §5-6, lot 3 : les vrais temps de la backing, posés par le veilleur dans la mémoire du
+    DSP (deux entiers par temps : position, index dans la mesure), sonnent là où le transport les atteint — une chanson
+    à plusieurs tempos est juste ; transport arrêté, rien ne sonne."""
+    path = os.path.join(SCRIPTS, "golem_click.lua")
+    if not os.path.isfile(path):
+        pytest.skip("Golem Engine not built on this machine")
+    lua = lupa.LuaRuntime(unpack_returned_tuples=True)
+    lua.execute("function ardour(t) end")
+    lua.execute("""
+      SHM = {}
+      local shm = { allocate = function() end, clear = function() end,
+                    atomic_set_int = function(_, i, v) SHM[i + 1] = v end,
+                    atomic_get_int = function(_, i) return SHM[i + 1] or 0 end }
+      self = { shmem = function() return shm end }
+      ARDOUR = { DSP = { memset = function(buf, v, n) for i = 1, n do buf.a[i] = v end end } }
+      POS, ROLL, LAT = 0, true, 0
+      PRE = 0
+      Session = { transport_rolling = function() return ROLL end, transport_sample = function() return POS end,
+                  worst_output_latency = function() return LAT end, remaining_latency_preroll = function() return PRE end }
+      function put(list)            -- comme CLICK.song_write du veilleur
+        SHM[4] = 0; SHM[3] = (SHM[3] or 0) + 1
+        for i, t in ipairs(list) do SHM[8 + 2 * (i - 1) + 1] = t[1]; SHM[8 + 2 * (i - 1) + 2] = t[2] end
+        SHM[4] = #list; SHM[3] = SHM[3] + 1
+      end
+    """)
+    with open(path, encoding="utf-8") as f:
+        lua.execute(f.read())
+    lua.execute("dsp_init(48000)")
+    run = lua.eval("""function(ctrl, n)
+      CtrlPorts = { array = function() return ctrl end }
+      midiin = {}
+      local o1, o2 = { a = {} }, { a = {} }
+      o1.array = function() return o1.a end; o2.array = function() return o2.a end
+      dsp_run(nil, { o1, o2 }, n)
+      if ROLL then POS = POS + n end
+      local hits, last = {}, 0
+      for i = 1, n do                              -- l'attaque de chaque voix : le premier échantillon non nul après un silence
+        local v = math.abs(o1.a[i])
+        if v > 0 and last == 0 then hits[#hits + 1] = i end
+        last = v
+      end
+      local peak = 0
+      for i = 1, n do peak = math.max(peak, math.abs(o1.a[i])) end
+      return table.concat(hits, ","), peak, SHM[1]
+    end""")
+    table = lua.eval("function(...) return {...} end")
+    # 90 BPM puis 120 : des temps à 0, 32000, 64000 (90) puis 88000, 112000 (120) — le 4e est le « 1 »
+    lua.eval("put")(table(table(0, 0), table(32000, 1), table(64000, 2), table(88000, 0), table(112000, 1)))
+    song = table(1, 0, 4, 1, 4, 1, 0, 120, 0, 1)
+    hits, peak, _ = run(song, 40000)
+    assert hits == "2,32002" and peak > 0.8      # le « 1 » à plein, à l'échantillon 1 (le sinus part de zéro : audible au 2)
+    hits, _, _ = run(song, 40000)                                    # 40000..80000 : le temps de 64000
+    assert hits == "24002"
+    hits, peak, _ = run(song, 40000)                                 # 80000..120000 : la section à 120, son « 1 » à 88000
+    assert hits == "8002,32002"
+    # un saut en arrière (une boucle, un retour) : il retrouve le temps qui suit
+    lua.execute("POS = 31000")
+    hits, _, _ = run(song, 2000)
+    assert hits == "1002"
+    # la latence de sortie : il court en avance d'autant
+    lua.execute("POS = 30000; LAT = 500")
+    hits, _, _ = run(song, 4000)
+    assert hits == "1502"
+    # LE PRÉ-ROULEMENT d'un saut sur le « 1 » d'une section (transport pas encore en route, position figée) : il sonne
+    lua.execute("POS = 32000; LAT = 280; PRE = 600; ROLL = false")
+    hits, _, _ = run(song, 1024)
+    assert hits == "322"                                             # 32000 - 600 + 280 = 31680 : le temps à l'index 321
+    # transport arrêté : rien
+    lua.execute("POS = 0; LAT = 0; PRE = 0; ROLL = false")
+    hits, peak, _ = run(song, 40000)
+    assert hits == "" and peak == 0

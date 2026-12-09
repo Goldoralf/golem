@@ -14,7 +14,8 @@ desc:GoleM MIDI clock (midi-clock) -- free-running 24 PPQN clock @ project tempo
 //! 24 PPQN : 24 ticks (0xF8) par noire. Intervalle entre ticks = 60/(tempo*24) s = 2.5/tempo s
 //! = srate*2.5/tempo echantillons. On emet chaque tick a son offset-echantillon EXACT dans le bloc
 //! (accumulateur d'echantillons) -> horloge stable, sans jitter de taille de bloc. `tempo` = tempo
-//! projet courant (variable JSFX), valide MEME transport a l'arret (pas de tempo-map ici -> constant).
+//! projet courant (variable JSFX), valide MEME transport a l'arret. Avec la carte de tempo d'une chanson
+//! (marqueurs, golem_backing, 2026-12-09) il change a chaque section : relu a chaque bloc, l'horloge suit.
 //!
 //! Start (0xFA) : emis UNE fois a l'activation SI slider1=1. L'arp du MPK n'a besoin QUE du tick
 //! (defaut = clock only). Les temoins ticks/seen_tempo (sliders) sont relus au fxdump = PREUVE d'emission.

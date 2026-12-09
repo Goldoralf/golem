@@ -236,6 +236,10 @@ local function load_stem(tr, path)
   local src  = reaper.PCM_Source_CreateFromFile(path)      -- ownership -> take, ne pas libérer
   reaper.SetMediaItemTake_Source(take, src)
   local len  = reaper.GetMediaSourceLength(src)
+  -- base de temps TEMPS, forcée (2026-12-09) : la carte de tempo de la chanson (marqueurs, plus bas) change le tempo du
+  -- projet en pleine lecture. Avec la base par défaut du projet (« beats »), un stem pourrait suivre ce tempo —
+  -- s'étirer ou glisser. Un stem est de l'audio calé sur 0 s : rien ne doit jamais le bouger.
+  reaper.SetMediaItemInfo_Value(item, "C_BEATATTACHMODE", 0)
   reaper.SetMediaItemInfo_Value(item, "D_POSITION", 0)
   reaper.SetMediaItemInfo_Value(item, "D_LENGTH", len)
   reaper.SetMediaItemInfo_Value(item, "B_LOOPSRC", 0)      -- défaut 1 -> OFF obligatoire
@@ -316,20 +320,30 @@ local function load_songclick(path, len)
   reaper.SetMediaItemInfo_Value(item, "C_BEATATTACHMODE", 0)
   reaper.GetSetMediaItemInfo_String(item, "P_EXT:golem", SONGCLICK_TAG, true)
   local take = reaper.GetActiveTake(item)
+  -- PPQ calculé ICI, à UN tempo T, plus par MIDI_GetPPQPosFromProjTime (2026-12-09) : celui-ci suit la carte de tempo
+  -- du projet, alors que la source est ensuite figée à UN tempo (IGNTEMPO, plus bas) — avec des marqueurs, les temps
+  -- d'après le premier changement seraient tombés à côté. T = le tempo MOYEN du projet sur [0, last] au moment de la
+  -- création : la source a été bâtie à ce tempo-là, en ticks — figée à T, elle dure exactement `last` secondes (figée à
+  -- un tempo plus haut, elle aurait fini avant l'item et la fin du morceau serait restée sans click ; relecture
+  -- reascript 2026-12-09). Sans marqueur, T = le tempo du projet, comme avant.
+  local ppqn = math.floor(reaper.MIDI_GetPPQPosFromProjQN(take, 1) - reaper.MIDI_GetPPQPosFromProjQN(take, 0) + 0.5)
+  if ppqn < 24 then ppqn = 960 end
+  local qlen = reaper.TimeMap2_timeToQN(0, last) - reaper.TimeMap2_timeToQN(0, 0)
+  local T = (qlen > 0) and (qlen * 60.0 / last) or reaper.Master_GetTempo()
+  local k = T / 60.0 * ppqn
   for _, tk in ipairs(ticks) do
-    local p0 = reaper.MIDI_GetPPQPosFromProjTime(take, tk.t)
-    local p1 = reaper.MIDI_GetPPQPosFromProjTime(take, tk.t + 0.03)
+    local p0 = math.floor(tk.t * k + 0.5)
+    local p1 = math.floor((tk.t + 0.03) * k + 0.5)
     -- canal 16 (index 15) = les temps du MORCEAU : le JSFX ne les confond pas avec la grille d'un standard.
     -- vélocité = index du temps + 1 (groupes d'accents, songclick_parse)
     reaper.MIDI_InsertNote(take, false, false, p0, p1, 15, tk.note, tk.vel, true)   -- noSort
   end
   reaper.MIDI_Sort(take)
   -- ⚠ FIGER LE TEMPS (relecture reascript-engineer, 2026-10-07). C_BEATATTACHMODE ne règle que la base de temps de
-  -- l'ITEM : le CONTENU d'une source MIDI reste en PPQ et suit le tempo du projet — que golem_rig change au rappel
-  -- ET à chaque scene_apply (SetCurrentBPM). Sans ceci, tous les temps glisseraient dès qu'un BPM change. On
-  -- fige la source au tempo T de la création : le PPQ calculé à T ne bouge plus. Et jamais de boucle de source.
+  -- l'ITEM : le CONTENU d'une source MIDI reste en PPQ et suit le tempo du projet — qu'un rappel change, et que la
+  -- carte de tempo de la chanson change en pleine lecture. On fige la source au tempo T qui a servi à calculer le PPQ
+  -- (plus haut) : il ne bouge plus. Et jamais de boucle de source.
   reaper.SetMediaItemInfo_Value(item, "B_LOOPSRC", 0)
-  local T = reaper.Master_GetTempo()
   if reaper.BR_SetMidiTakeTempoInfo then                       -- SWS : (take, ignoreProjTempo, bpm, num, den)
     reaper.BR_SetMidiTakeTempoInfo(take, true, T, 4, 4)
   else                                                         -- sans SWS : chunk de l'ITEM (aucun FX touché)
@@ -342,7 +356,63 @@ local function load_songclick(path, len)
     end
   end
   songclick_n = #ticks
-  log(string.format("click du morceau : %d temps posés sur la piste %s (%.1f s)", #ticks, CLICK_TRACK, last))
+  local src = reaper.GetMediaItemTake_Source(reaper.GetActiveTake(item))
+  local slen = src and reaper.GetMediaSourceLength(src) or -1
+  log(string.format("click du morceau : %d temps posés sur la piste %s (%.1f s, source %.1f s, figée à %.2f BPM)",
+    #ticks, CLICK_TRACK, last, slen, T))
+end
+
+-- ── LA CARTE DE TEMPO DE LA CHANSON (docs/bars-format.md §6, 2026-12-09) ─────────────────────────────────────────
+-- Un tempo PAR SECTION (décision de Raph : pas de rampe). Le bridge écrit `.tempo.txt` (une ligne « secondes bpm »,
+-- bars.tempo_segments) ; on en fait des MARQUEURS DE TEMPO du projet : le transport change de tempo lui-même, à
+-- l'échantillon, à l'entrée de chaque section — delays synchronisés, boîte à rythmes, looper et horloge MIDI lisent
+-- le tempo projet. Le premier marqueur est à 0 s (le tempo du décompte, arrangement.count_in_seconds).
+-- ProjExtState golem/tempomap = "1" tant que la carte est posée : golem_rig ne pose alors plus le tempo d'un rappel
+-- ou d'une scène (il le NOTE dans golem/want_bpm, qu'on rend au projet en retirant la carte).
+-- Ce qui ne bouge pas avec le tempo : les stems et le click du morceau (base de temps TEMPS, source figée).
+local function clear_tempomap(why)
+  -- le drapeau OU des marqueurs : un .rpp sauvé avec des marqueurs mais sans drapeau (undo, crash entre les deux
+  -- écritures) ne doit pas laisser une carte d'une autre chanson. Le projet du golem ne porte que les nôtres.
+  local _, on = reaper.GetProjExtState(0, "golem", "tempomap")
+  if on ~= "1" and reaper.CountTempoTimeSigMarkers(0) == 0 then return end
+  for i = reaper.CountTempoTimeSigMarkers(0) - 1, 0, -1 do reaper.DeleteTempoTimeSigMarker(0, i) end
+  reaper.SetProjExtState(0, "golem", "tempomap", "")
+  local _, want = reaper.GetProjExtState(0, "golem", "want_bpm")
+  local bpm = tonumber(want)
+  if bpm and bpm >= 20 and bpm <= 400 then reaper.SetCurrentBPM(0, bpm, false) end
+  reaper.UpdateTimeline()
+  log("carte de tempo retirée (" .. why .. ")" .. (bpm and (", tempo projet <- " .. bpm .. " BPM") or ""))
+end
+
+local function load_tempomap(path)
+  clear_tempomap("nouvelle chanson")
+  if not path or path == "" then return end
+  local f = io.open(path, "r")
+  if not f then log("⚠ carte de tempo illisible : " .. path) return end
+  local segs = {}
+  for line in (f:read("*a") or ""):gmatch("[^\r\n]+") do
+    local t, bpm = line:match("^%s*([%d%.]+)%s+([%d%.]+)")
+    t, bpm = tonumber(t), tonumber(bpm)
+    if t and bpm and bpm >= 20 and bpm <= 400 then segs[#segs + 1] = { t = t, bpm = bpm } end
+  end
+  f:close()
+  if #segs == 0 then log("⚠ carte de tempo vide : " .. path) return end
+  -- posés dans l'ordre du temps : le projet garde ses marqueurs calés en temps musical (TEMPOENVLOCKMODE), un marqueur
+  -- inséré AVANT les autres les déplacerait
+  table.sort(segs, function(a, b) return a.t < b.t end)
+  -- le tempo d'avant (posé par le rappel) est déjà noté dans want_bpm par golem_rig ; sinon on le note ici
+  local _, want = reaper.GetProjExtState(0, "golem", "want_bpm")
+  if not tonumber(want) then reaper.SetProjExtState(0, "golem", "want_bpm", string.format("%.2f", reaper.Master_GetTempo())) end
+  for i = reaper.CountTempoTimeSigMarkers(0) - 1, 0, -1 do reaper.DeleteTempoTimeSigMarker(0, i) end
+  for _, sg in ipairs(segs) do
+    -- (proj, ptidx -1 = nouveau, timepos, measurepos -1, beatpos -1, bpm, num 0, den 0 = métrique inchangée, linéaire non)
+    reaper.SetTempoTimeSigMarker(0, -1, sg.t, -1, -1, sg.bpm, 0, 0, false)
+  end
+  reaper.SetProjExtState(0, "golem", "tempomap", "1")
+  reaper.UpdateTimeline()
+  local desc = {}
+  for _, sg in ipairs(segs) do desc[#desc + 1] = string.format("%.1f s %.2f", sg.t, sg.bpm) end
+  log(string.format("carte de tempo : %d marqueur(s) — %s", #segs, table.concat(desc, " · ")))
 end
 
 -- ── état runtime (redérivable : survit à un restart du script) ──
@@ -471,6 +541,7 @@ local function op_load(body)
     end
   end
   load_songclick(body:match('"ticks"%s*:%s*"([^"]*)"'), cur_len)    -- absent : l'item d'avant est retiré
+  load_tempomap(body:match('"tempo"%s*:%s*"([^"]*)"'))               -- absent : la carte d'avant est retirée
   reaper.SetMediaTrackInfo_Value(bus, "B_MUTE", 0)
   reaper.SetEditCurPos(0, false, false)
   reaper.GetSetRepeatEx(0, 0)                            -- nouvelle chanson : boucle A/B annulée
@@ -495,6 +566,7 @@ local function op_unload()
     if tr then clear_items(tr) end
   end
   clear_songclick()
+  clear_tempomap("déchargement")
   reaper.SetMediaTrackInfo_Value(bus, "B_MUTE", 1)
   reaper.GetSetRepeatEx(0, 0)
   reaper.GetSet_LoopTimeRange(true, true, 0, 0, false)

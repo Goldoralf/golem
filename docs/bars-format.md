@@ -2,6 +2,11 @@
 
 > **Status: CODED** — the format golem.fm delivers for a backing (the real time of every bar and beat on the
 > stems timeline), and what the rack does with it: `bridge/bars.py`, the arrangement plan, the song click.
+> §6 (the project tempo follows the map, one tempo per section) is **CODED on REAPER and on Golem Engine**
+> (2026-12-09). Measured on the rig on both engines: on REAPER the markers are laid and the transport changes tempo at
+> the section; on Golem Engine the song click plays the real beats (1.5 then 2 beats a second across a 90 → 120
+> boundary), each section's tempo is pushed about 30 ms after its boundary, and the unload gives the preset's tempo
+> back. Not judged by ear.
 
 Related: [`arrangement.md`](arrangement.md) §4 (the clock) · [`golemfm-protocol.md`](golemfm-protocol.md)
 (the route and when it is pulled) · [`golem-format.md`](golem-format.md) (`sync/bars.json` inside a `.golem`).
@@ -99,7 +104,8 @@ describes the backing's timeline, nothing else ([`arrangement.md`](arrangement.m
 - `backing.load` writes `.ticks.txt` next to the stems (one line per beat: `ms accent`, `bars.write_ticks`).
 - `golem_backing.lua` lays a MIDI item on the **Click** track at position 0, tagged `P_EXT:golem =
   golem_songclick` (removed at the next load). Notes 76/77 on **channel 16**. The item source is frozen at
-  its creation tempo (the rig changes the project tempo at recall and at each scene), `B_LOOPSRC` = 0, and
+  one tempo T, the project's average tempo over the item when it is created; the notes' PPQ is computed at that
+  same T, never through the project's tempo map, so the source lasts exactly as long as the item. `B_LOOPSRC` = 0, and
   `I_RECMONITEMS` = 1 on the Click track so the item plays during a take. If the Click track does not exist
   yet, the beats are kept and laid as soon as it does; the number of beats really laid is published as
   `songclick` in `.backing.json`.
@@ -118,3 +124,60 @@ describes the backing's timeline, nothing else ([`arrangement.md`](arrangement.m
   sounds). The mode is set from the count-in on, so the first notes are never missed. **Every** `click`
   command carries `song` (`app._click_cmd`): `golem_click.lua` keeps the last value of an absent field, and a
   stale `song: true` would leave the click waiting for notes that do not exist.
+
+## 6. The project tempo follows the map (one tempo per section)
+
+Decision of 2026-12-09: a song may change tempo **per section** (no ramps). It is expressed **only** in this map, as
+the real time of each bar: golem.fm writes the bars of each part at that part's tempo. No `tempo_map` field exists;
+`sheet.bpm` stays the song's tempo for display and as the fallback.
+
+- **Segments** (`bars.tempo_segments`): the map's `sections` cut the song (no `sections` = one segment, the whole
+  song). A segment's tempo is its real duration over its quarter notes (a 7/8 bar counts 3.5), so it is exact for a
+  map built at the parts' tempos (`source: manual`) and the section's average for a band playing without a click.
+  Neighbouring segments within 0.05 BPM merge. The first segment starts at 0 s, not at bar 1: a pickup already plays
+  at the intro's tempo.
+- **Transport**: `backing.load` writes `.tempo.txt` next to the stems (one line per segment, `seconds bpm`,
+  `bars.write_tempo`) and sends it as `tempo`. `golem_backing.lua` (`load_tempomap`) lays one REAPER tempo marker
+  per line, then sets ProjExtState `golem/tempomap` = `1`. The transport then changes tempo by itself, at the
+  sample, as each section starts: synced delays, the drum machine, the looper and the MIDI clock read the project
+  tempo. A load without `tempo`, and the unload, remove the markers (`clear_tempomap`).
+- **A recall or a scene does not overwrite it**: while `golem/tempomap` is `1`, `golem_rig.lua` (`set_project_bpm`)
+  records the tempo it would have set in `golem/want_bpm` and leaves the project tempo alone. Every section of an
+  arrangement changes scene, so without this guard the first scene would erase the map. `clear_tempomap` gives
+  `want_bpm` back to the project.
+- **Nothing timed in seconds moves**: stem items are forced to time base TIME (`C_BEATATTACHMODE` 0, `load_stem`);
+  the song click's source is frozen at a fixed tempo (§5).
+- **Count-in**: `arrangement.count_in_seconds(preset, bars)` counts at the first segment's tempo (the project's tempo
+  at 0 s, so the click that counts in plays at that tempo). Starting from a section (rehearsal page) already used the
+  section's real bar length.
+- **Takes**: `golem_perfrec.write_midi_file` writes the tempo at the take's start, then one tempo event at each
+  marker the take crosses, at its place in ticks: a keyboard's MIDI stays on its notes after a tempo change. The
+  markers are read when the take **starts** (`rec_tempo`), not at the end.
+- **The looper is cut** (decision of Raph, 2026-12-09): a loop has the length of the tempo it was recorded at; when
+  the song enters a section with another tempo, `bridge/tempo_watch.py` (fed by the backing's position) stops the
+  loops that play — nothing is erased, a tap plays them again — and erases a loop still being recorded. A new loop
+  takes the current section's tempo (`app._looper_timing`). Bridge side: the same on both engines.
+
+### 6.1 On Golem Engine (Ardour)
+
+The session is in **beat time**, and Ardour cannot switch a placed region to audio time from Lua: a TempoMap that
+changes during the song would change the stems' length in samples and cut them. So the engine does it another way
+(Raph, 2026-12-09, "push per section"):
+
+- **The TempoMap stays fixed during a song**, at the first section's tempo, set **before** the stems are placed
+  (`SONGTEMPO.load` in `golem_watch.lua`). A recall or a scene records its tempo (`SONGTEMPO.want`) without setting it;
+  the unload gives it back.
+- **Each section pushes its tempo** when the transport enters it (`SONGTEMPO.follow`, every watcher tick, ~30 ms): free
+  click, MIDI clock, drum machine and arpeggiator. A few milliseconds late, not at the sample.
+- **The song click** (§5) is played by the `golem Click` DSP: the watcher writes the real beats into its shared memory
+  (`CLICK.song_load`, two integers per beat: sample position, index in the bar), the DSP plays them on the transport's
+  position, ahead by the output latency. A session's stored copy of an older click script is replaced
+  (`ensure_click`). `songclick` in `.backing.json` is the number of beats really written.
+- **Takes**: the watcher reads the map when the take starts (`REC.tempo`, in session samples) and puts it in the take
+  manifest; `take_finalize.write_midi` counts ticks on it and writes one tempo event per section.
+- **Not following on Golem Engine**: synced delays and tremolos read Ardour's TempoMap, so they stay at the first
+  section's tempo for the whole song. Making them follow needs the stems in audio time, a C++ change in the engine.
+
+Not measured on the rig yet: what a tempo change during playback does to a synced delay (its time jumps), the drum
+machine (it changes speed but does not re-phase on the bar) and the MIDI clock, by ear; the looper cut; a take's
+MIDI; the recall guard during a song (unit tests only: the rig's preset has no backing, so a recall unloads it).

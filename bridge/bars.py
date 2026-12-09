@@ -181,6 +181,56 @@ def stats(doc):
             "approx_beats": approx, "beats": not any(not b.get("beats") for b in bars)}
 
 
+TEMPO_TOL = 0.05                   # BPM : deux sections plus proches que ça gardent UN tempo (arrondis des ms)
+
+
+def tempo_segments(doc):
+    """LE TEMPO PAR SECTION (décision de Raph, 2026-12-09 : par section, pas de rampe) : [(t_s, bpm)] — l'instant
+    (timeline des stems) où chaque tempo commence et ce tempo, en noires par minute. Les sections sont celles de la
+    carte (`sections`, que golem.fm écrit d'après les parties de la chanson) ; sans elles, UNE section : la chanson.
+    Le tempo d'une section est sa durée réelle rapportée à ses noires (une mesure de 7/8 en vaut 3,5) : exact pour une
+    carte bâtie au tempo de ses parties (source `manual`), la moyenne de la section pour un groupe qui joue sans click.
+    Deux sections au même tempo n'en font qu'une. Le premier tempo commence à 0 s, pas à la mesure 1 : une levée joue
+    déjà au tempo de l'intro. [] sans carte."""
+    if not doc or not doc.get("bars"):
+        return []
+    bars = doc["bars"]
+    n = len(bars)
+    starts = sorted({int(s["bar"]) for s in (doc.get("sections") or [])
+                     if isinstance(s, dict) and isinstance(s.get("bar"), int) and 1 <= s["bar"] <= n} | {1})
+    out = []
+    for k, b0 in enumerate(starts):
+        b1 = starts[k + 1] if k + 1 < len(starts) else n + 1          # mesures [b0, b1[ (1-based)
+        quarters = sum(bars[i]["num"] * 4.0 / bars[i]["den"] for i in range(b0 - 1, b1 - 1))
+        t0 = bars[b0 - 1]["ms"] / 1000.0
+        t1 = bars[b1 - 1]["ms"] / 1000.0 if b1 <= n else t0 + sum(_bar_len_s(doc, i) for i in range(b0 - 1, n))
+        if t1 <= t0 or quarters <= 0:
+            continue
+        bpm = round(quarters * 60.0 / (t1 - t0), 2)
+        if out and abs(out[-1][1] - bpm) < TEMPO_TOL:
+            continue
+        out.append((0.0 if not out else round(t0, 4), bpm))
+    return out
+
+
+TEMPO_FILE = ".tempo.txt"          # la carte de tempo du projet, une ligne « secondes bpm » (golem_backing.lua)
+
+
+def write_tempo(slug):
+    """Écrit la carte de tempo à côté des stems pour golem_backing.lua (marqueurs de tempo REAPER) ; rend le chemin,
+    ou None sans carte des mesures."""
+    segs = tempo_segments(load(slug))
+    if not segs:
+        return None
+    p = os.path.join(_dir(slug), TEMPO_FILE)
+    tmp = p + ".tmp"
+    with open(tmp, "w") as f:
+        for t, bpm in segs:
+            f.write(f"{t:.4f} {bpm:.2f}\n")
+    os.replace(tmp, p)
+    return p
+
+
 def write_ticks(slug):
     """Écrit les temps du click à côté des stems pour golem_backing.lua ; rend le chemin, ou None sans carte."""
     doc = load(slug)

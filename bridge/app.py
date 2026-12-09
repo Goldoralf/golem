@@ -285,6 +285,8 @@ def _looper_timing():
     if prm.get("length", "auto") == "free":
         return {"bpm": 0, "beats": 4, "snap": False, "count_in": False, "rec_dub": bool(prm.get("rec_dub", False))}
     bpm = float(p.get("bpm") or 0)
+    if _backing_ctl.playing():                        # une chanson à plusieurs tempos : celui de la section qui joue
+        bpm = getattr(_backing_ctl, "tempo_watch", None) and _backing_ctl.tempo_watch.bpm_now() or bpm
     grid = _click_on() or bool(_backing_ctl.playing()) or any(
         st.get("playing") for st in (_drums_ctl.snapshot() or {}).values())
     return {"bpm": bpm, "beats": int(_click_cfg().get("beats") or 4), "snap": bool(grid and bpm),
@@ -297,6 +299,10 @@ _looper_ctl.timing = _looper_timing
 # contrôleur des backing tracks : transport OSC /action + commandes items via .command.json.
 # Le feedback (.backing.json) lui est poussé par monitors._poll_backing.
 _backing_ctl = backing_mod.BackingControl(reaper, on_change=lambda: broadcast_threadsafe())
+# LE LOOPER S'ARRÊTE QUAND LE TEMPO CHANGE (bridge/tempo_watch.py, docs/bars-format.md §6) : la position de la backing
+# dit quand la chanson entre dans une section d'un autre tempo
+from .tempo_watch import TempoWatch as _TempoWatch                       # noqa: E402
+_backing_ctl.tempo_watch = _TempoWatch(cut=_looper_ctl.cut_playing)
 
 
 def _bars_changed(slug):

@@ -613,8 +613,24 @@ local function publish()
 end
 
 -- ── démarrage ──
+-- LA CARTE DE TEMPO DE LA PRISE, prise au DÉPART (relecture reascript 2026-12-09) : le fichier MIDI s'écrit à la
+-- finalisation, ~2 s après l'arrêt — une backing déchargée entre-temps (fin d'une prise de riff) aurait retiré les
+-- marqueurs, et le fichier serait sorti à un seul tempo. {base = tempo sans marqueur, marks = {{t, bpm}…}}
+local rec_tempo = nil
+
+local function tempo_snapshot()
+  local marks = {}
+  for i = 0, reaper.CountTempoTimeSigMarkers(0) - 1 do
+    local _, tpos, _, _, mbpm = reaper.GetTempoTimeSigMarker(0, i)
+    if mbpm and mbpm > 0 then marks[#marks + 1] = { t = tpos, bpm = mbpm } end
+  end
+  table.sort(marks, function(a, b) return a.t < b.t end)
+  return { base = reaper.Master_GetTempo(), marks = marks }
+end
+
 local function op_start(want_backing)
   if recording then log("start ignoré (déjà en cours)"); return end
+  rec_tempo = tempo_snapshot()
   local t_in = reaper.time_precise()                                      -- témoin : combien coûte la préparation
   reaper.RecursiveCreateDirectory(REC_DIR, 0)
   rec_sources, rec_mode, rec_keep_mix, rec_di_record = read_sources()     -- coches + mode + « Song mix », figés pour la prise
@@ -757,21 +773,57 @@ local function write_midi_file(take, path, bpm)
   local ppq = math.floor((reaper.MIDI_GetPPQPosFromProjQN(take, 1)
                         - reaper.MIDI_GetPPQPosFromProjQN(take, 0)) + 0.5)
   if ppq < 24 then ppq = 960 end
+  -- LES TEMPOS DE LA PRISE (2026-12-09) : la source MIDI enregistrée compte en noires du PROJET, et le projet peut
+  -- porter la carte de tempo d'une chanson (marqueurs, golem_backing). Un seul tempo en tête aurait décalé toutes les
+  -- notes après le premier changement : on écrit le tempo au début de la prise PUIS un méta à chaque marqueur qu'elle
+  -- traverse, à sa place en ticks. La carte est celle du DÉPART de la prise (rec_tempo), et les noires sont comptées
+  -- ICI sur elle (pas par TimeMap, qui lit la carte du moment). Sans marqueur : le tempo du projet, comme avant.
+  local tempos = { { at = 0, bpm = (bpm and bpm > 0) and bpm or 120 } }
+  local item = reaper.GetMediaItemTake_Item(take)
+  local snap = rec_tempo
+  if item and snap and #snap.marks > 0 then
+    local p0 = reaper.GetMediaItemInfo_Value(item, "D_POSITION")
+    local p1 = p0 + reaper.GetMediaItemInfo_Value(item, "D_LENGTH")
+    local function tempo_at(t)                       -- le tempo en vigueur à l'instant t
+      local b = snap.base
+      for _, m in ipairs(snap.marks) do if m.t <= t then b = m.bpm else break end end
+      return b
+    end
+    tempos = { { at = 0, bpm = tempo_at(p0) } }
+    local q, cur_t, cur_b = 0.0, p0, tempo_at(p0)   -- noires écoulées depuis le début de la prise
+    for _, m in ipairs(snap.marks) do
+      if m.t > p0 and m.t < p1 then
+        q = q + (m.t - cur_t) * cur_b / 60.0
+        cur_t, cur_b = m.t, m.bpm
+        tempos[#tempos + 1] = { at = math.floor(q * ppq + 0.5), bpm = m.bpm }
+      end
+    end
+  end
+  local function tempo_meta(b) return "\255\81\3" .. string.pack(">I3", math.floor(60000000 / b + 0.5)) end
   local ev, pos, pending, nev, nnotes = {}, 1, 0, 0, 0
+  local abs, last, ti = 0, 0, 2                          -- tick absolu de l'événement lu, du dernier écrit ; prochain tempo
   -- tempo (méta) en tête : la partition doit retomber sur la bonne grille
-  local us = math.floor(60000000 / (bpm and bpm > 0 and bpm or 120) + 0.5)
-  ev[#ev + 1] = vlq(0) .. "\255\81\3" .. string.pack(">I3", us)
+  ev[#ev + 1] = vlq(0) .. tempo_meta(tempos[1].bpm)
   while pos + 8 <= #buf + 1 do
     local off, flag, len = string.unpack("<i4B i4", buf, pos)
     pos = pos + 9
     local msg = buf:sub(pos, pos + len - 1)
     pos = pos + len
     pending = pending + off
+    abs = abs + off
+    -- les changements de tempo tombés AVANT cet événement : écrits à leur place
+    while tempos[ti] and tempos[ti].at <= abs do
+      ev[#ev + 1] = vlq(tempos[ti].at - last) .. tempo_meta(tempos[ti].bpm)
+      pending = abs - tempos[ti].at
+      last = tempos[ti].at
+      ti = ti + 1
+    end
     -- on saute les méta INTERNES de Reaper (0xFF … notation, texte de piste) : elles n'ont pas
     -- de sens hors du projet et pollueraient le fichier. Les messages de jeu passent tous.
     if len > 0 and msg:byte(1) ~= 0xFF then
       ev[#ev + 1] = vlq(pending) .. msg
       pending = 0
+      last = abs
       nev = nev + 1
       -- ⚠ COMPTER LES NOTES, PAS LES ÉVÉNEMENTS (2026-09-18) : Reaper ferme tout item MIDI par un
       -- CC123 (all-notes-off). `nev == 0` ne se produisait donc JAMAIS, et on écrivait un fichier de

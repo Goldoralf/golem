@@ -515,21 +515,31 @@ def starts_of(preset):
             for k in ("backing", "click", "rec", "sample", "drums")}
 
 
-def count_in_seconds(preset):
+def count_in_seconds(preset, bars=None):
     """Durée du décompte, DANS LA MÉTRIQUE DE LA PREMIÈRE SECTION (§13) — décompter en 4/4 puis
-    partir en 7 est le plus sûr moyen de rater le départ."""
+    partir en 7 est le plus sûr moyen de rater le départ.
+
+    AU TEMPO DE LA PREMIÈRE SECTION de la carte des mesures quand la backing part avec le morceau (bars-format.md §6,
+    2026-12-09) : c'est le tempo que le projet a à 0 s (marqueurs posés par golem_backing), donc celui du click qui
+    décompte. Sans carte, le tempo de la fiche."""
     b = block_of(preset)
     if not b:
         return 0.0
     pm = b.get("params") or {}
-    bars = int(pm.get("count_in") or 0)
-    if bars <= 0:
+    n = int(pm.get("count_in") or 0)
+    if n <= 0:
         return 0.0
     secs = pm.get("sections") or []
     first = secs[0] if secs else {}
     base = pm.get("sig") or {"num": 4, "den": 4}
     num, den = _sig(first if isinstance(first, dict) else {}, base)
-    return bars * num * (4.0 / den) * (60.0 / ((preset or {}).get("bpm") or 120))
+    bpm = (preset or {}).get("bpm") or 120
+    if bars:
+        from . import bars as _bars
+        segs = _bars.tempo_segments(bars)
+        if segs:
+            bpm = segs[0][1]
+    return n * num * (4.0 / den) * (60.0 / bpm)
 
 
 class ArrangementCtl:
@@ -820,7 +830,7 @@ class ArrangementCtl:
         if not self._allowed():
             self._on_change()
             return {"ok": False, "error": "the arrangement is off in this mode"}
-        ci = count_in_seconds(preset)
+        ci = count_in_seconds(preset, self._bars)
         # ── PARTIR D'UNE SECTION (docs/live-pages.md §6.1) : `from_idx` = la page Répète. Décompte = max(celui du
         # morceau, 1 mesure, 2 mesures si une mesure dure moins de 2 s), dans la métrique — et la durée RÉELLE — de
         # la section de départ ; la backing est positionnée AVANT le décompte, pour sortir le seek du chemin critique.

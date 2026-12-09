@@ -36,6 +36,9 @@ import json, os, threading, time
 from . import config as C
 from . import golemfm
 from .commands import write_command
+from .golog import get as _get_log
+
+log = _get_log("backing")
 
 
 def _perf_recording():
@@ -88,6 +91,12 @@ class BackingControl:
             self._fb = fb
             if fb.get("present") and fb.get("slug"):
                 self._slug = fb["slug"]
+        tw = getattr(self, "tempo_watch", None)          # le looper coupé au changement de tempo (tempo_watch.py)
+        if tw:
+            try:
+                tw.feed(fb)
+            except Exception as e:
+                log.warning(f"tempo_watch : {e}")
         # journal de pratique : temps RÉEL de transport (horloge murale — les
         # boucles A/B comptent, les pauses non). Flush sur arrêt/pause ET sur
         # changement de chanson pendant la lecture.
@@ -240,6 +249,16 @@ class BackingControl:
             tk = None
         if tk:
             cmd["ticks"] = tk
+        # LE TEMPO DU PROJET SUIT LA CARTE (docs/bars-format.md §6, 2026-12-09) : un tempo par section, posé en
+        # marqueurs de tempo par golem_backing.lua — delays synchronisés, boîte à rythmes, looper et horloge MIDI
+        # suivent la section qui joue. Sans carte : rien (et les marqueurs d'une chanson précédente sont retirés).
+        try:
+            tp = _bars.write_tempo(slug)
+        except Exception as e:
+            log.warning(f"carte de tempo de {slug} : {e}")
+            tp = None
+        if tp:
+            cmd["tempo"] = tp
         files = golemfm.local_files(slug)                # backing LOCAL : les stems sont des samples song
         if files is not None:
             cmd["files"] = files

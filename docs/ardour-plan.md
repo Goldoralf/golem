@@ -1480,7 +1480,8 @@ Not judged here: the sound itself compared with REAPER, the foot controller, a k
 | Real hardware, by ear and by hand | The card, the keyboard's opening, a take and the dropouts are measured (above). Not judged: the sound compared with REAPER, the foot controller, a played keyboard in a take, the Nitro. |
 | A capture audition, and a reamp **job** from golem.fm | The reamp render is proven on the rack (aligned, 0.46 ms); the audition uses the same form; neither the job's download/upload nor an audition was played. |
 | The LV2 reader for another architecture | Bundled for Linux x64 only. |
-| DrumGizmo kits, the song click (beat map), `drumlearn` | Unchanged since their lots. |
+| DrumGizmo kits, `drumlearn` | Unchanged since their lots. |
+| The song click (beat map) and the tempo per section | CODED 2026-12-09 ([`bars-format.md`](bars-format.md) §6.1), measured on the rig (beats, section push), not judged by ear. |
 | One full bench run in four failed from a keys recall on | Cause not captured; not reproduced since. |
 
 ## 7e. Windows port log (2026-11-19 → 2026-11-20)

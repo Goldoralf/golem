@@ -4559,26 +4559,37 @@ local function main()
   local plan = json_decode(pj)
   if not plan then log(id .. ".rig.json illisible") return end
 
-  -- TEMPO PROJET = BPM du preset. Pose au recall (rig_recall ET scene_apply) pour que l'horloge MIDI
+  -- TEMPO PROJET = BPM du preset (sauf carte de tempo d'une chanson, plus bas). Pose au recall (rig_recall ET scene_apply) pour que l'horloge MIDI
   -- free-running (golem_clock / piste "MIDI Clock") et les delays sync-BPM suivent le tempo du
   -- morceau. Le plan compile ne porte pas le bpm -> on le lit dans la source presets/<id>.json.
   -- (Sans ceci, l'arpegiateur AKAI se calerait sur le tempo projet par defaut, pas sur le preset.)
   -- ⚠ La LIGNE de setlist peut surcharger le tempo (docs/setlists.md §9.3) : `cmd.bpm`, joint par le
   -- bridge quand le rappel vient d'une ligne. Le preset n'est jamais réécrit.
+  -- ⚠ LA CARTE DE TEMPO DE LA CHANSON GAGNE (docs/bars-format.md §6, 2026-12-09) : quand golem_backing a posé les
+  -- marqueurs de tempo d'une chanson (ProjExtState golem/tempomap = "1"), un rappel ou une scène ne touche PAS au
+  -- tempo — chaque section de l'arrangement change de scène, et SetCurrentBPM écraserait la carte en pleine chanson.
+  -- Le tempo voulu est toujours noté (golem/want_bpm) : golem_backing le rend au projet quand il retire la carte.
+  local function set_project_bpm(bpm, why)
+    reaper.SetProjExtState(0, "golem", "want_bpm", string.format("%.2f", bpm))
+    local _, tmap = reaper.GetProjExtState(0, "golem", "tempomap")
+    if tmap == "1" then
+      log("tempo projet : " .. bpm .. " BPM (" .. why .. ") noté, pas posé — la carte de tempo de la chanson joue")
+      return
+    end
+    reaper.SetCurrentBPM(0, bpm, false)
+    log("tempo projet <- " .. bpm .. " BPM (" .. why .. ")")
+  end
   do
     local lbpm = tonumber(cmd.bpm)
     if lbpm and lbpm >= 20 and lbpm <= 400 then
-      reaper.SetCurrentBPM(0, lbpm, false)
-      log("tempo projet <- " .. lbpm .. " BPM (" .. (cmd.bpm_from == "preset" and "document joué" or "ligne de setlist")
-          .. ", " .. id .. ")")
+      set_project_bpm(lbpm, (cmd.bpm_from == "preset" and "document joué" or "ligne de setlist") .. ", " .. id)
     else
       local praw = read_file(root .. "/presets/" .. id .. ".json")
       if praw then
         local ok, pj2 = pcall(json_decode, praw)
         local bpm = ok and pj2 and tonumber(pj2.bpm)
         if bpm and bpm >= 20 and bpm <= 400 then
-          reaper.SetCurrentBPM(0, bpm, false)
-          log("tempo projet <- " .. bpm .. " BPM (preset " .. id .. ")")
+          set_project_bpm(bpm, "preset " .. id)
         end
       end
     end

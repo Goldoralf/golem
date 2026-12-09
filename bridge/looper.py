@@ -362,6 +362,29 @@ class LooperControl:
             self._set_opt(s, "empty")
         log.info("KILL ALL")
 
+    def cut_playing(self, why=""):
+        """LE TEMPO A CHANGÉ (bridge/tempo_watch.py, décision du 2026-12-09) : une boucle a la longueur du tempo où
+        on l'a prise — elle ne retomberait plus sur les temps. On ARRÊTE ce qui joue (rien n'est effacé, un tap la
+        relance) ; une boucle EN COURS de prise n'a pas de longueur juste : elle est effacée. Rend les slots touchés."""
+        hit = []
+        for slot in NOTES:
+            st = self.slot_state(slot)
+            rec, play, clear = NOTES[slot]
+            if st == "play":
+                self.dispatch(play); self._set_opt(slot, "stop")
+            elif st == "dub":
+                self.dispatch(play); self.dispatch(play); self._set_opt(slot, "stop")   # dub -> play -> stop
+            elif st == "rec":
+                self._fresh.discard(slot)
+                self.dispatch(clear); self._set_opt(slot, "empty")
+            else:
+                continue
+            hit.append(slot)
+        if hit:
+            log.info("tempo change: loops cut %s%s" % ([SLOT_NAMES[s] for s in hit], f" ({why})" if why else ""))
+            self._on_change()
+        return hit
+
     # ── API écran (POST /api/looper) ──
     def api_action(self, op, slot=None):
         if op == "tap" and slot in NOTES:

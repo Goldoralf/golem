@@ -143,13 +143,49 @@ def read_smf(data):
     return division, out
 
 
-def write_midi(segments, origin, rate, bpm, target, ppq=960):
+def _song_tempo(tempo, origin, rate):
+    """La carte de tempo de la CHANSON qui jouait pendant la prise (docs/bars-format.md §6), vue depuis la prise :
+    [(secondes depuis le 1er échantillon, bpm)], triée, le premier point à 0 — ou None. `tempo` = [[échantillon de
+    session, bpm], …], relevée par le veilleur au départ de la prise (les stems sont posés à 0 : la session EST la
+    chanson)."""
+    pts = []
+    for p in tempo or []:
+        try:
+            smp, b = int(p[0]), float(p[1])
+        except (TypeError, ValueError, IndexError):
+            continue
+        if b > 0:
+            pts.append(((smp - origin) / float(rate), b))
+    if not pts:
+        return None
+    pts.sort()
+    first = max((x for x in pts if x[0] <= 0), default=pts[0])
+    out = [(0.0, first[1])] + [x for x in pts if x[0] > 0]
+    return out if len(out) > 1 else None
+
+
+def _quarters(segs, t):
+    """Les noires écoulées de 0 à `t` secondes sur une carte [(s, bpm)] à paliers."""
+    q = 0.0
+    for i, (s0, b) in enumerate(segs):
+        s1 = segs[i + 1][0] if i + 1 < len(segs) else None
+        if t <= s0:
+            break
+        q += ((min(t, s1) if s1 is not None else t) - s0) * b / 60.0
+    return q
+
+
+def write_midi(segments, origin, rate, bpm, target, ppq=960, tempo=None):
     """Le MIDI joué pendant la prise, en UN fichier (format 0) calé sur la prise : le tick 0 est son premier échantillon.
     Chaque segment est un fichier du moteur, en temps musical au tempo de la session (`bpm`, fixe) : on le remet en
     secondes, à sa place, puis en ticks au même tempo — écrit en tête, comme le fait golem_perfrec sous REAPER, pour
     que la partition retombe sur la grille. Rend le nombre de NOTES ; zéro : aucun fichier (un fichier sans une frappe
-    est un mensonge bien formé — docs/pitfalls)."""
+    est un mensonge bien formé — docs/pitfalls).
+    UNE CHANSON À PLUSIEURS TEMPOS (`tempo`, docs/bars-format.md §6) : la session garde un tempo fixe (`bpm`, celui des
+    fichiers du moteur), mais la partition suit la chanson — un événement de tempo à chaque section traversée, et les
+    ticks comptés sur la carte, comme golem_perfrec sous REAPER."""
     bpm = float(bpm) if bpm and float(bpm) > 0 else 120.0
+    song = _song_tempo(tempo, origin, rate)
     events = []
     for seg in segments:
         with open(seg["files"][0], "rb") as f:
@@ -160,7 +196,8 @@ def write_midi(segments, origin, rate, bpm, target, ppq=960):
             t = tick / division * 60.0 / bpm
             if length and t > length + 0.5:               # au-delà de la région : pas dans la prise
                 continue
-            events.append((round((base + t) * bpm / 60.0 * ppq), msg))
+            at = base + t
+            events.append((round((_quarters(song, at) if song else at * bpm / 60.0) * ppq), msg))
     events.sort(key=lambda e: e[0])
     notes = sum(1 for _t, m in events if (m[0] & 0xF0) == 0x90 and len(m) > 2 and m[2] > 0)
     if not notes:
@@ -172,7 +209,13 @@ def write_midi(segments, origin, rate, bpm, target, ppq=960):
             v >>= 7
             out.append((v & 0x7F) | 0x80)
         return bytes(reversed(out))
-    body, last = b"\x00\xff\x51\x03" + round(60000000 / bpm).to_bytes(3, "big"), 0
+    def tempo_meta(b):
+        return b"\xff\x51\x03" + round(60000000 / b).to_bytes(3, "big")
+    if song:                                          # les changements de tempo, rangés avec les notes (avant elles)
+        last_tick = events[-1][0]
+        metas = [(round(_quarters(song, s0) * ppq), tempo_meta(b)) for s0, b in song[1:]]
+        events = sorted(events + [m for m in metas if m[0] <= last_tick], key=lambda e: (e[0], e[1][0] != 0xFF))
+    body, last = b"\x00" + tempo_meta(song[0][1] if song else bpm), 0
     for tick, msg in events:
         body += vlq(tick - last) + msg
         last = tick
@@ -237,7 +280,7 @@ def finalize(manifest_path, ffmpeg="ffmpeg"):
             if t.get("midi"):                            # le clavier d'une lane : un fichier MIDI, s'il a joué une note
                 with contextlib.suppress(OSError, ValueError, IndexError):
                     if not flat and write_midi(t["segments"], origin, man.get("sample_rate") or 48000, t.get("bpm"),
-                                               os.path.join(root, rel, t["name"] + ".mid")):
+                                               os.path.join(root, rel, t["name"] + ".mid"), tempo=man.get("tempo")):
                         done.append(t["name"])
                     released += files_of(t)              # écrit, ou sans note : la source du moteur ne sert plus
                 continue

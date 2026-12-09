@@ -15,7 +15,8 @@ desc:GoleM click (metronome) -- free-running tempo-synced audio click
 //! native. On applique donc le patron EPROUVE midi-clock / golem_drumseq : le @block/@sample
 //! d'un FX de piste tourne EN PERMANENCE (traitement temps-reel independant du transport), on
 //! fabrique une horloge FREE-RUNNING au TEMPO PROJET (`tempo` = BPM du preset, pose au recall
-//! par golem_rig via SetCurrentBPM, valide transport a l'arret).
+//! par golem_rig via SetCurrentBPM, valide transport a l'arret ; la carte de tempo d'une chanson le
+//! change a chaque section, 2026-12-09).
 //!
 //! ── MECANISME ──
 //! Accumulateur fractionnaire d'echantillons (meme idiome que midi-clock) : spb echantillons

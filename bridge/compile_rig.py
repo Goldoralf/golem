@@ -412,7 +412,10 @@ def _ir_guard(src, dst):
         log.warning(f"IR non lisible pour la garde ({os.path.basename(src)}) : {e} — copiée telle quelle")
         late = None
     if late is None:
-        shutil.copy2(src, dst)
+        # copyfile, PAS copy2 : copy2 gardait la date de la SOURCE — la copie paraissait toujours plus vieille que
+        # _IR_GUARD_SINCE, et chaque compilation (donc chaque changement de scène) relisait et recopiait chaque IR :
+        # ~25 ms de plus sur ~85 ms de chemin de scène (mesuré au rack le 2026-12-10)
+        shutil.copyfile(src, dst)
         return None
     ms, db = late
     x, sr = _read_wav_mono(src)

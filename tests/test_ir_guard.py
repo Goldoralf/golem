@@ -70,3 +70,19 @@ def test_safe_asset_passe_par_la_garde(tmp_path, monkeypatch):
     assert cr.ir_late_impulse(dst) is None
     nam = str(tmp_path / "amp.nam"); open(nam, "w").write("{}")
     assert open(cr._safe_asset(nam)).read() == "{}"           # un .nam n'est pas jugé
+
+
+def test_un_ir_propre_garde_une_fois_n_est_plus_relu(tmp_path, monkeypatch):
+    """2026-12-10 : copy2 gardait la date de la source, la copie paraissait antérieure à la garde, et chaque
+    compilation — chaque changement de scène — relisait le .wav (~25 ms sur le chemin de scène)."""
+    src = str(tmp_path / "clean.wav")
+    _wav(src, _ir(ms=500))
+    os.utime(src, (1_700_000_000, 1_700_000_000))           # une IR téléchargée il y a longtemps
+    monkeypatch.setattr(cr, "ASSET_CACHE", str(tmp_path / "cache"))
+    monkeypatch.setattr(cr, "_IR_GUARD_SINCE", 1_750_000_000)  # la garde est plus récente que l'IR
+    reads = []
+    real = cr.ir_late_impulse
+    monkeypatch.setattr(cr, "ir_late_impulse", lambda p: reads.append(p) or real(p))
+    dst = cr._safe_asset(src)
+    assert reads == [src] and open(dst, "rb").read() == open(src, "rb").read()
+    assert cr._safe_asset(src) == dst and reads == [src]     # la 2e compilation ne relit rien

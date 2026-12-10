@@ -72,9 +72,10 @@ null from −5 to −28 dB, the best point to 0.003 dB. **In code**: `load_nativ
 ### 3.3 The official NAM applies −18 dB to every IR; x42 applies none
 
 AudioDSPTools (`ImpulseResponse::_SetWeights`): `gain = 10^(−18/20) · 48000 / sample_rate`, fixed. **In code**:
-the IR-only instance gets `Output = 18 + 20·log10(sr / 48000)` dB (`nam_ir_comp_db`, `NAM_IR_COMP_DB`), to which
-the `cab` block's `level` is added (`apply_core_params`, livemap). Only 48 kHz was measured; other rates follow the
-VST3's law.
+the IR-only instance gets `Output = 18 + 20·log10(sr / 48000)` dB on a 0.7.x VST3 and **18 dB fixed on 0.8.x and later**
+(`nam_ir_comp_db_for`, `NAM_IR_COMP_DB`, the version read from the plugin's state), to which the `cab` block's `level`
+is added (`apply_core_params`, livemap). 0.7.x: only 48 kHz was measured. 0.8.1: −18.0 dB fixed at 44.1, 48 and
+96 kHz, measured 2026-12-10 ([platforms.md](platforms.md) §5.2).
 
 ## 4. Two traps found on the way
 

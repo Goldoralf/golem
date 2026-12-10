@@ -803,3 +803,17 @@ def test_deux_tetes_chacune_son_baffle_qui_la_suit(tmp_path, monkeypatch):
     lab.compile(patch, scene="B")
     lab.run(action="scene_apply", preset="two-heads", scene="B")
     assert not on("golem:a1") and not on("golem:a1~ir") and on("golem:a2") and on("golem:a2~ir"), lab.log()
+
+
+def test_la_compensation_du_baffle_suit_la_version_du_nam(tmp_path):
+    """NAM VST3 0.8.x : -18 dB FIXES à toute IR, quelle que soit la fréquence du moteur (mesuré le 2026-12-10,
+    tools/check-native-nam.py à 44,1, 48 et 96 kHz) ; 0.7.x garde la loi 48000/fréquence de son source."""
+    lab = Lab(tmp_path)
+    lab.run(cmd="noop")
+    comp = lab.L.globals().nam_ir_comp_db_for
+    for v in ("0.8.0", "0.8.1", "0.9.0"):
+        for sr in (44100, 48000, 96000):
+            assert comp(v, sr) == 18
+    assert comp("0.7.15", 48000) == 18 and comp("0.7.13", 48000) == 18
+    assert abs(comp("0.7.15", 96000) - 24.0206) < 1e-3          # l'ancienne loi, telle quelle
+    assert comp("0.8.1", 0) == 18 and comp(None, 96000) == 18

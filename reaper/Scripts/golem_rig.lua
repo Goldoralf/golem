@@ -1382,7 +1382,8 @@ local function nam_state_with_files(encoded, model, ir)
   local function packstr(s) return string.pack("<I4", #s) .. s end
   local payload = packstr(fields[1]) .. packstr(fields[2]) .. packstr(model or "") ..
                   packstr(ir or "") .. data:sub(pos)
-  return b64(string.pack("<I4", #payload) .. prefix .. payload .. suffix)
+  -- 3e valeur : la version lue dans l'état, dont dépend la compensation du baffle (nam_ir_comp_db_for)
+  return b64(string.pack("<I4", #payload) .. prefix .. payload .. suffix), nil, fields[2]
 end
 
 -- ── Le NAM VST3 officiel, réglé COMME le NAM LV2 du rack Linux (mesuré le 2026-10-01) ──────────
@@ -1390,9 +1391,11 @@ end
 -- supposée à 12 dBu, contre `input_level_dbu` de la capture) et normalise la sortie (`loudness`).
 -- Le VST3 en « Raw / sans étalonnage » donnait +1,3 dB et une AUTRE saturation (nul -5 dB) ; réglé
 -- ainsi, même niveau à 0,01 dB et même timbre à 0,06 dB par tiers d'octave.
--- Et le VST3 applique -18 dB FIXES à toute IR (AudioDSPTools ImpulseResponse::_SetWeights, loi
--- 48000/fréquence), le convolveur x42 du rack aucun : l'instance IR seule prend +18 dB à 48 kHz.
--- ⚠ Seul 48 kHz est mesuré ; la compensation suit la loi du VST3 aux autres fréquences, non mesurée.
+-- Et le VST3 applique -18 dB à toute IR, le convolveur x42 du rack aucun : l'instance IR seule les compense.
+-- 0.7.x (AudioDSPTools ImpulseResponse::_SetWeights, loi 48000/fréquence) : +18 dB à 48 kHz, la loi du source
+-- ailleurs (seul 48 kHz mesuré). 0.8.x : mesuré le 2026-12-10 (tools/check-native-nam.py, Windows) : -18,0 dB
+-- FIXES, moteur à 44,1, 48 ou 96 kHz, IR à 44,1 (+0,4 dB), 48 ou 96 kHz — la loi ne suit plus le moteur.
+-- L'ancienne formule y aurait mis le baffle 6 dB trop fort à 96 kHz.
 local NAM_CALIBRATION_DBU = 12
 
 -- « Slim » (NAM 0.7.14+) : la taille à laquelle une capture A2 (SlimmableContainer) joue, 0 = la plus petite,
@@ -1405,11 +1408,17 @@ function set_nam_slim(tr, fx)
   end
   return false
 end
-local function nam_ir_comp_db()
-  local ok, rate = reaper.GetAudioDeviceInfo("SRATE", "")
-  local sr = ok and tonumber(rate) or 48000
+-- pure (testée sous lupa) : la compensation du baffle pour une version du VST3 et une fréquence du moteur
+function nam_ir_comp_db_for(version, sr)
   if not sr or sr <= 0 then sr = 48000 end
-  return 18 + 20 * math.log(sr / 48000, 10)
+  if type(version) == "string" and version:match("^0%.7%.") then
+    return 18 + 20 * math.log(sr / 48000, 10)
+  end
+  return 18                                  -- 0.8.x et après : -18 dB fixes (mesuré, voir plus haut)
+end
+local function nam_ir_comp_db(version)
+  local ok, rate = reaper.GetAudioDeviceInfo("SRATE", "")
+  return nam_ir_comp_db_for(version, ok and tonumber(rate) or 48000)
 end
 NAM_IR_COMP_DB = nil   -- lu par apply_core_params et la livemap, posé au premier cœur natif
 
@@ -1437,7 +1446,6 @@ local function set_param_shown(tr, fx, p, target)
 end
 
 local function load_native_core(tr, files)
-  NAM_IR_COMP_DB = NAM_IR_COMP_DB or nam_ir_comp_db()
   local function add_one(model, ir, id)
     local path = model ~= "" and model or ir
     local file = io.open(path, "rb")
@@ -1448,11 +1456,13 @@ local function load_native_core(tr, files)
     if not fx or fx < 0 then log("  ⚠ NAM VST3 officiel absent ; cœur audio non chargé"); return false end
     local ok, state = reaper.TrackFX_GetNamedConfigParm(tr, fx, "vst_chunk")
     if not ok then log("  ⚠ NAM VST3 : lecture vst_chunk refusée"); return false end
-    local changed, err = nam_state_with_files(state, model, ir)
+    local changed, err, version = nam_state_with_files(state, model, ir)
     if not changed then log("  ⚠ NAM VST3 : " .. err); return false end
     if not reaper.TrackFX_SetNamedConfigParm(tr, fx, "vst_chunk", changed) then
       log("  ⚠ NAM VST3 : écriture vst_chunk refusée"); return false
     end
+    -- la loi du baffle dépend de la version INSTALLÉE (lue dans l'état), pas de celle qu'on espère
+    NAM_IR_COMP_DB = nam_ir_comp_db(version)
     -- interrupteurs (0/1) puis réglages visés par leur valeur affichée — cf. set_param_shown
     local wanted = { NoiseGateActive = 0, ToneStack = 0, CalibrateInput = 1,
                      IRToggle = ir ~= "" and 1 or 0 }

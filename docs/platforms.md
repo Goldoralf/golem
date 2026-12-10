@@ -248,13 +248,37 @@ Windows installer now also replaces the DLL of the golem 0.7.15 build (`upgrades
 copy it saved the first time; macOS replaces any golem build whose witness differs from the pin. **To do on the
 Windows box**: the same A1 / A2 measurement as 0.7.15, and the level of a patch with a cab (the gain law changed
 shape: the IR's own rate instead of the host's).
-**0.8.1 (CODED 2026-12-09, not measured on Windows or macOS).** A bug-fix release: upstream changes only the version
+**0.8.1 (CODED 2026-12-09, measured on Windows 2026-12-10; not measured on macOS).** A bug-fix release: upstream changes only the version
 number and the NeuralAmpModelerCore submodule (0.6.0 → 0.6.1: prewarming fixed for linear models, faster for
 sequential ones). No plugin source, state or parameter changed, so `nam_state_with_files` accepts "0.8.1" with the
 same surgery. Built by the same recipe in one run (48184457323, branch `golem-mac-v0.8.1` = tag `v0.8.1` with only the
 macOS runner changed; the Windows job builds the tag's source too), published as `nam-0.8.1-golem`. The Windows
 installer also replaces the DLL of the golem 0.8.0 build (its sha256 is added to `upgrades_sha256`); macOS replaces any
-golem build whose witness differs. The measurement still to do on Windows is the one listed for 0.8.0.
+golem build whose witness differs.
+
+**Measured on the Windows dev box (2026-12-10, 0.8.1 over the golem 0.7.15 build).** Offline renders in an isolated
+bench REAPER (`tools/check-native-nam.py`, a 440 Hz tone, a unit-impulse IR):
+
+| Case | Result |
+|---|---|
+| A1 WaveNet (the tool's example model) | plays; relative difference to the IR-only render 0.71 |
+| A2 capture (`fender-super-reverb-…-a2.nam`) | plays the whole capture, not dry; difference 1.08 |
+| IR-only instance, IR at 48 kHz, engine at 48 kHz | **−18.0 dB exactly**: `NAM_IR_COMP_DB` = +18 dB is right |
+| same, IR at 44.1 / 96 kHz | +0.36 dB / 0.00 dB: the level no longer depends on the IR's rate |
+| same, IR at 48 kHz, engine at 44.1 / 96 kHz | **−18.0 dB** both: the law no longer follows the engine's rate |
+
+So 0.8.x applies a **fixed** −18 dB. `golem_rig` used to compensate `18 + 20·log10(engine rate / 48000)` dB for every
+version (the 0.7.x source's law, never measured off 48 kHz): under 0.8.x that put a cab **6 dB too loud on a 96 kHz
+card** and 0.7 dB too quiet at 44.1 kHz. Since 2026-12-10 the compensation reads the version from the plugin's state
+(`nam_ir_comp_db_for`): +18 dB fixed for 0.8.x and later, the old law kept for 0.7.x. Only the REAPER engine is
+concerned (Linux plays x42's convolver; the Golem Engine does not go through this code). The renders ran at those rates
+offline, not on a card set to them.
+
+**An update does not upgrade NAM.** Only the graphical installer runs the elevated `-Nam` step
+(`installer/platform_windows.py`); `provision.desktop setup` and Settings ▸ About do not, so an installed Windows rack
+stays on its 0.7.15 or 0.8.0 build after updating golem. On this box the step was run by hand (`install-system.ps1 -Nam`,
+elevated). Open question for the maintainer: offer that elevated step during an update when the witness is older than
+the pin.
 
 ### 5.1 Surge XT Effects on desktop — measured 2026-10-22
 

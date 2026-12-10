@@ -100,6 +100,20 @@ kept it under code that pins 9.9-g8):
 - Not done: no automatic return to `.prev` if the new engine does not start (`golem_engine.rollback` exists, nothing
   calls it on this path yet).
 
+The **NAM VST3 built by golem** (Windows) is caught up since 2026-12-10 (CODED; checked on the maintainer's Windows box,
+which was already at the pin: the elevated step ran and changed nothing). Before, only the graphical installer ran the elevated
+`install-system.ps1 -Nam`, so an updated rack kept its 0.7.15 build under code that pins 0.8.1:
+
+- **When** (`provision/nam_vst3.py` `needed`): the witness `golem-nam-version.txt` differs from `pins.json`
+  `nam_golem.version` **and** the DLL is one the elevated step replaces (the official 0.7.13 or an earlier golem build,
+  by sha256). A NAM someone installed themselves is never touched, nor asked about.
+- **Where**: `provision.desktop restart` (`_pending_nam`, after an update from Settings ▸ About) and `setup` (the update
+  path of a clone), while REAPER and the engine are stopped. **One Windows prompt (UAC)**, on the PC's screen.
+- Not under `golem server` (nobody is in front of the PC to approve): the next setup, or an update from the window,
+  offers it.
+- Never fatal: a refused prompt keeps the previous NAM and asks again at the next update. `GOLEM_NAM_CATCH_UP=0` turns
+  it off. macOS has the same gap (`install-system.sh`), not covered: nobody runs golem on a Mac yet.
+
 ## 4. Which REAPER is the rack's
 
 `provision/lib-reaper.sh` (`rack_reaper_pids`) and `routes_system._rack_reaper_pids`: a process named `reaper` that is

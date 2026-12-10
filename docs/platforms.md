@@ -274,11 +274,9 @@ card** and 0.7 dB too quiet at 44.1 kHz. Since 2026-12-10 the compensation reads
 concerned (Linux plays x42's convolver; the Golem Engine does not go through this code). The renders ran at those rates
 offline, not on a card set to them.
 
-**An update does not upgrade NAM.** Only the graphical installer runs the elevated `-Nam` step
-(`installer/platform_windows.py`); `provision.desktop setup` and Settings ▸ About do not, so an installed Windows rack
-stays on its 0.7.15 or 0.8.0 build after updating golem. On this box the step was run by hand (`install-system.ps1 -Nam`,
-elevated). Open question for the maintainer: offer that elevated step during an update when the witness is older than
-the pin.
+**An update upgrades NAM since 2026-12-10.** Before, only the graphical installer ran the elevated `-Nam` step, so an
+updated Windows rack stayed on its 0.7.15 or 0.8.0 build. `setup` and the restart after an update now run it with one
+Windows prompt when the installed NAM is one golem replaces ([update.md](update.md) §3 bis, `provision/nam_vst3.py`).
 
 ### 5.1 Surge XT Effects on desktop — measured 2026-10-22
 

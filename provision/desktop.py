@@ -532,6 +532,11 @@ def setup():
             golem_fx.install()
         except Exception as exc:
             print(f"⚠ golem-fx not installed ({exc}) — most effect blocks are unavailable.")
+    # le NAM bâti par golem (2026-12-10) : setup est aussi le chemin de mise à jour d'un clone — même rattrapage
+    # que la relance après une mise à jour (_pending_nam), AVANT le passage au scanner (une DLL neuve se re-scanne)
+    if sys.platform == "win32":
+        step("NeuralAmpModeler (the amp engine)")
+        _pending_nam(print)
     # LES VST3 PASSÉS AU SCANNER DU MOTEUR, ICI (2026-12-01) : après golem-fx, Surge et Dexed — tous les VST3 posés. Sans
     # ça, le premier démarrage de golem les scannait (2 min 30 sur un Windows neuf) pendant que le bridge attendait.
     # Windows seulement : le lanceur Linux refait un passage complet à chaque démarrage (rien de retenu à préparer).
@@ -1575,6 +1580,10 @@ def restart(shell="device"):
     _pending_pip()
     _pending_golem_fx()
     _pending_golem_engine()
+    # l'invite Windows attend quelqu'un DEVANT le PC : pas sur un `golem server` (l'écran est une tablette) — le
+    # prochain setup ou la prochaine mise à jour depuis la fenêtre la proposera
+    if os.environ.get("GOLEM_LAUNCH") != "server":
+        _pending_nam(lambda ln: print("golem: " + ln, file=sys.stderr))
     if os.environ.get("GOLEM_LAUNCH") == "server":
         start(window=False)
     else:
@@ -1626,6 +1635,21 @@ def _pending_golem_engine():
             golem_engine.install()
     except Exception as exc:
         print(f"golem: the Golem Engine was not updated ({exc}) — the previous one keeps playing.", file=sys.stderr)
+
+
+def _pending_nam(emit):
+    """LE RATTRAPAGE DU NAM VST3 (Windows, docs/update.md §3 bis, 2026-12-10) : la mise à jour pose le code, pas le NAM
+    bâti par golem, que seule l'étape élevée de l'installateur posait. Ici REAPER et le moteur sont arrêtés : UNE invite
+    Windows, puis la DLL remplacée (provision/nam_vst3.py). Seulement un NAM que cette étape reconnaît ; jamais fatal ;
+    une invite refusée se repose à la prochaine mise à jour. GOLEM_NAM_CATCH_UP=0 le coupe."""
+    try:
+        from provision import nam_vst3
+        if nam_vst3.needed():
+            nam_vst3.upgrade(emit)
+        elif sys.platform == "win32":
+            emit("✓ NeuralAmpModeler already up to date (or not golem's to update)")
+    except Exception as exc:
+        emit(f"⚠ NeuralAmpModeler not updated ({exc}) — the previous one keeps playing.")
 
 
 def _tell(message, error=False):

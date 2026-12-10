@@ -853,10 +853,10 @@ def _start_verify(plugin, draft, rid, ack_job):
             log.warning(f"recette {plugin} : vérification impossible ({err})")
             _save(plugin, state="failed", error=f"the measure could not run: {err}")
         if ack_job is not None:                          # §6.2 : ok dès que la mesure a eu lieu
-            from .tones_jobs import _req, async_done
+            from .tones_jobs import post_ack, async_done
             body = {"ok": True, "result": result} if result else {"ok": False, "error": err}
             try:
-                _req("POST", f"/api/ext/tones/jobs/{ack_job}/ack", body=body)
+                post_ack(ack_job, body)
             finally:
                 async_done(ack_job)
         elif result and result.get("rejected") and load(plugin).get("shared"):

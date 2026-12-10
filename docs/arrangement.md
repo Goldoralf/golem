@@ -155,7 +155,8 @@ returns the seconds since the first beat of section 1 from the **clock master**,
 |---|---|
 | The song started its backing and follows it | **`transport`**: `pos` published by `golem_backing.lua` in `.backing.json`, dated by the file's write time, extrapolated to now. A paused backing holds the arrangement; a jump back (double-tap restart, seek) by more than `REWIND_S` (0.5 s) re-aligns on the section the transport is in; a jump forward past the section end by `FORWARD_S` (0.6 s) too. |
 | No backing, a stale state, or a backing that ended or was stopped elsewhere | **`server`**: wall clock, continued from the last estimate (no jump). |
-| A perf-rec take is running | the backing starts but is **not followed** (`"free"`): `restart` does not rewind it during a take, so its position is not song time. |
+| The song's own take ("Record with the song") plays the backing | **`transport`**: the take starts the transport at 0 on the first beat, so the backing position is song time (`_arr_backing` returns `True` when `_ARR_TAKE["bk"]`). Following the server clock instead put every scene change 0.5–0.9 s early under the Golem Engine (the engine takes ~0.7 s to locate, arm and roll; measured in the audio of a loopback take, 2026-12-10). |
+| A perf-rec take was already running when the song started | the backing starts but is **not followed** (`"free"`): `restart` does not rewind it during a take, so its position is not song time. |
 
 The loop polls the transport every `CLOCK_TICK_S` (50 ms) and republishes the HUD bounds only when
 the estimated origin moves by more than `HUD_SHIFT_S` (0.5 s).

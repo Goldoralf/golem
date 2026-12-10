@@ -581,11 +581,25 @@ def _read_clock_witness():
         return None
 
 
+def _tempo_from_witness(w):
+    """Le tempo ENTENDU, publié par le Golem Engine dans son témoin (`bpm`). Sous REAPER il arrive par l'OSC /tempo/raw
+    et le témoin n'en porte pas : rien ne change. Sans ça, `state.tempo` restait au 120 par défaut sous le Golem Engine
+    (test grandeur nature du 2026-12-10 : un morceau à 112)."""
+    try:
+        bpm = float(w.get("bpm"))
+    except (TypeError, ValueError):
+        return
+    if 20 <= bpm <= 400 and int(round(bpm)) != state.tempo:
+        state.tempo = int(round(bpm))
+        state.touch()
+
+
 def _audio_alive():
     """(ok, raison). None = on ne sait pas encore — on n'alarme JAMAIS sur une ignorance."""
     w = _read_clock_witness()
     if not w:
         return None, "pas de témoin"
+    _tempo_from_witness(w)
     prev, _CLOCK_W["ticks"], _CLOCK_W["t"] = dict(_CLOCK_W), w.get("ticks"), w.get("t")
     _CLOCK_HIST.append((time.time(), w.get("ticks")))
     del _CLOCK_HIST[:-12]                            # ~12 lectures, une toutes les 1 à 3 s : une fenêtre de 10 s et plus

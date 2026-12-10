@@ -95,7 +95,7 @@ and every deferred verification pass.
   |---|---|---|
   | `.livemap.json` | golem_rig | `rig_is_live`, `_apply_exp` |
   | `.rig-check.json` | golem_rig `verify_files` | `_monitor_audio` → `state.rig_check` (FX FILE chip) |
-  | `.clock.json` | golem_clock | `_audio_alive` (audio-thread witness) |
+  | `.clock.json` | golem_clock (REAPER), golem_watch (Golem Engine, + `bpm`) | `_audio_alive` (audio-thread witness), `_tempo_from_witness` |
   | `.tuner.json`, `.looper.json`, `.backing.json`, `.perf.json`, `.click.json`, `.drums.json`, `.sample.json`, `.standard.json`, `.midi.json` | one per loop | the matching `_poll_*` task (`.midi.json`: `_read_midi_health`) |
   | `.watch.log`, `.golem-rig.log`, `.lua-errors.log` | Lua scripts | logs; `.lua-errors.log` receives any error from a guarded `defer` callback |
 

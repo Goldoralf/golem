@@ -1483,10 +1483,10 @@ def heartbeat_job():
 
 
 def _ack(job, body):
-    from .tones_jobs import _req, async_done, job_id
+    from .tones_jobs import post_ack, async_done, job_id
     jid = job_id(job)
     try:
-        _req("POST", f"/api/ext/tones/jobs/{jid}/ack", body=body)
+        post_ack(jid, body)
     finally:
         async_done(jid)
 

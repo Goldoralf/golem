@@ -220,6 +220,20 @@ Background: `docs/audit-2026-10-01-crash-convolveur.md`, `docs/audit-2026-10-14-
 
 ---
 
+## 5 bis. Dropouts at rest (Health: "Something is wrong: dropouts")
+
+**Look at the machine before the engine.** On a laptop, a power-saving profile or a hot CPU throttles the processor,
+and the audio cycle no longer fits in its buffer, at rest, whatever the patch. Measured on the dev rack (an ASUS
+laptop) on 2026-12-10: in `power-saver` (`powerprofilesctl get`; `/sys/firmware/acpi/platform_profile` = `quiet`,
+coretemp at 88 °C, `/sys/devices/system/cpu/cpu0/thermal_throttle/package_throttle_count` climbing by ~60 a second):
+**3 to 5 dropouts a second**, engine DSP load at 99 %, even after an engine restart. In `performance`: **0 in two
+minutes**, DSP load 30–45 % at rest, at 2 periods as at 3.
+
+Then the engine: `grep "périodes ALSA" /tmp/golem-engine*.log` says what the Golem Engine opened (3 by default,
+`periods` in `config/golem-engine.json`). On 2026-11-25 two periods on the AudioBox iTwo made bursts of dropouts; on
+2026-12-10, on a cool machine, they made none. The number of DSP threads was not the cause (4 instead of 19 changed
+nothing).
+
 ## 6. A blank / gap between scenes
 
 Likely causes: a plugin that freezes the **whole** audio engine when enabled · the IR convolver bypassed

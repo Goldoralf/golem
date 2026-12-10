@@ -495,7 +495,11 @@ def _arr_backing(on, at=0.0):
         _backing_ctl.stop()
         return False
     if _ARR_TAKE.get("bk"):
-        return "free"                               # lancée par la prise, depuis 0 : rien à faire, ne pas la suivre
+        # lancée par la prise, depuis 0, AU PREMIER TEMPS : sa position EST le temps du morceau — on la SUIT. Avec
+        # « free », l'arrangement comptait sur l'horloge du serveur, partie avant que le moteur ne roule (locate 0,
+        # armement, roll : ~0,7 s sous le Golem Engine) — les scènes tombaient 0,5 à 0,9 s AVANT la mesure (test
+        # grandeur nature du 2026-12-10, prise perf-20261210-130258, mesuré dans l'audio).
+        return True
     if not (state.backing or {}).get("present") or not modes_mod.allows("backing", state.mode):
         return False
     # ⚠ LA BONNE backing : celle que le preset COURANT déclare. Une backing restée chargée d'un autre

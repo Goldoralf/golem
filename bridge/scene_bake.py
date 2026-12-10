@@ -282,6 +282,38 @@ def _path_blocks(path):
 # puis effacés par la lane voix (0 FX), à chaque rebuild, sans un mot ; la guitare sortait sèche puis plus rien.
 # Désormais une seule lane par entrée : celle qui porte le plus de blocs (à égalité, la première) ; l'autre est
 # NON MONTÉE et dite (puce de /live, journal), jamais effacée du preset.
+def _card_outputs():
+    """Le nombre de sorties physiques de la carte (config/io.json, comme la compile) — None = inconnu."""
+    try:
+        from . import compile_rig
+        return int(compile_rig._io()[0]) or None
+    except Exception as _e:
+        _swallowed(_e)
+        return None
+
+
+def _lanes_with_an_output(paths, unmounted):
+    """Une lane dont AUCUNE sortie n'existe sur la carte n'est pas montée, et on le DIT (comme une entrée absente,
+    input-map.md §7). La sandbox n'exige pas l'unicité des sorties (strict_out=False), donc rien ne bornait leur
+    numéro : une basse sur « OUT 3 » d'une carte à deux sorties était montée, muette, et le contrôle du rig
+    disait ok (test grandeur nature du 2026-12-10). Une lane dont une partie seulement sort sur la carte reste
+    montée : ce qui existe sonne."""
+    n = _card_outputs()
+    if not n:
+        return paths
+    from . import rig
+    kept = []
+    for p in paths:
+        chans = rig.path_out_channels(p)
+        if chans and all(c > n for c in chans):
+            want = p.get("out_sel") or "-".join(str(c) for c in sorted(set(chans)))
+            unmounted.append({"id": p.get("id"), "name": p.get("_lane_name") or p.get("id"), "input": str(p.get("input")),
+                              "reason": f"plays to OUT {want}, this card has {n} outputs"})
+            continue
+        kept.append(p)
+    return kept
+
+
 def _one_lane_per_input(paths, unmounted):
     taken, kept = {}, []
     for p in sorted(paths, key=lambda x: -_path_blocks(x)):           # sorted est stable : à égalité, l'ordre
@@ -360,6 +392,7 @@ def to_paths_preset(preset, scene_id=None, union=False, veto=None):
             path["_lane_name"] = lane.get("name") or lane.get("id")
             paths.append(path)
     paths = _one_lane_per_input(paths, unmounted)
+    paths = _lanes_with_an_output(paths, unmounted)
     # mode looper : le bloc marqueur vit désormais dans la lane config (plus dans la chaîne guitare) —
     # on calcule sa présence sur le preset natif et on la propage au plan comme flag top-level.
     from . import rig

@@ -103,6 +103,12 @@ bridge logs them and publishes `state.rig_unmounted`; the Designer greys the tab
 preset is untouched; there is no automatic fallback to another input — changing who hears what on
 stage is decided, not suffered.
 
+The same goes for **outputs** (2026-12-10): a lane none of whose physical outputs (`rig.path_out_channels`,
+fan branches included) exists on the card (`config/io.json`) is unmounted with "plays to OUT 3, this card
+has 2 outputs" (`scene_bake._lanes_with_an_output`). Before, the sandbox compile (`strict_out=False`)
+never bounded output numbers: the lane was built, silent, and the rig check said ok. A lane with at
+least one output on the card stays mounted.
+
 **Empty lanes.** A v2 lane with no block is a passthrough (a checked input is played). A legacy
 preset's empty `voice: {chain: []}` stays silent: mounting a bare microphone into the monitors when
 reopening an old preset is feedback on stage.
@@ -227,7 +233,7 @@ scrolling.
 ## 9. Fallback rule
 
 On stage **the sound never dies**, and **golem degrades by itself but never hides that it degraded**.
-For inputs this is built (§3: unmounted lanes, always shown). For outputs, a lane routed to an output
-the card does not have is **not** yet folded to OUT 1/2 with a permanent badge: `golem_rig.lua`
+For inputs this is built (§3: unmounted lanes, always shown). For outputs, a lane routed only to outputs
+the card does not have is unmounted and said (§3, 2026-12-10), but **not** yet folded to OUT 1/2 with a permanent badge: `golem_rig.lua`
 `route_monitor()` routes `out_sel` as given (`"a-b"` stereo, `"n"` mono, default 1/2). The global
 mono fold-down (`config/io.json` `mono_fallback`) is separate.

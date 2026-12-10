@@ -489,7 +489,9 @@ command slot and ack, OSC for the fast path, telemetry files with the same schem
   `config/golem-engine.json` (local state, git-ignored) and the watcher applies it **live** — engine stopped and
   restarted, the session stays: **0.4 s from the button to the new buffer, 23–189 ms inside the engine**, no restart
   (REAPER: ~10 s). The watcher re-reads the file at every start (checked: 256 kept across a kill and restart).
-- The watcher writes `presets/.clock.json` ({ticks = processed samples, t, on}) every second: the "audio thread
+- The watcher writes `presets/.clock.json` ({ticks = processed samples, t, on, bpm}) every second (`bpm` = the tempo
+  heard: the current section of a song with a bar map, else the TempoMap; read by `monitors._tempo_from_witness` into
+  `state.tempo`, which REAPER feeds through OSC `/tempo/raw` — added 2026-12-10, the screen showed 120 on a 112 song): the "audio thread
   advancing" witness of `monitors._audio_alive` works unchanged. Engine xruns are added to the kernel's, summed across
   engine restarts (its counter starts again at zero).
 - The process tile reads the active engine's PID (`/api/system/health`); the app titles it with the engine's name

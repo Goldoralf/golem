@@ -168,6 +168,11 @@ never starts the same job twice.
   key removed); handlers that return a sentence ack `{"ok": true}` only;
 - failure: `{"ok": false, "error": "<message, ≤ 500 chars, English>"}`. **A failed job is never retried**
   by the rack: the error ack closes it. An unknown action is acked `{"ok": false, "error": "unknown action '<x>'"}`.
+- **Delivery** (`tones_jobs.post_ack`, every ack goes through it): the HTTP status is read. A network
+  failure or a 5xx is retried twice (after 2 s, then 5 s); a 4xx, or a rack that is not paired, is not.
+  An ack that never lands is logged as a warning and the job log says "ack NOT received": golem.fm keeps
+  the job pending and offers it again. Before 2026-12-10 the status was ignored, and an ack sent while
+  golem.fm restarted was lost silently (job 148 rendered twice in the full-scale test).
 - `song-separate` errors are **codes**, not sentences: `engine_changed | no_engine | engine_failed |
   source_unreadable | upload_failed | cancelled` (`separation.ERROR_CODES`).
 
@@ -297,7 +302,7 @@ All carry the Bearer token except the two pairing calls.
 | `/api/ext/t3k/relay/{state}` | GET | routes_t3k:_relay_poll | every 2 s, 10 min at most: `202 pending`, then once `200 {status: ready, code, client_id, redirect_uri}` or `{status: denied}`; `410` expired. The RACK exchanges the code with its verifier and the returned `client_id`/`redirect_uri`, and keeps that `client_id` (`T3K_TOKEN_CLIENT`) for the lineage's refreshes — golem.fm never sees a token. A golem without golem.fm uses its own key (Settings ▸ Connect ▸ TONE3000 ▸ Advanced). **Measured 2026-10-22** (golem.fm dev, the maintainer's account): golem.fm's lineage and the rack's, same account and same `client_id`, live side by side — each refreshes without revoking the other, in both orders. Only sharing ONE lineage between two machines is forbidden |
 | `/api/ext/assistant/ask` | POST | assistant:_post | « Ask golem » — one question, the Health facts (scrubbed), verdicts, the machine's action registry; answer `{answer, cites, propose?}` revalidated on the rack; needs the scope `assistant:ask` (a token paired before it gets `403` → re-pair); refusals `402 plan_required` · `429 ai_quota` / `rate_limited` · `502 ai_failed` · `503 ai_off`, body `{detail: {error, message, …}}` ([assistant.md](assistant.md) §5–§8) |
 | `/api/ext/tones/jobs` | GET `?wait=` | tones_jobs:process | job queue long-poll (§3) |
-| `/api/ext/tones/jobs/{job}/ack` | POST | tones_jobs:_run_one, separation:_ack, plugin_recipes:_start_verify | job ack (§3) |
+| `/api/ext/tones/jobs/{job}/ack` | POST | tones_jobs:post_ack (from _run_one, separation:_ack, plugin_recipes:_start_verify) | job ack (§3) |
 | `/api/ext/tones/jobs/{job}/progress` | POST | tones_jobs:_generate_preview, _patch_preview | per-scene progress |
 | `/api/ext/tones/manifest` | GET (`?trashed=1` for install) | tones_sync:_worker, publish_preset; tones_jobs:_install, _manifest_tones | packs golem.fm holds, `missing_blobs[]`, `lent[]`, `rev`, `bytes` |
 | `/api/ext/tones/packs/{uid}` | PUT | tones_sync:_worker | one pack document (only those whose hash changed **for this destination**: the "already pushed" state — packs in `tones-state` `pushed`, presets in `library/catalog/.published.json` — is keyed by server **and** a 12-char sha256 of the pairing token, `tones_sync._dest_key`, FIXED 2026-11-19. A rack re-paired on another account of the same server believed everything sent; now any new pairing re-sends everything once. The first sync to a destination also pushes every bank and setlist (`setlists_seeded`), and an approved pairing starts that sync) |

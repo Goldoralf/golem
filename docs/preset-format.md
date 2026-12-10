@@ -281,6 +281,12 @@ On save, edits to these blocks are first **extracted** into the global files
 (`store.save_recorder_cfg_from`), then re-hydrated: editing Rec in one preset changes it everywhere.
 `gen` blocks are per preset (`foot` gestures: tap/double/long press, `store.GESTURE_CLAIMS`).
 
+`gen.out` is **written but read by no engine** (measured 2026-12-10): `patches.py` copies it, and
+nothing routes on it. The backing goes to outputs 1/2 on both engines (`golem_backing.lua` hardware send
+`I_DSTCHAN 0`; Golem Engine `ensure_backing` connects the `golem:backing` bus to the first two physical
+outputs), then through the Backing source of the mixer. Choosing another output for the backing is not
+built: a producer that sets `gen.out` to `"2"` or `"3-4"` changes nothing.
+
 ## 7. Legacy shapes still read (never the target)
 
 Everything below is accepted on load by the migration and normalised in memory; nothing writes these

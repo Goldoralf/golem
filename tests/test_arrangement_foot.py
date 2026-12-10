@@ -61,3 +61,13 @@ def test_la_prise_du_morceau_annonce_la_backing_et_part_au_premier_temps():
     assert "with_backing=bk" in body and 'delay=(info or {}).get("count_in")' in body
     bk = _fn("_arr_backing")
     assert 'return "free"' in bk and "rec_with_song" in bk          # la prise joue la backing ; son arrêt l'arrête
+
+
+def test_la_backing_lancee_par_la_prise_du_morceau_est_suivie():
+    """2026-12-10 (test grandeur nature, mesuré dans l'audio) : la backing que la prise du morceau joue depuis 0 au
+    premier temps EST l'horloge du morceau. « free » laissait l'horloge du serveur, partie avant que le transport ne
+    roule : scènes 0,5 à 0,9 s en avance. Seule la backing relancée PENDANT une prise déjà en cours reste « free »."""
+    bk = _fn("_arr_backing")
+    head = bk.split('if _ARR_TAKE.get("bk"):', 2)[2]          # la 2e occurrence : le départ, pas l'arrêt
+    first_return = next(ln.strip() for ln in head.splitlines() if ln.strip().startswith("return"))
+    assert first_return == "return True"

@@ -43,6 +43,27 @@ def status():
     return dict(_ST, log=list(_ST["log"])[-10:], inflight=sorted(_inflight, key=str))
 
 
+ACK_RETRY_S = (2.0, 5.0)    # deux reprises si golem.fm ne répond pas (redémarrage, coupure) : ~7 s au plus
+
+
+def post_ack(jid, body):
+    """L'ACCUSÉ d'un job, et la preuve qu'il est arrivé. Le statut HTTP n'était lu par personne : un accusé envoyé à
+    un golem.fm en train de redémarrer se perdait sans trace, le job restait « pending » là-bas et le journal du rack
+    disait « done » (test grandeur nature du 2026-12-10, job 148 rendu deux fois). On réessaie ce qui n'a pas pu
+    partir (réseau, 5xx) ; un refus (4xx) ne se réessaie pas. Rend le statut final (0 = jamais joint)."""
+    st = 0
+    for pause in (0.0,) + ACK_RETRY_S:
+        if pause:
+            time.sleep(pause)
+        st, _data = _req("POST", f"/api/ext/tones/jobs/{jid}/ack", body=body)   # (0, …) = injoignable
+        if 200 <= (st or 0) < 300:
+            return st
+        if 400 <= (st or 0) < 500 or _data == "not paired":
+            break                                  # un refus, ou pas de golem.fm du tout : rien à réessayer
+    log.warning(f"job #{jid} : accusé NON reçu par golem.fm (HTTP {st or 'injoignable'}) — il le reproposera")
+    return st
+
+
 def _log(msg):
     # borné (audit 2026-12-03, R6) : un uid de 10 Mo dans un message d'erreur faisait 10 Mo par ligne de journal,
     # et 20 lignes gardées en mémoire
@@ -325,6 +346,19 @@ def _job_doc(job, tmp):
     return d
 
 
+def _republish_rig_state():
+    """La liste des presets que golem.fm affiche (sélecteur « Preset » d'un morceau) vient du rig-state
+    (`PUT /api/ext/golem/state`), envoyé à la fin d'une synchro tones_sync — PAS par le battement. Un
+    preset installé ou supprimé par job écrit le fichier directement : sans ce rappel, golem.fm ne le
+    voyait qu'à la synchro suivante (test grandeur nature 2026-12-10 : last-light poussé, absent du
+    sélecteur). Débouncé, no-op si non appairé."""
+    try:
+        from . import tones_sync
+        tones_sync.schedule(delay=5.0)
+    except Exception as _e:
+        _swallowed(_e, "rig-state republish")
+
+
 def _preset_install(job):
     """`{action:"preset-install", sha, name, preset_id}` ; blob = l'enveloppe d'export `{schema_version,
     preset}` (ou le preset nu). Mêmes règles que POST /api/preset : migration, volume système, ids de
@@ -362,6 +396,7 @@ def _preset_install(job):
         unresolved = (preset_export.build_export(pid) or {}).get("unresolved") or []
     except Exception as _e:
         _swallowed(_e)
+    _republish_rig_state()
     return {"_log": f"preset '{pid}' installed ({len(unresolved)} unresolved)", "preset_id": pid, "unresolved": unresolved}
 
 
@@ -513,6 +548,7 @@ def _preset_delete(job):
     r = delete_preset(pid)
     if r["deleted"]:
         rigstatus.push_soon()
+        _republish_rig_state()
     return {"_log": f"preset '{pid}' " + (f"deleted ({r['banks_freed']} bank slot(s) freed)" if r["deleted"] else "absent (nothing to delete)"),
             "preset_id": pid, **r}
 
@@ -2200,8 +2236,8 @@ def _run_one(j, handler, _t0):
         if isinstance(msg, dict):
             ack["result"] = {k: v for k, v in msg.items() if k != "_log"}
             msg = msg.get("_log", "done")
-        _req("POST", f"/api/ext/tones/jobs/{job_id(j)}/ack", body=ack)
-        _log(f"job #{job_id(j)} {j['action']}: {msg}")
+        acked = post_ack(job_id(j), ack)
+        _log(f"job #{job_id(j)} {j['action']}: {msg}" + ("" if 200 <= (acked or 0) < 300 else f" (ack NOT received: HTTP {acked or 'unreachable'})"))
         _ST["processed"] += 1
         from . import arrivals                   # l'écran ouvert voit arriver ce qui vient d'être posé
         arrivals.note(j.get("action"))
@@ -2210,8 +2246,7 @@ def _run_one(j, handler, _t0):
         if isinstance(e, reamp.Deferred):
             raise                                 # rack occupé : aucun ack, l'appelant le remet en file
         _diag_job(j, False, _t0)
-        _req("POST", f"/api/ext/tones/jobs/{job_id(j)}/ack",
-             body={"ok": False, "error": str(e)[:500]})
+        post_ack(job_id(j), {"ok": False, "error": str(e)[:500]})
         _log(f"job #{job_id(j)} {j['action']} KO: {e}")
         _ST["errors"] += 1
 

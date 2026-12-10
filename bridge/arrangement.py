@@ -65,6 +65,11 @@ HUD_SHIFT_S = 0.5
 # FORWARD_S au-delà de la fin de la section courante = le transport est ailleurs.
 JUMP_QUIET_S = 0.35
 FORWARD_S = 0.6
+# LA SCÈNE PART EN AVANCE (2026-12-10, mesuré dans l'audio d'une prise par la boucle) : envoyée à la frontière, une scène
+# s'entendait 75 ms après la mesure (bridge ~30 ms, moteur ~15 ms, le reste entre le tir et l'application) — budget
+# 40 ms. Elle part donc SCENE_LEAD_S avant ; à la frontière, `_fire` ne la réapplique pas. Pas vers la cible d'un saut
+# de répète (son chemin est le saut lui-même), pas au pied (la suite vient des appuis).
+SCENE_LEAD_S = 0.06
 
 
 def _sig(sec, base):
@@ -670,6 +675,7 @@ class ArrangementCtl:
         self._quiet_until = 0.0   # transport ignoré jusque-là (JUMP_QUIET_S)
         self._prev_st = None      # temps du morceau au tour de boucle précédent (discontinuités)
         self._prearmed = set()    # marques de la section cible déjà pré-armées pour le saut
+        self._prescened = None    # l'index de la section dont la scène est déjà partie en avance (_prescene)
 
     def _armed(self):
         return self._with_backing and self._follow
@@ -1076,12 +1082,31 @@ class ArrangementCtl:
     def _fire(self, sec):
         self._send_meter(sec)                      # déjà partie si la frontière était prévue (_premeter)
         self._drums_at(sec)
+        # déjà partie en avance (_prescene) : la réappliquer ici la ferait basculer deux fois — sauf un tour de boucle,
+        # un saut ou un recalage (`_lap`), qui ne passent jamais par l'avance
+        pre, self._prescened = self._prescened, None
+        if pre is not None and pre == sec.get("i") and not sec.get("_lap"):
+            return
         # règle 2 : la scène est RÉAPPLIQUÉE à chaque frontière -> l'arrangement se répare tout
         # seul quand un musicien l'a contredit au pied entre-temps.
         try:
             self._apply(sec)
         except Exception as e:                     # une cue qui rate ne doit pas tuer le morceau
             log.warning(f"cue « {sec.get('name')} » a échoué : {e}")
+
+    def _prescene(self, nxt, left):
+        """La scène (et les bascules) de la section suivante partent SCENE_LEAD_S avant la frontière, pour s'entendre
+        SUR la mesure. Rend le délai avant l'envoi, ou None (rien à faire, ou c'est parti)."""
+        if nxt is None or self._mode == "foot" or self._prescened == nxt.get("i"):
+            return None
+        if left > SCENE_LEAD_S:
+            return left - SCENE_LEAD_S
+        self._prescened = nxt.get("i")
+        try:
+            self._apply(nxt)
+        except Exception as e:
+            log.warning(f"cue « {nxt.get('name')} » (en avance) a échoué : {e}")
+        return None
 
     def _prearm_target(self, k, until_s):
         """Pré-arme les samples du DÉBUT de la section cible (§15) : la boucle native saute à l'échantillon, un sample
@@ -1226,6 +1251,9 @@ class ArrangementCtl:
                 early_d = self._predrums(nxt, cur, b_cur - st) if b_cur is not None else None
                 if early_d is not None:
                     early = early_d if early is None else min(early, early_d)
+                early_s = self._prescene(nxt, b_cur - st) if (b_cur is not None and not jumping) else None
+                if early_s is not None:
+                    early = early_s if early is None else min(early, early_s)
                 ev = evs[i]
                 # ── UN SAUT EST PRÉVU à la fin de la section en cours (cue, ou boucle — §6.2, §6.3) ──
                 if jumping and b_cur - st <= PREARM_S:

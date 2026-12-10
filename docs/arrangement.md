@@ -287,6 +287,11 @@ injects `apply_cue`, `apply_sample`, `on_change`, `click_hold`, `allowed`, `on_s
 - **Pre-armed samples.** The command path has ~30 ms of jitter (the REAPER `defer` tick;
   `tools/check-jitter.py --silent` measures it). Sample markers are emitted `PREARM_S` (0.35 s) early
   with `in_ms`, and `golem_sample.lua` fires them at the sample. The jitter becomes a margin.
+- **Scenes sent ahead** (2026-12-10). A section's scene (and its block toggles) leaves `SCENE_LEAD_S` (60 ms) before
+  the boundary (`_prescene`), and `_fire` does not apply it again at the boundary. Sent on the boundary, a scene was
+  heard 75 ms after the bar (loopback take, audio measured: bridge ~30 ms, engine ~15 ms, the rest between firing and
+  applying). Not for a rehearsal jump's target (the jump is its own path), not in `foot` mode. A lap, a jump or a
+  re-alignment (`_lap`) clears the lead; a stop inside the last 60 ms leaves the next section's scene in place.
 - **`foot` mode**: the task applies the first section and ends; the rest comes from taps (`_live`
   stays true, so a tap advances instead of restarting).
 - **Song end** is the end of the **last** section: `done`, `on_song("end")`, the song's click stops,

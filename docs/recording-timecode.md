@@ -1,6 +1,6 @@
 # Recording timecode — syncing a take with a video
 
-> **Status: CODED 2026-12-07** — both engines. Measured on the Golem Engine (Linux, AudioBox iTwo, 48 kHz) and on an
+> **Status: CODED 2026-12-07** — both engines. Measured on the Golem Engine (Linux, AudioBox iTwo, 48 kHz; Windows 2026-12-10, §4) and on an
 > isolated REAPER bench (dummy audio). Not yet checked against a real video (a clap filmed by a phone): see §5.
 
 A take filmed by a phone during a gig should drop onto the video's timeline without listening for a clap. Phones stamp
@@ -55,10 +55,17 @@ Golem Engine, three takes, the bridge's clock read with Python on the same monot
 Right after the engine starts, the calibration has only a few edges: still within the tick (30 ms), better after a
 minute.
 
+**Windows (2026-12-10)**, Golem Engine 9.9-g11, AudioBox iTwo, 48 kHz, a 12 s take: `time_source: engine`,
+`started_epoch_ms` and the `bext` `TimeReference` agree to the millisecond on all four WAVs (Mix, Input, DI, Drums).
+`clock` came back `{synced: null, via: null}` on a PC that `w32tm` reported synchronized: on a French Windows `w32tm`
+writes in the console code page (cp850), the bridge reads in UTF-8 (`PYTHONUTF8`), and the decode failed in
+`subprocess`'s reader thread. `take_clock._run` now decodes with `errors="replace"` (the source names it looks for are
+ASCII): `{synced: true, via: "w32tm"}` on the same PC.
+
 ## 5. Still open
 
 - **A real video**: film a clap with a phone while recording; the clap must fall on the same instant on both
   timelines. Not done.
-- The engine-side change ships with the next Golem Engine release; until then a rack on an older engine gets
+- The engine-side change ships in Golem Engine 9.9-g11 (pinned on Linux and Windows); a rack on an older engine gets
   `time_source: seconds`.
 - The UI does not show `clock.synced` yet.

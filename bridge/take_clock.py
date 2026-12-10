@@ -154,7 +154,10 @@ def start_epoch_ms(perf, started_at=""):
 
 def _run(cmd, timeout=4):
     try:
-        r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+        # errors="replace" : w32tm écrit dans la page de code de la console (cp850 sur un Windows français), le bridge
+        # lit en UTF-8 (PYTHONUTF8) — le décodage cassait dans le thread lecteur, stdout revenait vide et `clock` restait
+        # {null, null} sur une machine pourtant synchronisée (vu le 2026-12-10). Les noms de source cherchés sont ASCII.
+        r = subprocess.run(cmd, capture_output=True, text=True, errors="replace", timeout=timeout)
         return r.stdout if r.returncode == 0 else None
     except (OSError, subprocess.SubprocessError):
         return None

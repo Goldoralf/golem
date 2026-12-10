@@ -76,3 +76,16 @@ def test_la_setlist_minutee():
 def test_clock_sync_dit_toujours_quelque_chose():
     r = tc.clock_sync()
     assert r["synced"] in (True, False, None)
+
+
+def test_une_sortie_hors_utf8_ne_casse_pas_la_lecture(monkeypatch):
+    """w32tm sur un Windows français écrit en cp850 ; le bridge lit en UTF-8 : la lecture remplace, ne casse pas."""
+    import sys
+    from bridge import take_clock as tc
+    out = tc._run([sys.executable, "-c", "import sys; sys.stdout.buffer.write(b'Source\\xff: time.windows.com\\x82\\n')"])
+    assert out is not None and "time.windows.com" in out
+    monkeypatch.setattr(tc.sys, "platform", "win32")
+    monkeypatch.setattr(tc, "_run", lambda cmd, timeout=4: "Couche�: 5\nSource�: time.windows.com,0x9\n")
+    assert tc.clock_sync() == {"synced": True, "via": "w32tm"}
+    monkeypatch.setattr(tc, "_run", lambda cmd, timeout=4: "Source�: Local CMOS Clock\n")
+    assert tc.clock_sync() == {"synced": False, "via": "w32tm"}

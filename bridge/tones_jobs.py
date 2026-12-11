@@ -589,7 +589,8 @@ def _patch_preview(job):
     de l'eau, puis efface le preset temporaire et ses clips. Le moteur live est PRIS pendant le rendu
     (~45 s par scène) et REMIS après (reapply_sandbox) ; l'edit-buffer du Designer n'est jamais écrit.
     Ack {patch_id, di, instrument, fingerprint, scenes{id:{sha256,duration}}, missing[]}. Refus dits :
-    mode verrouillé/gig, prise en cours, DI de référence absente, scène inconnue.
+    mode verrouillé/gig, prise en cours, DI de référence absente, scène inconnue, capture manquante après téléchargement
+    (2026-12-11 : une démo tire TOUT avant de rendre, jamais un bout de lane en moins).
     2026-11-17 (golem.fm, écrans « Hear it » et cartes de patch — décidé par le mainteneur) : `scene` ne rend QUE cette
     scène ; `max_s` (3 à 30 s) coupe le clip en extrait ; un rôle MIDI (claviers, batterie) se rend par sa phrase MIDI
     de référence (entrée « k »), comme « Listen » dans le Designer.
@@ -610,7 +611,15 @@ def _patch_preview(job):
     if factory.fm_serves("patches", patch_id):         # une écoute d'usine est rendue UNE fois (docs/factory.md §3 bis)
         raise RuntimeError(f"patch '{patch_id}' is factory content: its listen ships with golem, it is not rendered again")
     pid = _safe_id(f"preview-{patch_id}")
-    preset, role, lane, scenes, settled, missing = _trial_preset(job, ".patch-preview.tmp", pid=pid)
+    preset, role, lane, scenes, settled, missing = _trial_preset(job, ".patch-preview.tmp", pid=pid, carrier=True,
+                                                                 complete=True)
+    if missing:
+        # UNE DÉMO NE SE REND JAMAIS AVEC UN BOUT DE LANE EN MOINS (Raph, 2026-12-11) : l'essai retire le bloc sans capture
+        # (on entend l'ampli sans sa fuzz, c'est dit), la démo publiée sur le Store, non — elle mentirait sur le son
+        why = {f.get("block"): f.get("why") for f in settled.get("failed") or []}
+        raise RuntimeError("refused, nothing rendered: missing capture(s) — " + "; ".join(
+            f"{m.get('label') or m.get('block')} ({m.get('ref') or m.get('type')}): {why.get(m.get('block')) or m.get('why')}"
+            for m in missing))
     in_key = "k" if lane.get("midi") else str(lane.get("in_sel") or "1")
     only = str(job["scene"]) if job.get("scene") not in (None, "") else None
     max_s = None
@@ -717,9 +726,12 @@ def _manifest_tones():
 #     la même façon. Le patch s'auditionne quand même, amputé de ce qui n'a pas pu venir.
 _INLINE_MAX_BYTES = 48 * 1024 * 1024
 _SETTLE_BUDGET_S = 90.0
+# une DÉMO (patch-preview) télécharge TOUT ce qui manque avant de rendre, sans plafond de taille (Raph, 2026-12-11 :
+# « OBLIGATOIRE, sinon il te manque un bout de la lane ») : c'est un job de fond, le temps compte moins que le son juste
+_PREVIEW_SETTLE_S = 900.0
 
 
-def _settle_captures(blocks, budget_s=_SETTLE_BUDGET_S):
+def _settle_captures(blocks, budget_s=_SETTLE_BUDGET_S, max_bytes=_INLINE_MAX_BYTES):
     """CE QUE L'UTILISATEUR A CHOISI, LE RACK SE LE FAIT ENVOYER — docs/patches.md §20, amendé par
     docs/block-status.md §6 (2026-09-30). Pour chaque bloc à capture :
       · `ref` posée mais absente ici → installée AVANT l'audition : golem.fm d'abord (nos packs, puis
@@ -748,7 +760,7 @@ def _settle_captures(blocks, budget_s=_SETTLE_BUDGET_S):
         return next((t for t in _man() if str(t["id"]) == str(tid)), None)
 
     def _budget(block_id, uid, size):
-        if size > _INLINE_MAX_BYTES:
+        if max_bytes is not None and size > max_bytes:
             failed.append({"block": block_id, "uid": uid,
                            "why": f"pack is {size // (1024 * 1024)} MB — push an `install {uid}` job first, then retry"})
             return False
@@ -803,7 +815,19 @@ def _settle_captures(blocks, budget_s=_SETTLE_BUDGET_S):
     return {"matched": [], "suggested": suggested, "installed": installed, "failed": failed}
 
 
-def _trial_preset(job, tmp, pid="sandbox-try"):
+def _carrier_input(lane, imap):
+    """Une DÉMO ne joue que la DI de référence à travers le patch : l'entrée n'est qu'un SUPPORT, jamais un
+    instrument branché (Raph, 2026-12-11 : « on n'a pas besoin d'avoir une basse branchée, mets le patch basse sur
+    l'entrée 1 ou 2, on s'en fout »). Sans entrée du rôle sur la carte, on prend la première entrée audio, telle que
+    la carte la nomme (le bake la monte) — l'inputmap n'est jamais réécrite. False si la carte n'a aucune entrée."""
+    e = next(iter(imap.get("inputs") or []), None)
+    if e is None:
+        return False
+    lane.update(in_sel=str(e["ch"]), in_role=e.get("role"), in_nth=int(e.get("nth") or 1), in_name=e.get("name"))
+    return True
+
+
+def _trial_preset(job, tmp, pid="sandbox-try", carrier=False, complete=False):
     """Le PRESET D'ESSAI d'un patch (une lane du rôle sur l'entrée `<role>#1` de la carte du mode,
     scènes du patch, captures réglées, `missing[]` dit ce qui ne se résout pas) — partagé par
     patch-try (audition dans la sandbox) et patch-preview (re-amp de la DI de référence, 2026-09-15).
@@ -821,7 +845,10 @@ def _trial_preset(job, tmp, pid="sandbox-try"):
     try:
         P.bind_input(lane, role, imap)
     except ValueError as e:
-        raise RuntimeError(str(e))
+        # `carrier` (patch-preview) : une démo emprunte n'importe quelle entrée ; un ESSAI (patch-try) joue l'instrument
+        # branché, lui refuse toujours
+        if not (carrier and not lane.get("midi") and _carrier_input(lane, imap)):
+            raise RuntimeError(str(e))
     # ⚠ LE DOCUMENT SE DÉCLARE COMME PATCH (corrigé le 2026-09-12). Sans ce marqueur, le Designer
     # ouvrait l'essai comme un brouillon de PRESET : « 💾 Save » rangeait le son d'un musicien dans
     # presets/ au lieu de la bibliothèque de patches — le mainteneur a créé `presets/hammer.json` avec une
@@ -859,7 +886,9 @@ def _trial_preset(job, tmp, pid="sandbox-try"):
     # Jusqu'au 2026-09-30 le rack APPLIQUAIT un appariement par nom (« Hammer » → une JC-120
     # possédée). golem.fm envoie maintenant la ref choisie à l'écoute : une ref absente est
     # installée, un bloc sans ref reste vide et l'appariement part en `suggested[]` — jamais posé.
-    settled = _settle_captures(b for b, _l in all_blocks(preset))
+    # `complete` (patch-preview) : tout se télécharge, sans plafond de taille, avec un budget de job de fond
+    settled = (_settle_captures((b for b, _l in all_blocks(preset)), budget_s=_PREVIEW_SETTLE_S, max_bytes=None)
+               if complete else _settle_captures(b for b, _l in all_blocks(preset)))
     matched, installed = settled["matched"], settled["installed"]
     from .rig import _wrong_kind
     missing = []

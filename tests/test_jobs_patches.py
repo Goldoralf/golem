@@ -577,7 +577,7 @@ def test_patch_install_repousse_le_catalogue_a_golem_fm(rack, monkeypatch):
     (débouncé) au lieu d'attendre la synchro suivante — demande golem.fm du 2026-09-14
     (« ✎ Edit » réécrit un patch par patch-install {edit: true}, l'ack n'était qu'un pont)."""
     _blob(monkeypatch, {"schema_version": 2, "role": "voice", "chain": [{"type": "comp"}], "scenes": []})
-    monkeypatch.setattr(J, "_settle_captures", lambda blocks, budget_s=0: {"matched": [], "installed": [], "failed": []})
+    monkeypatch.setattr(J, "_settle_captures", lambda blocks, budget_s=0, max_bytes=None: {"matched": [], "installed": [], "failed": []})
     r = J._patch_install({"action": "patch-install", "sha": "x", "patch_id": "edited", "name": "Edited", "role": "voice", "edit": True})
     assert r["patch_id"] == "edited"
     assert J._pushes == [5.0]
@@ -631,7 +631,7 @@ def test_patch_preview_rend_chaque_scene_et_ne_laisse_rien(rack, monkeypatch):
     from bridge import preview as PV
     _blob(monkeypatch, {"schema_version": 2, "role": "guitar", "chain": [{"type": "comp", "id": "c1"}],
                         "scenes": [{"id": "A", "name": "A"}, {"id": "B", "name": "B"}]})
-    monkeypatch.setattr(J, "_settle_captures", lambda blocks, budget_s=0: {"matched": [], "installed": [], "failed": []})
+    monkeypatch.setattr(J, "_settle_captures", lambda blocks, budget_s=0, max_bytes=None: {"matched": [], "installed": [], "failed": []})
     seen = {}
 
     def fake_generate(pid, seq, on_scene=None, in_key="1", ref=None, only=None, max_s=None):
@@ -658,7 +658,7 @@ def test_patch_preview_rend_chaque_scene_et_ne_laisse_rien(rack, monkeypatch):
 def test_patch_preview_refuse_en_le_disant(rack, monkeypatch):
     from bridge import preview as PV
     _blob(monkeypatch, {"schema_version": 2, "role": "guitar", "chain": [{"type": "comp", "id": "c1"}], "scenes": []})
-    monkeypatch.setattr(J, "_settle_captures", lambda blocks, budget_s=0: {"matched": [], "installed": [], "failed": []})
+    monkeypatch.setattr(J, "_settle_captures", lambda blocks, budget_s=0, max_bytes=None: {"matched": [], "installed": [], "failed": []})
     state.perf = {"recording": True}
     with pytest.raises(RuntimeError, match="recording"):
         J._patch_preview({"action": "patch-preview", "sha": "x", "role": "guitar", "patch_id": "p"})
@@ -677,7 +677,7 @@ def test_patch_preview_une_seule_scene_un_extrait_et_un_role_midi(rack, monkeypa
     from bridge import preview as PV
     _blob(monkeypatch, {"schema_version": 2, "role": "keys", "chain": [{"type": "comp", "id": "c1"}],
                         "scenes": [{"id": "A", "name": "A"}, {"id": "B", "name": "B"}]})
-    monkeypatch.setattr(J, "_settle_captures", lambda blocks, budget_s=0: {"matched": [], "installed": [], "failed": []})
+    monkeypatch.setattr(J, "_settle_captures", lambda blocks, budget_s=0, max_bytes=None: {"matched": [], "installed": [], "failed": []})
     seen = {}
 
     def fake_generate(pid, seq, on_scene=None, in_key="1", ref=None, only=None, max_s=None):
@@ -736,3 +736,61 @@ def test_poller_ne_recule_pas_pour_un_job_deja_en_vol():
     pause, nxt = J.next_pause({"processed": 0, "seen": 0}, 0.2, 3.0)              # vide + instantané : recul
     assert pause == 3.0 and nxt > 3.0
     assert J.next_pause({"processed": 0, "seen": 0}, 0.2, J._POLL_EVERY)[1] == J._POLL_EVERY
+
+
+def test_une_demo_emprunte_une_entree_un_essai_non(rack, monkeypatch):
+    """Raph, 2026-12-11 : une démo de basse n'a pas besoin d'une basse branchée — la DI de référence passe par le patch,
+    l'entrée n'est qu'un support. Les démos muse-bass étaient refusées « no bass input on « iTwo » » ; patch-preview
+    emprunte maintenant la première entrée de la carte, sans réécrire l'inputmap. Un ESSAI (patch-try) refuse toujours."""
+    _blob(monkeypatch, {"schema_version": 2, "role": "bass", "chain": [{"type": "comp", "id": "c1"}], "scenes": []})
+    monkeypatch.setattr(J, "_settle_captures", lambda blocks, budget_s=0, max_bytes=None: {"matched": [], "installed": [], "failed": []})
+    imap = {"card": "hw:iTwo", "inputs": [{"ch": "1", "role": "voice", "nth": 1, "name": "Voice 1"},
+                                          {"ch": "2", "role": "guitar", "nth": 1, "name": "Guitar 1"}]}
+    monkeypatch.setattr(state, "inputmap", imap)
+    with pytest.raises(RuntimeError, match="no bass input"):
+        J._trial_preset({"sha": "x", "role": "bass", "patch_id": "muse-bass"}, ".t.tmp")
+    _pre, _role, lane, *_ = J._trial_preset({"sha": "x", "role": "bass", "patch_id": "muse-bass"}, ".t.tmp",
+                                           pid="preview-muse-bass", carrier=True)
+    assert lane["in_sel"] == "1" and lane["in_name"] == "Voice 1" and not lane.get("midi")
+    assert state.inputmap == imap                                            # la carte n'est jamais réécrite
+    monkeypatch.setattr(state, "inputmap", {"card": "hw:none", "inputs": []})   # aucune entrée : la phrase d'avant
+    with pytest.raises(RuntimeError, match="no bass input"):
+        J._trial_preset({"sha": "x", "role": "bass", "patch_id": "muse-bass"}, ".t.tmp", carrier=True)
+
+
+def test_une_demo_telecharge_tout_et_refuse_s_il_manque_une_capture(rack, monkeypatch):
+    """Raph, 2026-12-11 : « télécharge les captures manquantes avant d'enregistrer une DI, sinon il te manque un bout de
+    la lane — OBLIGATOIRE ». Une démo tire tout (sans plafond de taille, budget de job de fond) ; ce qui manque encore
+    refuse la démo en le disant — jamais un rendu avec le bloc retiré, et rien n'est posé dans presets/."""
+    from bridge import preview as PV
+    _blob(monkeypatch, {"schema_version": 2, "role": "bass",
+                        "chain": [{"type": "amp", "id": "amp1", "ref": "t3k:39531", "label": "Aguilar DB 751"}],
+                        "scenes": [{"id": "A", "name": "A"}]})
+    asked = {}
+
+    def settle(blocks, budget_s=0, max_bytes=None):
+        list(blocks)
+        asked.update(budget_s=budget_s, max_bytes=max_bytes)
+        return {"matched": [], "installed": [], "suggested": [],
+                "failed": [{"block": "amp1", "uid": "t3k:39531", "why": "TONE3000: not found"}]}
+    monkeypatch.setattr(J, "_settle_captures", settle)
+    rendered = []
+    monkeypatch.setattr(PV, "generate", lambda *a, **k: rendered.append(a))
+    with pytest.raises(RuntimeError, match=r"missing capture.*Aguilar DB 751.*TONE3000: not found"):
+        J._patch_preview({"action": "patch-preview", "sha": "x", "role": "bass", "patch_id": "muse-bass"})
+    assert asked == {"budget_s": J._PREVIEW_SETTLE_S, "max_bytes": None}
+    assert rendered == [] and not os.path.exists(os.path.join(C.PRESETS_DIR, "preview-muse-bass.json"))
+
+
+def test_le_plafond_de_taille_ne_vaut_que_pour_l_essai(rack, monkeypatch):
+    big = {"id": "99", "uid": "fm:99", "bytes": J._INLINE_MAX_BYTES + 1, "title": "Big amp"}
+    monkeypatch.setattr(J, "_manifest_tones", lambda: [big])
+    monkeypatch.setattr(J, "_tid_of_uid", lambda u: "99")
+    got = []
+    monkeypatch.setattr(J, "_install", lambda uid: got.append(uid))
+    import bridge.resolver as R
+    monkeypatch.setattr(R, "_resolve", lambda *a, **k: None)
+    blk = [{"type": "amp", "id": "a", "ref": "fm:99"}]
+    assert J._settle_captures(blk)["failed"] and got == []                       # essai : trop gros, dit
+    r = J._settle_captures(blk, budget_s=900, max_bytes=None)                    # démo : téléchargé
+    assert got == ["fm:99"] and r["installed"][0]["uid"] == "fm:99" and not r["failed"]

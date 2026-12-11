@@ -65,7 +65,7 @@ def test_le_job_rend_sur_la_di_envoyee_et_ne_la_garde_pas(tmp_path, monkeypatch)
     monkeypatch.setattr(C, "PREVIEWS_DIR", str(tmp_path / "previews"))
     os.makedirs(C.PRESETS_DIR)
     lane = {"in_sel": "1", "midi": False}
-    monkeypatch.setattr(J, "_trial_preset", lambda job, tmp, pid=None: ({"id": pid, "scenes": [{"id": "A"}]}, "guitar", lane, ["A"],
+    monkeypatch.setattr(J, "_trial_preset", lambda job, tmp, pid=None, carrier=False, complete=False: ({"id": pid, "scenes": [{"id": "A"}]}, "guitar", lane, ["A"],
                                                                         {"matched": [], "installed": []}, []))
     di_path = tmp_path / "presets" / ".patch-preview-di" / "di-x.mono48.wav"
     got = {}

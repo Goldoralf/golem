@@ -237,6 +237,8 @@ def test_la_provenance_du_document_ne_sinvente_pas():
         == "saved 2026-09-10T18:22:41+00:00 rev 3"
     assert J._origin_of({}, {"rev": 2}) == "saved ? rev 2"       # le doc peut porter ce que le job tait
     assert "undated" in J._origin_of({}, {})
+    assert J._origin_of({"factory": True, "rev": "4"}, {}) == "factory rev 4"   # patch d'usine : pas de date, une version
+    assert J._origin_of({"factory": True}, {}) == "factory"
 
 
 def test_unresolved_couvre_la_capture_du_MAUVAIS_TYPE():
@@ -722,3 +724,15 @@ def test_un_groupe_rattache_n_ecrase_pas_le_preset_du_proprietaire(rack, monkeyp
     assert kid["band"] == "b_kids" and "band" not in json.load(open(rack["presets"] / "fuzz.json"))
     r = J._preset_install({"action": "preset-install", "sha": "x", "preset_id": "fuzz-2", "space": "b_kids"})
     assert r["preset_id"] == "fuzz-2"                                                            # le sien : remplacé
+
+
+def test_poller_ne_recule_pas_pour_un_job_deja_en_vol():
+    """Test 2026-12-11 : song-separate #150 (ack tardif) revenait à chaque long-poll, aussitôt ; le poller le prenait
+    pour « pas de long-poll » et montait à 300 s — preset-install #151 a attendu 3 min 16."""
+    from bridge import tones_jobs as J
+    assert J.next_pause({"processed": 1}, 0.2, 100.0) == (0.0, 3.0)               # job pris : on reboucle
+    assert J.next_pause({"processed": 0, "seen": 0}, 49.0, 100.0) == (0.0, 3.0)   # le serveur a tenu ?wait
+    assert J.next_pause({"processed": 0, "seen": 1}, 0.2, 100.0) == (3.0, 3.0)    # en vol : pas court, pas de recul
+    pause, nxt = J.next_pause({"processed": 0, "seen": 0}, 0.2, 3.0)              # vide + instantané : recul
+    assert pause == 3.0 and nxt > 3.0
+    assert J.next_pause({"processed": 0, "seen": 0}, 0.2, J._POLL_EVERY)[1] == J._POLL_EVERY

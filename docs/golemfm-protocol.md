@@ -282,7 +282,8 @@ Read by `tones_jobs._patch_doc`; every refusal is an error ack with the reason, 
   reason of `rig._wrong_kind`; `dropped[]` = capture blocks without `ref`, kept in the document but not
   mounted (`rig._drop_empty_capture`); `warnings[]` (a cab block after an amp-cab capture, silent
   scenes); and `doc`, exactly one of `"saved <saved_at> rev <rev>"`, `"draft (never saved)"`,
-  `"undated (job emitted before 2026-09-11)"`, built from the job's `saved_at` / `rev` / `draft`
+  `"factory rev <rev>"` (a factory patch: `factory: true`, `rev` = the factory bundle version — 2026-12-11),
+  `"undated (job emitted before 2026-09-11)"`, built from the job's `saved_at` / `rev` / `draft` / `factory`
   (`tones_jobs._origin_of`). `ok` with empty `unresolved` and `dropped` means everything the patch names
   was found and placed — not that sound comes out.
 

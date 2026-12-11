@@ -439,12 +439,16 @@ def _patch_doc(job, tmp):
 
 def _origin_of(job, doc):
     """D'où vient le document — golem.fm le date depuis le 2026-09-11 (`saved_at` + `rev`), et
-    marque `draft: true` ce qui n'a jamais été sauvegardé. Sans ces champs : un job d'avant.
+    marque `draft: true` ce qui n'a jamais été sauvegardé, `factory: true` (+ `rev` = version du lot) un patch
+    d'usine. Sans ces champs : un job d'avant.
     On ne devine pas une date : « brouillon » et « inconnu » sont deux réponses différentes."""
     g = lambda k: job.get(k) if job.get(k) is not None else (doc or {}).get(k)
     if g("draft"):
         return "draft (never saved)"
     at, rev = g("saved_at"), g("rev")
+    if g("factory"):
+        # un patch d'USINE n'a jamais de date de sauvegarde : golem.fm le marque `factory` + la version du lot (Raph 2026-12-11)
+        return "factory" + (f" rev {rev}" if rev is not None else "")
     if at or rev is not None:
         return "saved " + str(at or "?") + (f" rev {rev}" if rev is not None else "")
     return "undated (job emitted before 2026-09-11)"
@@ -2140,7 +2144,10 @@ def process(wait=0):
         _ST.update(last=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
         # `processed` compte les jobs PRIS (le poller s'en sert pour son cadencement) ; les acquittés
         # et les erreurs se comptent dans les workers.
-        return {"ok": True, "processed": dispatched, "errors": 0, "inflight": len(_inflight)}
+        # `seen` : ce que golem.fm a RENDU, pris ou déjà en vol — un job à ack tardif (song-separate) revient à chaque
+        # passage et fait répondre le long-poll aussitôt : ce n'est pas un serveur sans `?wait` (test 2026-12-11)
+        return {"ok": True, "processed": dispatched, "seen": len(jobs) if isinstance(jobs, list) else 0,
+                "errors": 0, "inflight": len(_inflight)}
     finally:
         _lock.release()
 
@@ -2284,6 +2291,20 @@ def drain(timeout=30.0):
 _LONG_POLL = 50.0             # durée du blocage demandé à golem.fm (< son timeout serveur)
 
 
+def next_pause(r, elapsed, backoff):
+    """Après un passage : `(pause à dormir, backoff suivant)`.
+    - serveur qui a VRAIMENT bloqué (~_LONG_POLL) ou job pris -> on reboucle tout de suite ;
+    - file NON vide mais tout déjà en vol (un job à ack tardif, song-separate) : le serveur répond vite parce qu'il
+      a quelque chose, pas faute de long-poll -> pas court, sans élargir (test 2026-12-11 : sinon preset-install
+      #151 attendait 5 min derrière song-separate #150) ;
+    - réponse instantanée + file vide : pas de long-poll côté serveur -> back-off jusqu'à _POLL_EVERY."""
+    if (r.get("processed") or 0) > 0 or elapsed >= _LONG_POLL * 0.6:
+        return 0.0, 3.0
+    if (r.get("seen") or 0) > 0:
+        return 3.0, 3.0
+    return backoff, min(backoff * 1.6, _POLL_EVERY)
+
+
 def start_poller():
     """Boucle LONG-POLL (démon) : demande à golem.fm de bloquer jusqu'à un job -> prise en charge
     quasi-instantanée. S'AUTO-ADAPTE : si le serveur ne supporte pas `?wait` (réponse immédiate +
@@ -2304,11 +2325,9 @@ def start_poller():
                 t0 = time.monotonic()
                 r = process(wait=_LONG_POLL)                 # bloque côté serveur jusqu'à un job
                 elapsed = time.monotonic() - t0
-                # serveur qui a VRAIMENT bloqué (~_LONG_POLL) OU a traité un job -> reboucle direct.
-                if (r.get("processed") or 0) > 0 or elapsed >= _LONG_POLL * 0.6:
-                    backoff = 3.0
-                else:                                        # réponse instantanée + rien : pas de long-poll côté serveur
-                    time.sleep(backoff); backoff = min(backoff * 1.6, _POLL_EVERY)
+                pause, backoff = next_pause(r, elapsed, backoff)
+                if pause:
+                    time.sleep(pause)
             except Exception as e:
                 log.warning(f"poller: {e}")
                 time.sleep(30)

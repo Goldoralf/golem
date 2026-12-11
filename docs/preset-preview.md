@@ -65,7 +65,7 @@ for each scene of the preset (all scenes):
 5. write `preset.preview` **incrementally** (scene A is playable while B renders) and call the job's `on_scene`
    hook;
 
-then `_restore_live()` re-applies the sandbox. One clip = **one lane** (the input `in_key`), never a mix. Keys
+then `_restore_live()` (`recall.restore_live`) puts back what is loaded **now** — `state.preset_id` and its scene, rebuilt; the Designer sandbox only for a trial (`sandbox-try`, `patch:<id>`). A recall made during the render is the one restored (until 2026-12-11 the sandbox always came back and replaced it as superseded). One clip = **one lane** (the input `in_key`), never a mix. Keys
 (`in_key: "k"`) is refused: it would need MIDI rendering.
 
 Progress: `GET /api/preview/status` → `{phase: idle|render|done|error, preset, done, total, msg, error}`.

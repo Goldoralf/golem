@@ -133,7 +133,7 @@ from . import preview as preview_mod   # génération de démo : applicateur de 
 from .golog import swallowed as _swallowed
 preview_mod.set_scene_applier(recall_mod.emit_sandbox)
 # restaure le rig d'avant après une génération (elle PREND le moteur) : ré-applique le .sandbox.json
-preview_mod.set_restore(recall_mod.reapply_sandbox)
+preview_mod.set_restore(recall_mod.restore_live)   # ce qui est chargé MAINTENANT (2026-12-11)
 midi_out.warm()                       # ligne Whammy armée au boot (LED MIDI OUT honnête)
 _loop = None            # boucle asyncio principale (pour planifier depuis le thread OSC)
 _clients = set()        # WebSockets connectés

@@ -79,10 +79,16 @@ def _bucket(role, style):
 
 
 def _di_index():
-    try:
-        return (json.load(open(os.path.join(C.DI_REFS_DIR, "index.json"))) or {}).get("refs") or {}
-    except (OSError, ValueError):
-        return {}
+    """index.json (versionné : les références d'usine) + index.local.json (JAMAIS versionné : les DI que CE golem a
+    enregistrées — les DI batterie audio jouées par un kit, tools/make-drum-dis.py, Raph 2026-12-11). Le local ne
+    remplace jamais une référence d'usine du même id."""
+    out = {}
+    for name in ("index.local.json", "index.json"):
+        try:
+            out.update((json.load(open(os.path.join(C.DI_REFS_DIR, name))) or {}).get("refs") or {})
+        except (OSError, ValueError):
+            pass
+    return out
 
 
 def refs_list():
@@ -666,7 +672,12 @@ def _generate_locked(pid, seq, on_scene=None, in_key="1", ref=None, casting=None
                                     **({"max_s": max_s} if max_s else {})):
                         out_scenes[sc] = C.rel_posix(opus)
                         with __import__("contextlib").suppress(OSError):
-                            os.remove(got)
+                            if preset.get("_keep_wav") is True:
+                                # rendu brut GARDÉ à côté du clip (tools/make-drum-dis.py : un groove MIDI joué une fois par un
+                                # kit devient une DI audio). Un booléen, jamais un chemin : un preset reçu n'écrit nulle part
+                                os.replace(got, os.path.join(out_dir, f"{sc}.dry.wav"))
+                            else:
+                                os.remove(got)
                         # écriture INCRÉMENTALE : scène A jouable dans /library pendant que B/C rendent
                         entry = {"instrument": role, "ref": ref, "refs": refs, "fingerprint": fp,
                                  "generated": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),

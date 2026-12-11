@@ -763,8 +763,9 @@ def test_une_demo_telecharge_tout_et_refuse_s_il_manque_une_capture(rack, monkey
     la lane — OBLIGATOIRE ». Une démo tire tout (sans plafond de taille, budget de job de fond) ; ce qui manque encore
     refuse la démo en le disant — jamais un rendu avec le bloc retiré, et rien n'est posé dans presets/."""
     from bridge import preview as PV
+    # un uid qui n'existe sur AUCUN rack : la vraie Aguilar 39531 se télécharge au premier essai et se résout ensuite
     _blob(monkeypatch, {"schema_version": 2, "role": "bass",
-                        "chain": [{"type": "amp", "id": "amp1", "ref": "t3k:39531", "label": "Aguilar DB 751"}],
+                        "chain": [{"type": "amp", "id": "amp1", "ref": "t3k:999999991", "label": "Aguilar DB 751"}],
                         "scenes": [{"id": "A", "name": "A"}]})
     asked = {}
 
@@ -772,7 +773,7 @@ def test_une_demo_telecharge_tout_et_refuse_s_il_manque_une_capture(rack, monkey
         list(blocks)
         asked.update(budget_s=budget_s, max_bytes=max_bytes)
         return {"matched": [], "installed": [], "suggested": [],
-                "failed": [{"block": "amp1", "uid": "t3k:39531", "why": "TONE3000: not found"}]}
+                "failed": [{"block": "amp1", "uid": "t3k:999999991", "why": "TONE3000: not found"}]}
     monkeypatch.setattr(J, "_settle_captures", settle)
     rendered = []
     monkeypatch.setattr(PV, "generate", lambda *a, **k: rendered.append(a))

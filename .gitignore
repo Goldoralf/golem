@@ -166,6 +166,9 @@ library/drumkits/*
 # phrases MIDI et l'index ; les WAV d'origine et les prises sources restent locaux
 library/di-refs/**/*.wav
 library/di-refs/**/sources/
+# les DI que le golem enregistre lui-même (batterie audio jouée par un kit) : jamais versionnées (Raph, 2026-12-11)
+library/di-refs/index.local.json
+library/di-refs/**/*-di.flac
 # previews rendues par preset (régénérables)
 library/previews/
 # index dérivé du contenu du dossier

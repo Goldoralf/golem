@@ -13,6 +13,14 @@ PORT="${GOLEM_PORT:-8770}"
 # (check-rig-materialize, check-ui : 127.0.0.1, port libre) qui tournent à côté — mesuré le 2026-10-25.
 BRIDGE_PAT="uvicorn bridge\.app:app --host [^ ]+ --port ${PORT}( |\$)"
 
+# COMMENT GOLEM A ÉTÉ LANCÉ se garde d'un bridge à l'autre (2026-12-14) : lancé d'un terminal, ce script perdait
+# GOLEM_LAUNCH, et la croix de la fenêtre n'arrêtait plus golem (bridge/machine.py close_stops_golem).
+if [ -z "${GOLEM_LAUNCH:-}" ]; then
+  OLD_PID="$(pgrep -o -f "$BRIDGE_PAT" 2>/dev/null || true)"
+  [ -n "$OLD_PID" ] && GOLEM_LAUNCH="$(tr '\0' '\n' 2>/dev/null < "/proc/$OLD_PID/environ" | sed -n 's/^GOLEM_LAUNCH=//p')"
+  [ -n "${GOLEM_LAUNCH:-}" ] && export GOLEM_LAUNCH
+fi
+
 if pgrep -f "$BRIDGE_PAT" >/dev/null 2>&1; then
   echo "→ bridge : arrêt…"
   pkill -f "$BRIDGE_PAT" 2>/dev/null || true

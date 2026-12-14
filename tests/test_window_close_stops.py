@@ -165,7 +165,27 @@ def linux_stop(monkeypatch):
     monkeypatch.setattr(os, "kill", kill)
     monkeypatch.setattr(subprocess, "run", lambda argv, **k: steps.append(tuple(argv)))
     monkeypatch.setattr(routes_dev, "_stop_xvfb", lambda: steps.append("xvfb") or 1)
+    monkeypatch.setattr(routes_system, "restore_perf", lambda: steps.append("perf"))
+    monkeypatch.setattr(routes_dev, "_stop_golem_engine_for_shutdown", lambda: steps.append("engine"))
     return routes_dev, steps, alive
+
+
+@pytest.mark.parametrize("prev, calls", [("powersave", [False]), ("performance", []), (None, [])])
+def test_l_arret_rend_le_mode_du_processeur_d_avant(monkeypatch, tmp_path, prev, calls):
+    from bridge import routes_system
+    mark, got = tmp_path / ".perf-prev", []
+    if prev:
+        mark.write_text(prev)
+    monkeypatch.setattr(routes_system, "PERF_PREV", str(mark))
+    monkeypatch.setattr(routes_system, "apply_perf", lambda on: got.append(on) or (True, ""))
+    routes_system.restore_perf()
+    assert got == calls and not mark.exists()
+
+
+def test_reload_garde_la_facon_dont_golem_a_ete_lance():
+    """Sans GOLEM_LAUNCH, la croix de la fenêtre n'arrête plus golem après un reload.sh lancé d'un terminal."""
+    sh = (ROOT / "provision" / "reload.sh").read_text(encoding="utf-8")
+    assert sh.index("export GOLEM_LAUNCH") < sh.index('pkill -f "$BRIDGE_PAT"')
 
 
 def test_linux_ferme_reaper_puis_l_ecran_virtuel_puis_le_bridge_par_son_pid_sans_enregistrer(linux_stop):
@@ -174,8 +194,8 @@ def test_linux_ferme_reaper_puis_l_ecran_virtuel_puis_le_bridge_par_son_pid_sans
     routes_dev, steps, _ = linux_stop
     me = os.getpid()
     routes_dev._linux_full_stop(grace=0)
-    assert steps == [("kill", 111), ("kill", 112), "wait-reaper", ("pkill", "-x", "aseqdump"), "xvfb",
-                     ("kill", me)]
+    assert steps == [("kill", 111), ("kill", 112), "wait-reaper", "engine", ("pkill", "-x", "aseqdump"), "xvfb",
+                     "perf", ("kill", me)]
 
 
 def test_linux_sans_reaper_le_bridge_s_arrete_quand_meme(linux_stop):
@@ -183,7 +203,7 @@ def test_linux_sans_reaper_le_bridge_s_arrete_quand_meme(linux_stop):
     routes_dev, steps, alive = linux_stop
     alive["reaper"] = []
     routes_dev._linux_full_stop(grace=0)
-    assert "wait-reaper" not in steps and steps[-2:] == ["xvfb", ("kill", os.getpid())]
+    assert "wait-reaper" not in steps and steps[-3:] == ["xvfb", "perf", ("kill", os.getpid())]
 
 
 def test_linux_ne_tue_plus_par_motif():

@@ -2129,6 +2129,23 @@ def apply_perf_for_mode(mode, why=""):
     return ok
 
 
+def restore_perf():
+    """À l'arrêt complet (croix, ⏻) : rend le mode d'avant si golem avait allumé le boost. Le pendant de
+    provision/lib-engine.sh golem_perf_restore (`golem stop`). Sans la marque, golem n'a rien allumé : rien à rendre."""
+    try:
+        with open(PERF_PREV, encoding="utf-8") as f:
+            prev = f.read().strip()
+        os.remove(PERF_PREV)
+    except OSError:
+        return None
+    if prev == "performance":
+        return None
+    ok, out = apply_perf(False)
+    if not ok:
+        log.warning(f"mode performance NON rendu à l'arrêt : {out or PERF_HINT}")
+    return ok
+
+
 @router.get("/api/app-build")
 def app_build():
     """La « version » de l'app servie = la date (s) du fichier le plus récent de app/. La page la

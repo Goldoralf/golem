@@ -337,10 +337,15 @@ def _linux_full_stop(grace=0.6):
                 os.kill(p, signal.SIGTERM)
         if not routes_system._wait_reaper_dead(timeout=15.0):
             log.warning("REAPER toujours là 15 s après l'arrêt demandé")
+    # la croix et le ⏻ ne fermaient que REAPER (2026-12-14) : le Golem Engine restait seul, à tenir la carte
+    with contextlib.suppress(Exception):
+        _stop_golem_engine_for_shutdown()
     with contextlib.suppress(Exception):
         subprocess.run(["pkill", "-x", "aseqdump"], timeout=5)   # -x : le nom exact, pas la ligne de commande
     _stop_xvfb()
     time.sleep(grace)
+    with contextlib.suppress(Exception):
+        routes_system.restore_perf()                 # en dernier : le gardien du boost tourne encore jusque-là
     os.kill(os.getpid(), signal.SIGTERM)             # uvicorn s'arrête proprement (rapport de session compris)
 
 

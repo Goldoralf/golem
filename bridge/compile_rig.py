@@ -412,6 +412,73 @@ def _write_wav_mono24(path, x, sr):
         f.write(hdr + bytes(body))
 
 
+# ── LE NIVEAU D'UN BAFFLE (2026-12-14) ────────────────────────────────────────────────────────────
+# Un fichier d'IR a le niveau que son auteur lui a donné : sur les 22 baffles d'un rack, de -0,1 à +20,5 dB (médiane
+# +14,5). Derrière une tête ramenée à -18 par le plugin NAM, le baffle envoyait donc le patch dans le limiteur, 12 à 20 dB
+# au-dessus d'un rig complet (« amp »), et changer de baffle changeait de volume. La copie du cache est ramenée à 0 dB :
+# même énergie en sortie qu'en entrée sur un bruit rose de 80 Hz à 8 kHz. Dans le FICHIER et pas dans le potard `level` :
+# le potard reste celui du musicien, en direct comme par scène, et les deux moteurs et les trois systèmes lisent la copie.
+IR_BAND_HZ = (80.0, 8000.0)
+
+
+def ir_gain_db(x, sr):
+    """Le gain de l'IR sur un bruit rose borné à IR_BAND_HZ, en dB (None = muette). Par l'énergie de l'IR filtrée, rapportée
+    à celle d'une impulsion nue par le même filtre (Parseval) : pas de FFT, le bridge n'a pas numpy."""
+    import math
+
+    def biquad(v, f0, high):
+        w = 2 * math.pi * min(f0, 0.45 * sr) / sr
+        c, al = math.cos(w), math.sin(w) / math.sqrt(2)
+        k = (1 + c) / 2 if high else (1 - c) / 2
+        b0, b1, a0, a1, a2 = k, (-2 * k if high else 2 * k), 1 + al, -2 * c, 1 - al
+        b0, b1, a1, a2 = b0 / a0, b1 / a0, a1 / a0, a2 / a0
+        x1 = x2 = y1 = y2 = 0.0
+        out = []
+        for s in v:
+            y = b0 * s + b1 * x1 + b0 * x2 - a1 * y1 - a2 * y2
+            x2, x1, y2, y1 = x1, s, y1, y
+            out.append(y)
+        return out
+
+    poles = [(math.exp(-2 * math.pi * f / sr), g) for f, g in ((20, 1.0), (80, 0.5), (320, 0.25), (1280, 0.125), (5120, 0.0625))]
+
+    def energy(v):
+        # rose = des passe-bas du premier ordre, deux octaves d'écart, 6 dB de moins à chacun (-3 dB par octave)
+        acc = [0.0] * len(v)
+        for p, g in poles:
+            y, k = 0.0, (1 - p) * g
+            for i, s in enumerate(v):
+                y = p * y + k * s
+                acc[i] += y
+        return sum(s * s for s in biquad(biquad(acc, IR_BAND_HZ[0], True), IR_BAND_HZ[1], False))
+
+    pad = [0.0] * int(sr * 0.05)                           # la queue des filtres
+    e = energy(list(x) + pad)
+    ref = energy([1.0] + pad)
+    return 10 * math.log10(e / ref) if e > 1e-20 else None
+
+
+def _ir_levelled(src, dst):
+    """La copie d'un BAFFLE : la garde d'écho, puis le niveau ramené à 0 dB. Illisible = copie telle quelle."""
+    import math
+    _ir_guard(src, dst)
+    try:
+        x, sr = _read_wav_mono(dst)
+        gain = ir_gain_db(x, sr)
+        if gain is not None:                               # le convolveur rééchantillonne l'onde sans la remettre à
+            gain += 20 * math.log10(48000 / sr)            # l'échelle : à 96 kHz, deux fois moins d'échantillons s'ajoutent
+    except Exception as e:
+        log.warning(f"baffle non lisible ({os.path.basename(src)}) : {e} — niveau laissé tel quel")
+        return
+    if gain is None:
+        return
+    k = 10 ** (-gain / 20)
+    peak = max(abs(v) for v in x)
+    if peak * k > 0.999:                                   # remonter un fichier très bas ne l'écrête jamais
+        k = 0.999 / peak
+    _write_wav_mono24(dst, [v * k for v in x], sr)
+
+
 def _ir_guard(src, dst):
     """Copie `src` vers `dst` — coupée juste avant une impulsion tardive s'il y en a une. Rend le
     diagnostic (None = propre, copiée telle quelle). Toute erreur de lecture = copie telle quelle."""
@@ -442,17 +509,19 @@ def _ir_guard(src, dst):
 def _safe_asset(path, guard=True):
     """Copie `path` sous assets/.cache/ avec un nom SANS espace ni '#' (le format LV2 `P … <chemin> 3`
     est non-quoté -> un chemin à espaces casse). Idempotent (recopie si source plus récente).
-    Un .wav (IR) passe par la GARDE D'IR : une impulsion tardive est coupée dans la copie — sauf `guard=False`
+    Un .wav (baffle) passe par la GARDE D'IR (une impulsion tardive est coupée dans la copie) et sort à 0 dB
+    (_ir_levelled ; « _0dB_ » dans le nom : un moteur déjà ouvert doit voir un AUTRE fichier) — sauf `guard=False`
     (bloc ir-fx, docs/library-tones.md §8 : l'IR d'un écho EST ses répétitions), copie entière sous un autre nom."""
     if not path or not os.path.exists(path):
         return path
     base = re.sub(r"[^A-Za-z0-9._-]", "_", os.path.basename(path))
-    dst = os.path.join(ASSET_CACHE, hashlib.md5(path.encode()).hexdigest()[:8] + ("_whole_" if not guard else "_") + base)
+    cab = guard and path.lower().endswith(".wav")
+    dst = os.path.join(ASSET_CACHE, hashlib.md5(path.encode()).hexdigest()[:8] + ("_whole_" if not guard else "_0dB_" if cab else "_") + base)
     if not os.path.exists(dst) or os.path.getmtime(dst) < os.path.getmtime(path) or (
-            guard and path.lower().endswith(".wav") and os.path.getmtime(dst) < _IR_GUARD_SINCE):
+            cab and os.path.getmtime(dst) < _IR_GUARD_SINCE):
         os.makedirs(ASSET_CACHE, exist_ok=True)
-        if guard and path.lower().endswith(".wav"):
-            _ir_guard(path, dst)
+        if cab:
+            _ir_levelled(path, dst)
         else:
             shutil.copy2(path, dst)
     return dst

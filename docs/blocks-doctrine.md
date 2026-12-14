@@ -200,7 +200,7 @@ from the rig and shown `empty`.
 - `preamp-nam` (category `preamp`) and `comp-nam` (category `dynamics`) take TONE3000 `gear: outboard`
   captures. With `amp` and `amp-nam`, their output is normalised to −18 (`compile_rig.NORMALIZED_TYPES`) **by the NAM
   plugin itself**; the `output` knob is an offset on top. The compile adds nothing (it used to add the same trim a second
-  time, fixed 2026-12-14), except for the outboard under REAPER on Windows and macOS, loaded with a raw output.
+  time, fixed 2026-12-14). A cab IR is brought to 0 dB in its cached copy, for the same reason. Exception: the outboard under REAPER on Windows and macOS, loaded with a raw output, trimmed by the compile.
   `pedal-nam` is never trimmed by the compile; the LV2 normalises it like any capture, the Windows/macOS VST3 does not.
   Voice order: `gate → preamp-nam → deesser → pitch-correct → comp | comp-nam → eq → delay/reverb`; one
   preamp per lane, never in a split branch. Outboard packs in IR format are refused by the nature guard.

@@ -207,3 +207,17 @@ captures of one rack were more than 3 dB off). Found 2026-12-14 by rendering one
 
 **Code.** `bridge/compile_rig.py` (`_raw_output_types`, `_normalize_raw_outputs`). A preset balanced by ear on the old
 level keeps it with `tools/keep-nam-levels.py`.
+
+## A cabinet IR has whatever level its author gave it
+
+**Symptom.** Head + cab patches hit the limiter and play 12 to 20 dB louder than full-rig captures; changing the cab
+changes the volume.
+
+**Cause.** An IR file carries its own gain: −0.1 to +20.5 dB (median +14.5) over the 22 cabs of one rack. The x42
+convolver applies it as is, and golem_rig undoes the official NAM's own −18 dB, so every system was as loud.
+
+**Rule.** The cached copy of a cab IR is brought to 0 dB (pink noise, 80 Hz to 8 kHz). Never write that gain into a
+preset: the `level` knob is the musician's. An `ir-fx` block keeps its file untouched.
+
+**Code.** `bridge/compile_rig.py` (`ir_gain_db`, `_ir_levelled`, `_safe_asset`). A preset balanced by ear on the old
+level keeps it with `tools/keep-nam-levels.py --cabs`.

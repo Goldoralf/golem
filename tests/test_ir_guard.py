@@ -84,5 +84,47 @@ def test_un_ir_propre_garde_une_fois_n_est_plus_relu(tmp_path, monkeypatch):
     real = cr.ir_late_impulse
     monkeypatch.setattr(cr, "ir_late_impulse", lambda p: reads.append(p) or real(p))
     dst = cr._safe_asset(src)
-    assert reads == [src] and open(dst, "rb").read() == open(src, "rb").read()
+    assert reads == [src] and os.path.isfile(dst)
     assert cr._safe_asset(src) == dst and reads == [src]     # la 2e compilation ne relit rien
+
+
+# ── le niveau des baffles (2026-12-14) : de -0,1 à +20,5 dB selon le fichier, donc des patches dans le limiteur ──
+def _gain(p):
+    x, sr = cr._read_wav_mono(p)
+    return cr.ir_gain_db(x, sr) + 20 * math.log10(48000 / sr)
+
+
+def test_le_gain_d_une_ir_est_mesure_juste():
+    assert abs(cr.ir_gain_db([1.0], 48000)) < 0.01                                   # une impulsion nue ne change rien
+    assert abs(cr.ir_gain_db([0.0, 0.5], 48000) + 6.02) < 0.05                        # ni le retard
+    assert abs(cr.ir_gain_db([0.5] * 2, 48000)) < 0.2                                 # graves intacts : ~0 dB en rose
+    assert cr.ir_gain_db([0.0] * 10, 48000) is None
+
+
+def test_deux_baffles_de_niveaux_differents_sortent_au_meme_niveau(tmp_path, monkeypatch):
+    monkeypatch.setattr(cr, "ASSET_CACHE", str(tmp_path / "cache"))
+    shape = [v * 0.9 for v in _ir(ms=200)]
+    for k, (gain, sr) in enumerate(((1.0, 48000), (0.05, 48000), (1.0, 96000), (1.0, 44100))):
+        src = str(tmp_path / f"c{k}.wav")
+        x = [0.0] * len(shape)
+        for i in range(400):                                     # du grave : un baffle qui ajoute beaucoup d'énergie
+            x[i] = 0.6 * gain * math.exp(-i / 90)
+        _wav(src, x, sr=sr)
+        before, dst = _gain(src), cr._safe_asset(src)
+        assert abs(_gain(dst)) < 0.1, (k, before)
+        assert abs(cr._read_wav_mono(src)[0][0] - 0.6 * gain) < 1e-6                 # le fichier d'origine est intact
+
+
+def test_remonter_un_baffle_ne_l_ecrete_pas(tmp_path, monkeypatch):
+    monkeypatch.setattr(cr, "ASSET_CACHE", str(tmp_path / "cache"))
+    src = str(tmp_path / "bright.wav")
+    _wav(src, [0.5, -0.5, 0.45, -0.45] + [0.0] * 4000)           # tout dans l'aigu : mesuré bas, il monterait à plus de 1
+    x, _ = cr._read_wav_mono(cr._safe_asset(src))
+    assert max(abs(v) for v in x) <= 0.9991
+
+
+def test_l_ir_entiere_d_un_effet_garde_son_niveau(tmp_path, monkeypatch):
+    monkeypatch.setattr(cr, "ASSET_CACHE", str(tmp_path / "cache"))
+    src = str(tmp_path / "plate.wav")
+    _wav(src, _ir(echo_ms=480))
+    assert open(cr._safe_asset(src, guard=False), "rb").read() == open(src, "rb").read()

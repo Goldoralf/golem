@@ -24,10 +24,9 @@ e0eb6337dae3602c8a4f735e6b5245cf35e1e4909242cfaf5517eb2d725207df  https://drumgi
 6b4adb22f166488e4defd3d21a08446613e6e65fad7cb14abc0041331bd22514  https://github.com/Goldoralf/golem-binaries/releases/download/linux-plugins-v3/PaulXStretch.vst3.tar.gz
 5fcaaf2b3bd0eb9d594c1269c41dc1e53509b3a2c7b26febee3319f3b36357f3  https://github.com/Goldoralf/golem-binaries/releases/download/linux-plugins-v3/neural_amp_modeler.lv2.tar.gz
 8a217e0ddc15dac2a572d8f4b86e1aa78e098ddf14e74f068c41a4fa938673a8  https://github.com/Goldoralf/golem-binaries/releases/download/linux-plugins-v3/zeroconvo.lv2.tar.gz
-# golem-fx (les effets de golem, GPL-3) — release golem-fx-0.8.2 de Goldoralf/golem-binaries (golem-fx 11675a2, empreinte
-# recalculée sur l'archive et comparée au SHA256SUMS de la release, 2026-11-27 ; 0.8.2 = le code de 0.8.1, recompilé, plus
-# une archive « editor » par pédale) ; provision/install-golem-fx.sh. Windows et macOS : leurs pins.json (clé golem_fx).
-d6aae1591a5ecddec76590acc9194e3097d0685aa155a0d034722fd368d7289a  https://github.com/Goldoralf/golem-binaries/releases/download/golem-fx-0.8.2/golem-fx-linux-x86_64.tar.gz
+# golem-fx (les effets de golem, GPL-3) — release golem-fx-0.8.3 de Goldoralf/golem-binaries (golem-fx 2b24780 ; empreinte recalculée sur l'archive téléchargée et comparée au SHA256SUMS de la release, 2026-12-14) ;
+# provision/install-golem-fx.sh. Windows et macOS : leurs pins.json (clé golem_fx).
+febc6375adf5ce5c67f3b57db41e02deb06cf65e5955a89bcbb65fcba3aba0ac  https://github.com/Goldoralf/golem-binaries/releases/download/golem-fx-0.8.3/golem-fx-linux-x86_64.tar.gz
 
 # Golem Engine (le moteur audio de golem, construit depuis Ardour, GPL-2.0-or-later) — release golem-engine-9.9-g11 de
 # Goldoralf/golem-binaries (golem-engine cfee68e26 ; empreinte recalculée sur l'archive téléchargée et comparée au

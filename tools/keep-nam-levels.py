@@ -6,6 +6,9 @@ Jusque-là la compile ajoutait (-18 - loudness) à la sortie des amplis et de l'
 le faisait déjà (bridge/compile_rig.py, « normalisation de loudness »). La correction change donc le niveau de tout ce qui
 joue une capture. Cet outil écrit l'ancien trim DANS le potard `output` des documents nommés : ils sonnent comme avant.
 
+Même chose pour les baffles (`--cabs`) : la compile les ramène à 0 dB (`_ir_levelled`), l'ancien niveau du fichier passe
+dans l'`output` de la tête qui précède le baffle, et ce qui dépasse +20 dB dans le `level` du baffle.
+
     tools/keep-nam-levels.py preset:mon-morceau patch:mon-son        # dit ce qui changerait, n'écrit rien
     tools/keep-nam-levels.py --apply preset:mon-morceau patch:mon-son
 
@@ -14,6 +17,7 @@ presets/.nam-levels-backup/. À lancer AVEC la correction : sur l'ancien code il
 refusé (il doit prendre le bon niveau). À n'utiliser que pour un rack au Golem Engine ou REAPER sous Linux."""
 import argparse
 import json
+import math
 import os
 import shutil
 import sys
@@ -75,16 +79,83 @@ def keep(doc, loud_of):
     return changes
 
 
+CAB_LEVEL_MAX = 6.0               # la borne du convolveur x42, sous celle de la def
+
+
+def keep_cabs(doc, gain_of):
+    """Rend aux patches de `doc` (en place) le gain que leur baffle avait dans son fichier. `gain_of(bloc cab)` -> dB |
+    None. Rend (changements, impossibles)."""
+    add, changes, lost = {}, [], []                                # bloc -> (potard, dB ajoutés)
+
+    def give(b, pid, db, hi):
+        pm = b.setdefault("params", {})
+        was = float(pm.get(pid) or 0)
+        new = round(min(hi, was + db), 1)
+        if new != was:
+            pm[pid] = new
+            changes.append((f"{b['id']}.{pid}", was, new))
+        add[b["id"], pid] = (db, hi)
+        return round(was + db - new, 1)
+
+    def walk(o):
+        if isinstance(o, dict):
+            for v in o.values():
+                walk(v)
+        elif isinstance(o, list):
+            head = None
+            for b in o:
+                if not isinstance(b, dict):
+                    continue
+                if b.get("type") in R.AMP_TYPES and b.get("ref"):
+                    head = b
+                elif b.get("type") == "cab" and b.get("ref") and b.get("id"):
+                    g = gain_of(b)
+                    if g is None:
+                        continue
+                    rest = give(head, "output", g, 20.0) if head else g
+                    if rest:
+                        rest = give(b, "level", rest, CAB_LEVEL_MAX)
+                    if rest > 0:
+                        lost.append((b["id"], rest))
+                    head = None
+                walk(b)
+    walk(doc)
+
+    def overrides(o):
+        if isinstance(o, dict):
+            if isinstance(o.get("params"), dict) and "type" not in o:
+                for bid, ov in o["params"].items():
+                    for (b, pid), (db, hi) in add.items():
+                        if b == bid and isinstance(ov, dict) and isinstance(ov.get(pid), (int, float)):
+                            was, ov[pid] = ov[pid], round(min(hi, ov[pid] + db), 1)
+                            changes.append((f"{bid}.{pid} (scene)", was, ov[pid]))
+            for v in o.values():
+                overrides(v)
+        elif isinstance(o, list):
+            for v in o:
+                overrides(v)
+    overrides(doc)
+    return changes, lost
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("ids", nargs="+")
     ap.add_argument("--apply", action="store_true")
+    ap.add_argument("--cabs", action="store_true", help="the cab IR levels (2026-12-14) instead of the capture trim")
     a = ap.parse_args()
     comps = _components()
 
     def loud_of(b):
         p = _resolve(b["ref"], comps, b.get("model"))
         return R._nam_loudness(p) if p else None
+    def gain_of(b):
+        p = _resolve(b["ref"], comps, b.get("model"))
+        if not p or not os.path.isfile(p):
+            return None
+        x, sr = R._read_wav_mono(p)
+        g = R.ir_gain_db(x, sr)
+        return None if g is None else g + 20 * math.log10(48000 / sr)
     try:
         done = json.load(open(DONE))
     except (OSError, ValueError):
@@ -96,19 +167,22 @@ def main():
         path = os.path.join(base, _safe_id(rid) + ".json") if base and rid else None
         if not path or not os.path.isfile(path):
             print(f"✗ {key}: not found"); bad = 1; continue
-        if key in done:
+        mark = key + " cabs" if a.cabs else key
+        if mark in done:
             print(f"· {key}: already kept"); continue
         doc = json.load(open(path))
         if doc.get("factory") or rid.startswith("factory-"):
             print(f"✗ {key}: factory content, refused"); bad = 1; continue
-        ch = keep(doc, loud_of)
+        ch, lost = keep_cabs(doc, gain_of) if a.cabs else (keep(doc, loud_of), [])
+        for b, db in lost:
+            print(f"! {key}: {b} stays {db:g} dB quieter than before (knobs at their maximum)")
         print(f"{'✓' if a.apply else '→'} {key}: " + (", ".join(f"{b} {w:g} → {n:g} dB" for b, w, n in ch) or "nothing to keep"))
         if a.apply:
             if ch:
                 os.makedirs(BACKUP, exist_ok=True)
-                shutil.copy2(path, os.path.join(BACKUP, f"{kind}-{_safe_id(rid)}.json"))
+                shutil.copy2(path, os.path.join(BACKUP, f"{kind}-{_safe_id(rid)}{'-cabs' if a.cabs else ''}.json"))
                 _write_json_atomic(path, doc)
-            done.append(key)
+            done.append(mark)
             _write_json_atomic(DONE, done)
     return bad
 

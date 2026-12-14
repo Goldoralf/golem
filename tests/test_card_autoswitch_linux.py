@@ -6,6 +6,7 @@ bridge rouvrait l'ancienne carte, lue une fois pour toutes à l'import. Rien de 
 tmp_path, faux moteur."""
 import asyncio
 import json
+import sys
 import time
 
 import pytest
@@ -100,6 +101,7 @@ def test_le_moteur_relit_la_carte_a_chaque_lancement(monkeypatch):
     assert ardour.launch_target() == ("None (Dummy)", "Sine Wave 1K, 1/3 Oct")
 
 
+@pytest.mark.skipif(sys.platform in ("win32", "darwin"), reason="adopt_alsa is the Linux path; the input map follows the OS's own card")
 def test_use_relance_le_golem_engine_sur_la_nouvelle_carte(monkeypatch, tmp_path):
     from bridge import boot_progress, cards, engine, engines, install_receipt, midi_out, modes, routes_system
     from bridge import config as C

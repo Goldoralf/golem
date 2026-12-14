@@ -436,7 +436,8 @@ def test_chaque_script_qui_ecrit_un_endroit_partage_tient_le_recu():
         code = "\n".join(ln for ln in txt.splitlines() if not ln.lstrip().startswith("#"))
         if not SHARED.search(code) or f.name in ALLOW:
             continue
-        if "receipt.py" not in txt and "lib-receipt.sh" not in txt:
+        # un module Python tient le reçu en l'important (nam_vst3.py : le reçu passe au script élevé, puis merge_pending)
+        if not re.search(r"receipt\.py|lib-receipt\.sh|from provision import receipt", txt):
             missing.append(str(f.relative_to(ROOT)))
     assert missing == [], f"scripts qui écrivent un endroit partagé sans tenir le reçu : {missing}"
 

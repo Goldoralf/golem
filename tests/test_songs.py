@@ -93,6 +93,19 @@ def test_une_demo_de_golem_fm_se_lit_et_ne_s_ecrit_jamais():
     assert m["release"] == {"kind": "demo"} and "demo" not in m and S.load("bs:42")["demo"] is True
 
 
+def test_deux_ecritures_a_la_meme_date_ne_servent_pas_l_ancienne():
+    """Sous Windows, deux écritures rapprochées portent la même date : le cache ne doit pas s'y fier seul."""
+    import os
+    from bridge import golemfile as G
+    S.save(_song())
+    S.load("bs:42")
+    path = S.source_path("bs:42")
+    st = os.stat(path)
+    G.rewrite_manifest(path, lambda m: m.update(release={"kind": "demo"}))
+    os.utime(path, ns=(st.st_atime_ns, st.st_mtime_ns))
+    assert S.load("bs:42")["demo"] is True
+
+
 # ── rev ──────────────────────────────────────────────────────────────────────────────────────
 def test_une_ecriture_locale_bumpe_le_rev():
     S.save(_song(rev=3), bump=False)

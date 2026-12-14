@@ -836,7 +836,15 @@ def clean(doc):
 
 
 # ── lecture / écriture ──────────────────────────────────────────────────────────────────────
-_CACHE = {}          # chemin -> (mtime_ns, chanson propre)
+_CACHE = {}          # chemin -> (empreinte du fichier, chanson propre)
+
+
+def _stamp(path):
+    """Ce qui dit « le même fichier » : la date SEULE ne suffit pas — deux écritures rapprochées ont la même sous
+    Windows, et la chanson d'avant restait servie (CI Windows, 2026-12-14). La taille et le numéro de fichier (neuf à
+    chaque remplacement) les séparent."""
+    st = os.stat(path)
+    return st.st_mtime_ns, st.st_size, st.st_ino
 
 
 def load(sid):
@@ -846,7 +854,7 @@ def load(sid):
     _migrate()
     path = source_path(sid)
     try:
-        mt = os.stat(path).st_mtime_ns
+        mt = _stamp(path)
     except OSError:
         _CACHE.pop(path, None)
         return None
@@ -878,7 +886,7 @@ def list_all():
 def load_path(path):
     """La chanson d'un fichier `.golem` donné (même cache que `load`)."""
     try:
-        mt = os.stat(path).st_mtime_ns
+        mt = _stamp(path)
     except OSError:
         return None
     hit = _CACHE.get(path)

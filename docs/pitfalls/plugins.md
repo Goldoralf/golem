@@ -193,3 +193,17 @@ faulty packs.
 
 **Code.** `bridge/compile_rig.py` `ir_late_impulse` (compile guard), `bridge/ir_quality.py` (`scan`,
 `echo_of`: per-pack verdict for the library and drawer badges), `bridge/rigstatus.py`.
+
+## The NAM plugin already normalises its output
+
+**Symptom.** Captures play at uneven levels although "loudness is normalised": a loud capture comes out too quiet, a
+quiet one too loud, by `-18 - loudness` dB.
+
+**Cause.** The NAM LV2 always adds `-18 - metadata.loudness` by itself, and golem_rig sets the desktop VST3 amp core to
+`OutputMode = "Normalized"`. `compile_rig` added the same trim to the `output` knob, so it applied twice (61 of the 97
+captures of one rack were more than 3 dB off). Found 2026-12-14 by rendering one capture with only `loudness` edited.
+
+**Rule.** `output` is the musician's knob, nothing else. The compile trims only what the plugin leaves raw.
+
+**Code.** `bridge/compile_rig.py` (`_raw_output_types`, `_normalize_raw_outputs`). A preset balanced by ear on the old
+level keeps it with `tools/keep-nam-levels.py`.

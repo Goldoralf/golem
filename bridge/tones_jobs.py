@@ -645,6 +645,7 @@ def _patch_preview(job):
         one = preview_mod.push_clip(f"patch-{patch_id}", sc, rel)
         if not one:
             return
+        one.update((preview_mod.status().get("levels") or {}).get(sc) or {})      # raw_lufs, raw_peak_db : avant loudnorm
         clips[sc] = one
         if jid is not None:
             with __import__("contextlib").suppress(Exception):
@@ -675,7 +676,7 @@ def _patch_preview(job):
     di_name = ((preview_mod._di_index().get(pv.get("ref") or "") or {}).get("name")) or None
     return {"_log": f"patch '{patch_id}' previewed ({len(clips)} scene·s, DI {pv.get('ref')})",
             "patch_id": patch_id, "di": pv.get("ref"), "di_name": di_name, "instrument": pv.get("instrument") or role,
-            "fingerprint": pv.get("fingerprint"), "scenes": clips, "max_s": max_s,
+            "fingerprint": pv.get("fingerprint"), "scenes": clips, "max_s": max_s, "failed": st.get("failed") or {},
             "di_peak_db": udi.get("peak_db") if udi else None, "di_duration": udi.get("duration") if udi else None,
             "missing": missing, "matched": settled["matched"], "installed": settled["installed"],
             "suggested": settled.get("suggested", [])}
@@ -1093,6 +1094,7 @@ def _generate_preview(job):
         one = preview_mod.push_clip(pid, sc, rel)          # {sha256, duration} | None
         if not one:
             return
+        one.update((preview_mod.status().get("levels") or {}).get(sc) or {})      # raw_lufs, raw_peak_db : avant loudnorm
         scenes[sc] = one
         if jid is not None:                                # progress incrémental (endpoint optionnel)
             with __import__("contextlib").suppress(Exception):
@@ -1117,7 +1119,7 @@ def _generate_preview(job):
     di_name = ((preview_mod._di_index().get(pv.get("ref") or "") or {}).get("name")) or None
     return {"preset": pid,
             "preview": {"ref": pv.get("ref"), "di_name": di_name, "in_key": in_key, "instrument": pv.get("instrument"),
-                        "fingerprint": pv.get("fingerprint"), "scenes": scenes},
+                        "fingerprint": pv.get("fingerprint"), "scenes": scenes, "failed": st.get("failed") or {}},
             "_log": f"preview generated ({len(scenes)} scene·s) + uploaded incrementally"}
 
 

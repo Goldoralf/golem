@@ -15,6 +15,7 @@ import glob
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import threading
@@ -405,8 +406,12 @@ FIRST_SETTLE_S = 3.0               # la pose du preset avant la 1re scène (ream
 # un INSTRUMENT (Dexed et sa banque .syx, Vital, un kit) recharge son état en tâche de fond dans le clone : avec les
 # délais d'un ampli, la scène A d'un piano électrique sortait muette et le 1er accord d'une autre était coupé
 # (premier rendu MIDI au rig, 2026-11-03)
+RENDER_TAIL_S = 5.0                # la queue rendue après la phrase
 MIDI_CLONE_SETTLE_S = 4.0
 MIDI_FIRST_SETTLE_S = 5.0
+# UN RENDU TROP COURT EST UN RENDU TROUÉ (2026-12-13) : le moteur s'arrête à l'heure, et les cycles qu'il n'a pas tenus
+# (processeur bridé, patch lourd) manquent au fichier. 594 rendus sains ont perdu au plus 0,13 s ; `zombie` en perdait 9.
+SHORT_S = 0.5
 SILENT_DB = -60.0                  # un clip plus bas que ça n'a rien rendu : on le refait une fois, plus patiemment
 
 
@@ -424,6 +429,35 @@ def _peak_db(wav, start=None, dur=None):
         return 20 * math.log10(max((abs(x) for x in a), default=0) / 32768 + 1e-12)
     except (subprocess.SubprocessError, OSError):
         return None
+
+
+def _raw_loudness(wav, start=0.0, max_s=None):
+    """Le niveau BRUT d'un rendu, avant le loudnorm du clip : {raw_lufs, raw_peak_db} (golem.fm, 2026-12-14 : tous les
+    clips sortent à -16 LUFS, donc un écart de 20 dB entre deux scènes n'y est plus visible). Mesuré sur la part du
+    rendu que le clip garde. None = pas mesurable (trop court, muet, ffmpeg absent) — jamais un chiffre inventé."""
+    cut = [*(["-ss", f"{start:.3f}"] if start > 0 else []), *(["-t", f"{float(max_s):.3f}"] if max_s else [])]
+    out = {"raw_lufs": None, "raw_peak_db": None}
+    try:
+        r = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", *cut, "-i", wav, "-af", "ebur128=peak=sample",
+                            "-f", "null", "-"], capture_output=True, text=True, timeout=60)
+    except (subprocess.SubprocessError, OSError):
+        return out
+    tail = (r.stderr or "").rpartition("Summary:")[2]
+    for key, pat, floor in (("raw_lufs", r"\bI:\s+(-?[\d.]+) LUFS", -70.0), ("raw_peak_db", r"\bPeak:\s+(-?[\d.]+) dBFS", None)):
+        m = re.search(pat, tail)
+        if m and (floor is None or float(m[1]) > floor):      # -70 LUFS = la porte d'ebur128 : rien n'a été mesuré
+            out[key] = float(m[1])
+    return out
+
+
+def _want_seconds(di, midi_len, tail):
+    """La durée qu'un rendu COMPLET doit avoir (phrase + queue), ou None quand le moteur actif ne la promet pas : seul
+    le Golem Engine rend en temps réel jusqu'à la fin de la queue."""
+    from . import engine
+    if engine.get().id != "ardour":
+        return None
+    n = midi_len if midi_len is not None else _clip_duration(di)
+    return float(n) + tail if n else None
 
 
 def generate(pid, seq, on_scene=None, in_key="1", ref=None, casting=None, only=None, max_s=None, di_file=None):
@@ -549,10 +583,10 @@ def idle_patch_tick(seq):
     try:
         generate(PATCH_PREFIX + pid_, seq, in_key=in_key, ref=chosen)
         st = status()
-        if st.get("phase") == "done":
+        if st.get("phase") == "done" and not st.get("failed"):
             _IDLE_PATCH["done"] += 1
-        else:
-            _IDLE_PATCH["failed"][pid_] = st.get("error") or "failed"     # pas réessayé avant le redémarrage du bridge
+        else:                                                    # une scène muette ou tronquée laisse la démo incomplète
+            _IDLE_PATCH["failed"][pid_] = st.get("error") or st.get("msg") or "failed"     # pas réessayé avant le redémarrage du bridge
         log.info(f"démo au repos : patch {pid_} → {st.get('phase')}" + (f" ({st.get('error')})" if st.get("error") else ""))
     finally:
         _IDLE_PATCH["current"] = None
@@ -622,6 +656,8 @@ def _generate_locked(pid, seq, on_scene=None, in_key="1", ref=None, casting=None
         ppath = os.path.join(C.PRESETS_DIR, f"{store._safe_id(pid)}.json")
 
         out_scenes = {}
+        failed, levels = {}, {}                                        # scène -> pourquoi · scène -> niveaux bruts
+        _ST.update(failed=failed, levels=levels)
         try:
             for i, sc in enumerate(scenes):
                 _apply_scene(pid, sc)                                  # applique la scène (PREND le moteur)
@@ -638,8 +674,9 @@ def _generate_locked(pid, seq, on_scene=None, in_key="1", ref=None, casting=None
                 # golem_preview ne copiait que les FX de la racine : une lane splittée rendait la DI sans ses
                 # amplis ni ses branches (premier essai au rig, Jazz Clean, 2026-11-03)
                 di = pl["dis"][sc]
+                midi_len = None
                 cmd = {"action": "preview", "seq": seq, "op": "render", "scene": sc,
-                       "di": di, "out": wav, "tail": 5.0, "chain": chain, "tree": True,
+                       "di": di, "out": wav, "tail": RENDER_TAIL_S, "chain": chain, "tree": True,
                        "settle": MIDI_CLONE_SETTLE_S if midi else CLONE_SETTLE_S, "_route": "preview"}
                 if midi:
                     # une référence MIDI se JOUE par l'instrument de la lane : ses événements, datés en secondes,
@@ -648,7 +685,7 @@ def _generate_locked(pid, seq, on_scene=None, in_key="1", ref=None, casting=None
                     dur, lines = midi_events(di, offset=MIDI_LEAD_IN)
                     with open(ev, "w", encoding="utf-8") as f:
                         f.write(f"len {dur:.6f}\n" + "\n".join(lines) + "\n")
-                    cmd["midi"] = ev
+                    cmd["midi"], midi_len = ev, dur
                 write_command(cmd)
                 got = _poll_scene(seq, sc, timeout=150)                # attend le WAV rendu (render ~45 s/scène)
                 pk = _peak_db(got) if got and os.path.isfile(got) else None
@@ -663,12 +700,31 @@ def _generate_locked(pid, seq, on_scene=None, in_key="1", ref=None, casting=None
                         os.remove(C.PREVIEW_FILE)
                     write_command(dict(cmd, settle=cmd["settle"] * 2))
                     got = _poll_scene(seq, sc, timeout=150)
-                if got and os.path.isfile(got):
+                    pk = _peak_db(got) if got and os.path.isfile(got) else None
+                # UN CLIP MUET OU TRONQUÉ N'EST PAS UNE DÉMO (Raph, 2026-12-14) : il partait chez golem.fm comme réussi
+                why = None
+                if not (got and os.path.isfile(got)):
+                    why = "no clip rendered (check on the rig)"
+                elif pk is not None and pk < SILENT_DB:
+                    why = f"silent render (peak {pk:.0f} dBFS)"
+                else:
+                    want, have = _want_seconds(di, midi_len, RENDER_TAIL_S), _clip_duration(got)
+                    if want and have and have < want - SHORT_S:
+                        why = f"short render: {have:.1f} s of {want:.1f} s — the audio engine could not keep up"
+                if why:
+                    log.warning(f"preview {pid} scène {sc} : {why}")
+                    failed[sc] = why
+                    if got:
+                        with __import__("contextlib").suppress(OSError):
+                            os.remove(got)
+                else:
+                    start = (MIDI_LEAD_IN - MIDI_KEEP_S) if midi else 0.0
+                    levels[sc] = _raw_loudness(got, start=start, max_s=max_s)
                     opus = os.path.join(out_dir, f"{sc}.opus")
                     if midi:
                         with __import__("contextlib").suppress(OSError):
                             os.remove(os.path.join(out_dir, f"{sc}.midi.txt"))
-                    if _encode_opus(got, opus, start=(MIDI_LEAD_IN - MIDI_KEEP_S) if midi else 0.0,
+                    if _encode_opus(got, opus, start=start,
                                     **({"max_s": max_s} if max_s else {})):
                         out_scenes[sc] = C.rel_posix(opus)
                         with __import__("contextlib").suppress(OSError):
@@ -706,8 +762,11 @@ def _generate_locked(pid, seq, on_scene=None, in_key="1", ref=None, casting=None
                     _restore_live()
 
         if not out_scenes:
-            _ST.update(phase="error", error="no clip rendered (check on the rig)"); return
-        _ST.update(phase="done", msg=f"demo generated ({len(out_scenes)} scene(s))", error=None)
+            _ST.update(phase="error", error="; ".join(f"scene {k}: {v}" for k, v in failed.items())
+                       or "no clip rendered (check on the rig)"); return
+        _ST.update(phase="done", msg=f"demo generated ({len(out_scenes)} scene(s))"
+                   + (f" · {len(failed)} failed: " + "; ".join(f"{k}: {v}" for k, v in failed.items()) if failed else ""),
+                   error=None)
     except Exception as e:
         _ST.update(phase="error", error=str(e))
 

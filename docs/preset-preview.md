@@ -48,6 +48,9 @@ from its draft, which gets the patch's tags; then the style, as below:
   `djent`, else `clean`; bass `djent`/`metal`/`punk`/`rock`/`math rock` → `pick`, else `finger`.
 
 A missing index entry or file → the generation ends in `phase: "error"` naming the missing reference.
+  A **silent** render (under −60 dBFS after one retry) or a **short** one (0.5 s under phrase + tail: the Golem Engine
+  renders in real time, so cycles it could not hold are missing from the file) is refused for that scene
+  (`status().failed`); the other scenes are kept. `status().levels` holds each scene's raw LUFS and peak (2026-12-14).
 
 ## 2. Generation (`preview.generate`)
 

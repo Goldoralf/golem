@@ -57,6 +57,7 @@ of a subsystem before changing it.
 - Linux: REAPER dies "Config parser already registered for: SlimmableContainer" when a capture module joins a NAM block → a plugin that embeds a library exports only its entry point → [plugins.md](plugins.md#linux-two-plugins-embedding-the-nam-core-share-one-registry)
 - Plugin state never seems to reload → LV2 ports override state; write state AND computed ports → [plugins.md](plugins.md#lv2-ports-belong-to-the-host-they-override-restored-state)
 - VST3 parameter written as 12 reads 60 → `TrackFX_SetParam` is normalized; target displayed value → [plugins.md](plugins.md#trackfx_setparam-is-normalized-01-on-the-nam-vst3)
+- One amp 8 dB too quiet, another 6 dB too loud → the NAM plugin already normalises its output; never trim by `loudness` again in the compile → [plugins.md](plugins.md#the-nam-plugin-already-normalises-its-output)
 - Same preset sounds different per OS, A2 capture plays dry → configure VST3 like LV2; read capture architecture → [plugins.md](plugins.md#same-plugin-family-different-sound-per-os)
 - "Installed" plugin crashes or stalls → test alone + stall test before offering; quarantine as data → [plugins.md](plugins.md#installed-is-not-validated-quarantine-is-data)
 - Echo with every delay off → IR file contains a late impulse; `check-irs.py` → [plugins.md](plugins.md#ir-files-can-contain-an-echo)

@@ -47,16 +47,15 @@ CORE_TYPES = ["amp", "amp-nam", "cab"]
 # cab par défaut si un ampli n'a pas de cab explicite (parité avec l'ancien compile).
 DEFAULT_CAB = "mesa-4x12-recto-ksm313"
 
-# ── normalisation de loudness des captures NAM (bug volume 2026-07-23) ──────
-# Les .nam portent metadata.loudness (loudness de sortie mesuré à l'entraînement) : de -11 à -28 dB
-# selon la capture dans la lib (~16 dB de variance !) -> certains presets hurlent et écrêtent le DAC.
-# Au compile, la sortie de CHAQUE bloc ampli est corrigée de (CIBLE - loudness) — la convention NAM
-# (le toggle « normalize » du plugin officiel vise -18). Le potard `output` de l'utilisateur reste
-# un offset PAR-DESSUS la sortie normalisée (paradigme QC). Pédales pedal-nam PAS normalisées :
-# un boost doit booster. Clamp à la plage du slider Output Lvl du plugin (±20).
-# Les captures d'OUTBOARD (preamp-nam, comp-nam — 2026-09-14) SONT normalisées, comme un ampli :
-# un préampli capturé n'est pas un boost, c'est un étage de gain complet (Neve 31102 « Pre 70 »
-# à −11 LUFS contre « Pre 30 » à −24) — sans ça, tourner le Capture dial fait sauter le niveau.
+# ── normalisation de loudness des captures NAM (bug volume 2026-07-23, corrigée 2026-12-14) ──────
+# Les .nam portent metadata.loudness (loudness de sortie mesurée à l'entraînement), très variable d'une capture à l'autre.
+# C'EST LE PLUGIN QUI RAMÈNE LA SORTIE À -18, pas la compile : le NAM LV2 (Golem Engine partout, REAPER sous Linux) ajoute
+# toujours (-18 - loudness) — mesuré, docs/audit-2026-10-01-parite-coeurs-os.md §3.2 — et le cœur VST3 de REAPER sous
+# Windows/macOS est posé en OutputMode « Normalized » (golem_rig.lua load_native_core). La compile l'ajoutait UNE SECONDE
+# FOIS dans `output` : 61 des 97 captures du rack étaient à plus de 3 dB du niveau voulu (JCM800 -8 dB, Jubilee -13 dB).
+# Reste UN cas pour la compile : l'OUTBOARD (preamp-nam, comp-nam) sous REAPER Windows/macOS, que golem_rig.lua charge
+# en sortie brute (load_windows_nam_block). Un préampli capturé n'est pas un boost, c'est un étage de gain complet.
+# NORMALIZED_TYPES = les blocs qui sortent normalisés, par l'un ou par l'autre (lu par plugin_capture).
 NORMALIZED_TYPES = ("amp", "amp-nam", "preamp-nam", "comp-nam")
 LOUD_TARGET = -18.0
 
@@ -83,9 +82,19 @@ def _nam_loudness(path):
         return None
 
 
-def _normalize_amp_outputs(blocks, comps):
+def _raw_output_types():
+    """Les blocs NAM que le plugin joue en sortie BRUTE ici : à la compile de les normaliser. Vide partout, sauf
+    l'outboard sous REAPER Windows/macOS."""
+    if COMPILE_TARGET not in ("win32", "darwin"):
+        return ()
+    from . import engine
+    return () if getattr(engine.get(), "id", None) == "ardour" else ("preamp-nam", "comp-nam")
+
+
+def _normalize_raw_outputs(blocks, comps):
+    types = _raw_output_types()
     for b in blocks:
-        if b.get("type") in NORMALIZED_TYPES and b.get("ref"):
+        if b.get("type") in types and b.get("ref"):
             path = _resolve(b.get("ref"), comps, b.get("model"))
             loud = _nam_loudness(path) if path else None
             if loud is None:
@@ -696,7 +705,7 @@ def compile_preset(preset: dict) -> str:
             from . import capture_module
             for captured in t["blocks"]:
                 capture_module.prepare(captured)
-            _normalize_amp_outputs(t["blocks"], comps)     # normalisation loudness (voir LOUD_TARGET)
+            _normalize_raw_outputs(t["blocks"], comps)     # loudness : seulement ce que le plugin laisse brut (LOUD_TARGET)
             _expand_pitch_correct(t["blocks"], sk)         # Key/Scale (tonalité du morceau) -> masque fat1 ou gfx-correct
             _expand_pitch_harmony(t["blocks"], sk)         # harmonie gfx-pitch : Key/Scale du morceau
             _fill_compile_defaults(t["blocks"])            # défauts du catalogue pour les blocs `defaults: compile`

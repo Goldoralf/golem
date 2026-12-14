@@ -147,49 +147,43 @@ def test_preset_minimal_produit_un_plan_coherent(rigc):
 
 
 # ── normalisation de loudness (le bug volume vécu) ───────────────────────────────────────────
-def test_loudness_normalisee_vers_la_cible(rigc):
-    """Capture à -11 dB, cible -18 : la sortie du bloc doit encaisser -7. Le potard `output`
-    de l'utilisateur (+3) reste un offset PAR-DESSUS la sortie normalisée -> -4."""
-    plan, _ = _compile(_preset([{"type": "amp-nam", "ref": "amp-clean"},
-                                {"type": "cab", "ref": "cab-412"}]))
-    amp = _main_blocks(plan)[0]
-    assert amp["params"]["output"] == pytest.approx(-7.0)
-    assert amp["params"]["_loud"] == pytest.approx(-11.0)      # traçabilité dans le rig.json
-
-    plan2, _ = _compile(_preset([{"type": "amp-nam", "ref": "amp-clean", "params": {"output": 3}},
-                                 {"type": "cab", "ref": "cab-412"}], pid="t2"))
-    assert _main_blocks(plan2)[0]["params"]["output"] == pytest.approx(-4.0)
+OUTBOARD = [{"type": "preamp-nam", "ref": "amp-clean"},
+            {"type": "comp-nam", "ref": "amp-clean", "params": {"output": 3}},
+            {"type": "pedal-nam", "ref": "amp-clean", "params": {"output": 3}},
+            {"type": "amp-nam", "ref": "amp-clean", "params": {"output": 2}}, {"type": "cab", "ref": "cab-412"}]
 
 
-def test_outboard_normalise_comme_un_ampli_la_pedale_non(rigc):
-    """Un préampli/compresseur CAPTURÉ (outboard, 2026-09-14) est un étage de gain complet : sa
-    sortie est ramenée à la cible comme celle d'un ampli (-11 -> -7 de trim). Une pédale capturée
-    ne l'est PAS : un boost doit booster."""
-    plan, _ = _compile(_preset([{"type": "preamp-nam", "ref": "amp-clean"},
-                                {"type": "comp-nam", "ref": "amp-clean", "params": {"output": 3}},
-                                {"type": "pedal-nam", "ref": "amp-clean", "params": {"output": 3}},
-                                {"type": "amp-nam", "ref": "amp-clean"}, {"type": "cab", "ref": "cab-412"}]))
-    pre, comp, ped = _main_blocks(plan)[:3]
-    assert pre["type"] == "preamp-nam" and pre["file"].endswith("amp-clean.nam")
-    assert pre["params"]["output"] == pytest.approx(-7.0)
-    assert comp["params"]["output"] == pytest.approx(-4.0)      # offset utilisateur par-dessus
-    assert ped["params"]["output"] == pytest.approx(3.0)        # pédale : pas touchée
+def _outputs(plan):
+    return [(b.get("params") or {}).get("output") or 0 for b in _main_blocks(plan)[:4]]
 
 
-def test_loudness_clampee_a_la_plage_du_slider(rigc):
-    """Capture très faible (-45) : le trim théorique (+27) dépasse le slider Output Lvl (±20)
-    du plugin -> clamp à +20, jamais une valeur que le plugin ne peut pas prendre."""
-    plan, _ = _compile(_preset([{"type": "amp-nam", "ref": "amp-hot"},
-                                {"type": "cab", "ref": "cab-412"}]))
-    assert _main_blocks(plan)[0]["params"]["output"] == pytest.approx(20.0)
+def test_la_compile_ne_normalise_pas_une_seconde_fois(rigc, monkeypatch):
+    """2026-12-14 : le NAM LV2 ramène LUI-MÊME la sortie à -18 ; la compile ajoutait le même trim dans `output` (une
+    capture à -11 sortait 7 dB trop bas). `output` est le potard du musicien, rien d'autre."""
+    monkeypatch.setattr(rigc, "COMPILE_TARGET", "linux")
+    plan, _ = _compile(_preset(OUTBOARD))
+    assert _outputs(plan) == pytest.approx([0, 3, 3, 2])
+    assert all("_loud" not in (b.get("params") or {}) for b in _main_blocks(plan))
 
 
-def test_loudness_absente_ne_touche_pas_la_sortie(rigc):
-    """Un .nam sans metadata.loudness (vieille capture) : on ne devine pas, on ne touche rien."""
-    plan, _ = _compile(_preset([{"type": "amp-nam", "ref": "amp-noloud", "params": {"output": 2}},
-                                {"type": "cab", "ref": "cab-412"}]))
-    pm = _main_blocks(plan)[0]["params"]
-    assert pm["output"] == 2 and "_loud" not in pm
+def test_seul_l_outboard_de_reaper_windows_et_mac_est_normalise_a_la_compile(rigc, monkeypatch):
+    """golem_rig.lua y charge preamp-nam et comp-nam en sortie BRUTE : sans la compile, un « Pre 70 » à -11 sauterait.
+    L'ampli (VST3 en « Normalized ») et la pédale (un boost doit booster) ne sont pas touchés ; le Golem Engine sous
+    Windows joue le LV2, qui normalise seul."""
+    from bridge import engine
+
+    class E:
+        id = "reaper"
+    monkeypatch.setattr(engine, "get", lambda *a: E)
+    blocks = [{"id": f"b{k}", "type": b["type"], "ref": b["ref"], "params": dict(b.get("params") or {})} for k, b in enumerate(OUTBOARD[:4])]
+    for target in ("win32", "darwin"):
+        monkeypatch.setattr(rigc, "COMPILE_TARGET", target)
+        got = [dict(b, params=dict(b["params"])) for b in blocks]
+        rigc._normalize_raw_outputs(got, rigc._components())
+        assert [b["params"].get("output") or 0 for b in got] == pytest.approx([-7, -4, 3, 2])
+        assert got[0]["params"]["_loud"] == pytest.approx(-11.0)
+    E.id = "ardour"
+    assert rigc._raw_output_types() == ()
 
 
 # ── cab par défaut / split des cabs ──────────────────────────────────────────────────────────

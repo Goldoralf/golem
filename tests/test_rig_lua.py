@@ -811,7 +811,7 @@ def test_la_compensation_du_baffle_suit_la_version_du_nam(tmp_path):
     lab = Lab(tmp_path)
     lab.run(cmd="noop")
     comp = lab.L.globals().nam_ir_comp_db_for
-    for v in ("0.8.0", "0.8.1", "0.9.0"):
+    for v in ("0.8.0", "0.8.1", "0.8.2", "0.9.0"):
         for sr in (44100, 48000, 96000):
             assert comp(v, sr) == 18
     assert comp("0.7.15", 48000) == 18 and comp("0.7.13", 48000) == 18

@@ -24,7 +24,7 @@ Windows, `~/Library/Application Support/REAPER` on macOS (`GOLEM_REAPER_RESOURCE
 |---|---|---|---|
 | Target | x86-64, apt: Ubuntu 24.04 (reference) and 26.04, Debian 13, Linux Mint 22 | Windows 10 (build ≥ 19041) / 11 x64 | Apple Silicon (arm64) |
 | Audio API | PipeWire / JACK / ALSA | ASIO (the card's **native** driver) | Core Audio |
-| Plugin formats the core uses | LV2 (NAM LV2, x42 convolver — both compiled by the rack) | VST3 (official NAM `NeuralAmpModeler` 0.7.13, or the golem build 0.8.1) | VST3 (same) |
+| Plugin formats the core uses | LV2 (NAM LV2, x42 convolver — both compiled by the rack) | VST3 (official NAM `NeuralAmpModeler` 0.7.13, or the golem build 0.8.2) | VST3 (same) |
 | REAPER hidden | Virtual X display (Xvfb, `provision/start.sh`) | Win32 window hiding (`provision/desktop_window.py`) | `open -j` + System Events |
 | Launcher | `golem` (`provision/golem`) | `python -m provision.desktop` | `python -m provision.desktop` |
 | Audio engines | REAPER, Golem Engine | REAPER, Golem Engine | REAPER only (`config/engines/ardour.json`: not on macOS) |
@@ -255,6 +255,15 @@ same surgery. Built by the same recipe in one run (48184457323, branch `golem-ma
 macOS runner changed; the Windows job builds the tag's source too), published as `nam-0.8.1-golem`. The Windows
 installer also replaces the DLL of the golem 0.8.0 build (its sha256 is added to `upgrades_sha256`); macOS replaces any
 golem build whose witness differs.
+
+**0.8.2 (CODED 2026-12-15, not measured on Windows or macOS).** Upstream fixes a CPU regression of A2 captures
+(Lite and Full), worst at small buffers: NeuralAmpModelerCore 0.6.1 → 0.6.2 makes an A2 reset allocation-free and
+copies less convolution history. The plugin source changes only `_ProcessInput` (the same input average, written
+without clearing the buffer first; a silent buffer when no input channel is connected) and the version number:
+same state, same parameters, so `nam_state_with_files` accepts "0.8.2" with the same surgery. Upstream publishes
+binaries again for this release; golem keeps its own build for one recipe across versions (branch
+`golem-mac-v0.8.2` = tag `v0.8.2` with only the macOS runner changed, run 49507255569), published as `nam-0.8.2-golem`.
+The Windows installer also replaces the DLL of the golem 0.8.1 build (its sha256 added to `upgrades_sha256`).
 
 **Measured on the Windows dev box (2026-12-10, 0.8.1 over the golem 0.7.15 build).** Offline renders in an isolated
 bench REAPER (`tools/check-native-nam.py`, a 440 Hz tone, a unit-impulse IR):

@@ -12,14 +12,15 @@
   "signer": "Cockos Incorporated"
  },
  "nam_golem": {
-  "_comment": "NeuralAmpModeler 0.8.1 bâti par golem depuis le tag amont (MIT, source inchangée) : depuis 0.7.14 les versions officielles ne publient aucun binaire, et 0.7.13 ne lit pas les captures A2. 0.8.1 = correctif amont (NeuralAmpModelerCore 0.6.1, préchauffage), seul le numéro de version change dans le plugin. Posé PAR-DESSUS le 0.7.13 officiel (dont l'installeur reste le propriétaire, désinstallation comprise) ou par-dessus un build golem plus ancien (upgrades_sha256 : les DLL 0.7.15 et 0.8.0). Run : https://github.com/Goldoralf/NeuralAmpModelerPlugin/actions/runs/48184457323. 0.7.15 mesuré le 2026-10-22 (A2.nam transforme le son, A1 identique) ; 0.8.x PAS ENCORE mesuré sur Windows.",
-  "version": "0.8.1",
-  "url": "https://github.com/Goldoralf/golem-binaries/releases/download/nam-0.8.1-golem/NeuralAmpModeler-v0.8.1-win.zip",
-  "sha256": "a2b5896b1692c62d47874d5f6bf270e0d286bd83e008225a199613a1d378e118",
+  "_comment": "NeuralAmpModeler 0.8.2 bâti par golem depuis le tag amont (MIT, source inchangée) : de 0.7.14 à 0.8.1 les versions officielles ne publiaient aucun binaire, et 0.7.13 ne lit pas les captures A2 ; golem garde sa recette pour la 0.8.2. 0.8.2 = correctif amont (NeuralAmpModelerCore 0.6.2 : régression CPU des captures A2), état et paramètres inchangés. Posé PAR-DESSUS le 0.7.13 officiel (dont l'installeur reste le propriétaire, désinstallation comprise) ou par-dessus un build golem plus ancien (upgrades_sha256 : les DLL 0.7.15, 0.8.0 et 0.8.1). Run : https://github.com/Goldoralf/NeuralAmpModelerPlugin/actions/runs/49507255569. 0.8.1 mesuré sur Windows le 2026-12-10 ; 0.8.2 PAS ENCORE mesuré.",
+  "version": "0.8.2",
+  "url": "https://github.com/Goldoralf/golem-binaries/releases/download/nam-0.8.2-golem/NeuralAmpModeler-v0.8.2-win.zip",
+  "sha256": "dc98635e38ff52e405a8bf8c9e3c9de46d038cd3aee1e19beac9c1a6be2354cf",
   "replaces_sha256": "8fc0ae87a7637e768af1da16c861ce73a2e5c8780591c7fd3e5c1cd02f01f7f8",
   "upgrades_sha256": [
    "1c0f9d91e6bc45452bb517beeaa0c9adc043594f735b05458e31626c3437ac57",
-   "1c0e6c1eec1b7c8bae2b802a932147c08371052d45eb61a8e36e4c0ba2b89d90"
+   "1c0e6c1eec1b7c8bae2b802a932147c08371052d45eb61a8e36e4c0ba2b89d90",
+   "a8e89d561a04409d047f320a31874dfd25da09731a3515519e611c785720162e"
   ]
  },
  "nam_vst3": {

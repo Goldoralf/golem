@@ -7548,6 +7548,8 @@ button.linkish{white-space:nowrap}
 .fac-intro{margin:0; font-size:12.5px}
 .fac-sec{border:1px solid var(--line); border-radius:10px; padding:10px 12px; display:flex; flex-direction:column; gap:6px}
 .fac-h{font-size:11px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; color:#8a94a3}
+/* rien à restaurer : titre et phrase sur une ligne (2026-12-18, la page tient en 1024×600 sur un golem neuf) */
+.fac-sec-line{flex-direction:row; align-items:baseline; justify-content:space-between; gap:10px}
 .fac-row{display:flex; align-items:center; gap:10px; padding:2px 0}
 .fac-row.off .fac-lb b{opacity:.55}
 .fac-lb{flex:1; display:flex; flex-direction:column}

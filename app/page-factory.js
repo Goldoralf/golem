@@ -35,6 +35,8 @@ function FactoryDemos() {
   const running = !!(b && b.running);
   useEffect(() => { if (!running) return; const t = setInterval(load, 3000); return () => clearInterval(t); }, [running]);
   if (!pt || !refs) return '';
+  // (2026-12-18) « They come with golem… » passe en infobulle, et Restore tient sur une ligne quand rien n'est supprimé :
+  // sur un golem neuf (captures à télécharger + démos) la colonne de droite débordait de 1024×600
   // LES DÉMOS D'USINE ARRIVENT AVEC golem (2026-11-28, le mainteneur : « pourquoi ce panneau ? ») : l'archive factory-demos est
   // téléchargée à l'installation et à chaque mise à jour (bridge/factory_demos.py). Ce qui manque, ce sont les patches
   // qu'AUCUNE DI de ce golem ne sait rendre — les voix : leurs phrases de référence ne sont pas enregistrées. Le bouton
@@ -52,8 +54,7 @@ function FactoryDemos() {
   const failed = ((b && b.items) || []).filter(i => i.status === 'failed');
   return html`<div class="fac-cap">
     <div class="fac-cap-hd"><b>Sound demos</b>
-      <span class=${cls('muted', !missing.length && 'ok')}>${have} of ${pt.length} factory patches can be heard ${!missing.length ? '✓' : ''}</span></div>
-    <p class="muted">They come with golem: downloaded at install and with every update.</p>
+      <span class=${cls('muted', !missing.length && 'ok')} title="They come with golem: downloaded at install and with every update.">${have} of ${pt.length} factory patches can be heard ${!missing.length ? '✓' : ''}</span></div>
     ${noRef.length ? html`<p class="muted" title=${noRef.map(x => x.name).join('\n')}>
       ${noRef.length} ${noRefRoles.join(' / ')} patch${noRef.length > 1 ? 'es have' : ' has'} no demo yet: no ${noRefRoles.join(' / ')} reference
       phrase is recorded, so nothing can play through ${noRef.length > 1 ? 'them' : 'it'}.</p>` : ''}
@@ -124,14 +125,14 @@ export function FactoryPanel() {
         <button class="mini" disabled=${!!busy} onClick=${() => reset([r.file])}>${arm === r.file ? 'Sure?' : 'Reset'}</button></span>`)}</div>
       ${edited.length > 1 ? html`<div><button class=${cls('mini', arm === '*' && 'danger')} disabled=${!!busy}
         onClick=${() => reset(null)}>${busy === 'reset' ? '⏳' : arm === '*' ? `Tap again: reset ${edited.length} items` : 'Reset all'}</button></div>` : ''}
-    </div></div>` : html`<div class="fac-col"><div class="fac-sec" data-doc="factory.restore">
+    </div></div>` : html`<div class="fac-col"><div class=${cls('fac-sec', !removed.length && 'fac-sec-line')} data-doc="factory.restore">
       <div class="fac-h">Restore factory content</div>
       ${removed.length ? html`
         <p class="muted fac-edited-why">You deleted ${removed.length} factory item${removed.length > 1 ? 's' : ''}. They do not come back by themselves — restore them here.</p>
         <div class="fac-removed">${removed.map(r => html`<span class="fac-chip" title=${r.id}><small class="muted">${esc(KIND_OF[r.kind] || r.kind)}</small> ${esc(r.name || r.id)}
           <button class="mini" disabled=${!!busy} onClick=${() => restore([r.file])}>Restore</button></span>`)}</div>
         ${removed.length > 1 ? html`<div><button class="mini" disabled=${!!busy} onClick=${() => restore(null)}>${busy ? '⏳' : 'Restore all'}</button></div>` : ''}`
-        : html`<p class="muted">Nothing deleted — the whole factory content is on this golem.</p>`}
+        : html`<span class="muted">Nothing deleted — all of it is here.</span>`}
     </div>
 
     <div class="fac-sec" data-doc="factory.sounds">

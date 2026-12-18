@@ -173,15 +173,18 @@ export function BankBar({ rig, presets, badges, trial }) {
   // permanent, pas un contrôle — sur scène, la hauteur appartient aux stomps. Le slot contextuel
   // de la topbar est justement libre sur /live. Le geste (appui long = en changer) le suit.
   useEffect(() => {
+    // LE COMPTEUR (2026-12-18) : position / total, comme Répète et Concert (live-pages.js) — « 13/19 » (morceaux / places du
+    // pédalier) se lisait comme une position ; le remplissage du pédalier passe dans l'infobulle
     // UN TAP, PLUS UN APPUI LONG (2026-10-08 : « comment je sélectionne simplement une bank ? je ne trouve pas ») :
     // l'appui long était le seul chemin vers « quelle setlist joue le pédalier », et rien ne le disait.
     setTopSlot(html`<button class="tb-setlist" data-doc="live.setlist" onClick=${() => setSlPick(true)}
-      title=${(banks && banks.kind === 'sounds' ? 'sound list « ' : 'setlist « ') + ((banks && banks.name) || '—') + ' » on the pedalboard and Live — tap to change'}>
+      title=${(banks && banks.kind === 'sounds' ? 'sound list « ' : 'setlist « ') + ((banks && banks.name) || '—') + ' » on the pedalboard and Live, '
+        + navOrder.length + ' of ' + ((banks && banks.capacity) || 19) + ' pedalboard slots — tap to change'}>
       <span class="tb-sl-ic">${banks && banks.kind === 'sounds' ? '⛓' : '▤'}</span><span class="tb-sl-txt"><span class="tb-sl-nm">${esc((banks && banks.name) || '—')}</span>
-      <small>${navOrder.length}/${(banks && banks.capacity) || 19}</small></span>
+      <small>${pos > 0 ? pos + '/' + navOrder.length : navOrder.length}</small></span>
     </button>`);
     return () => setTopSlot(null);
-  }, [banks, navOrder.length]);
+  }, [banks, navOrder.length, pos]);
 
   // CE QUI JOUE N'EST PAS DANS LA SETLIST DU PIED (2026-10-17 : un patch ouvert depuis le Designer s'affichait
   // « SETLIST — · 0/8 », et ◀ ▶ menaient aux presets d'une setlist qui ne le contient pas) : la barre dit ce qui joue —

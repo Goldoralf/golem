@@ -15,8 +15,8 @@ const verdict = db => db == null ? null
   : db > -3 ? { k: 'warn', t: 'Too hot — turn this input’s gain down, then send the tone again.' }
   : { k: 'ok', t: 'Good level.' };
 
-const Nums = ({ n, cur, onPick, label }) => html`<div class="lc-nums" role="group" aria-label=${label}>
-  ${Array.from({ length: n }, (_, i) => i + 1).map(k => html`<button class=${cls('lc-num', k === cur && 'on')}
+const Nums = ({ n, cur, onPick, label }) => html`<div class="latc-nums" role="group" aria-label=${label}>
+  ${Array.from({ length: n }, (_, i) => i + 1).map(k => html`<button class=${cls('latc-num', k === cur && 'on')}
     onClick=${() => onPick(k)}>${k}</button>`)}</div>`;
 
 export function LatencyCheck({ onClose, onSaved }) {
@@ -52,7 +52,7 @@ export function LatencyCheck({ onClose, onSaved }) {
     closing.current = true; await call('/api/latency-check/finish');
   };
 
-  if (!st) return html`<div class="lc-scrim"><div class="lc-panel"><p class="muted">Loading…</p></div></div>`;
+  if (!st) return html`<div class="latc-scrim"><div class="latc-panel"><p class="muted">Loading…</p></div></div>`;
   const ph = st.phase;
   const step = stepOf(ph);
   const nOut = Math.min(18, st.outputs || 2), nIn = Math.min(18, st.inputs || 2);
@@ -70,53 +70,53 @@ export function LatencyCheck({ onClose, onSaved }) {
   const says = st.backend === 'coreaudio' ? 'Core Audio says' : 'Driver says';
 
   const body = () => {
-    if (ph === 'stopping') return html`<div class="lc-wait">⏳ Stopping the sound and freeing the card…</div>`;
+    if (ph === 'stopping') return html`<div class="latc-wait">⏳ Stopping the sound and freeing the card…</div>`;
     if (ph === 'restarting' || (closing.current && ph === 'idle'))
-      return html`<div class="lc-wait">⏳ Bringing the sound back…</div>`;
+      return html`<div class="latc-wait">⏳ Bringing the sound back…</div>`;
     if (step === 'cable') return html`
-      <div class="lc-cols">
-        <div class="lc-col">
+      <div class="latc-cols">
+        <div class="latc-col">
           <h4>1 · Plug one cable</h4>
           <p>A jack cable from one <b>output</b> of the card to one of its <b>inputs</b>.</p>
-          <div class="lc-pick"><span>Output</span><${Nums} n=${nOut} cur=${out} onPick=${setOut} label="Output" /></div>
-          <div class="lc-pick"><span>Input</span><${Nums} n=${nIn} cur=${inp} onPick=${setInp} label="Input" /></div>
+          <div class="latc-pick"><span>Output</span><${Nums} n=${nOut} cur=${out} onPick=${setOut} label="Output" /></div>
+          <div class="latc-pick"><span>Input</span><${Nums} n=${nIn} cur=${inp} onPick=${setInp} label="Input" /></div>
         </div>
-        <div class="lc-col">
+        <div class="latc-col">
           <h4>2 · On the card</h4>
-          <ul class="lc-list">
+          <ul class="latc-list">
             <li><b>Direct monitor off</b> — otherwise the loop howls</li>
             <li>The input at <b>line</b> level: no INST, no 48V</li>
             <li>Its gain about halfway</li>
             <li>Headphones down: you will hear short clicks</li>
           </ul>
-          <p class="lc-note">The sound stops while golem measures (about a minute). It comes back when you press Done or close this screen — by itself after five minutes if you forget.</p>
+          <p class="latc-note">The sound stops while golem measures (about a minute). It comes back when you press Done or close this screen — by itself after five minutes if you forget.</p>
         </div>
       </div>`;
     if (step === 'level') return html`
       <p>Send a test tone on output <b>${out}</b> and look at what comes back on input <b>${inp}</b>.</p>
-      <div class="lc-meters">
+      <div class="latc-meters">
         ${(lv || Array.from({ length: nIn }, () => null)).slice(0, 18).map((db, i) => html`
-          <button class=${cls('lc-meter', i + 1 === inp && 'on')} onClick=${() => setInp(i + 1)} title=${'use input ' + (i + 1)}>
-            <span class="lc-bar"><i style=${'height:' + (db == null ? 0 : Math.max(0, Math.min(100, (db + 60) / 60 * 100))) + '%'}></i></span>
+          <button class=${cls('latc-meter', i + 1 === inp && 'on')} onClick=${() => setInp(i + 1)} title=${'use input ' + (i + 1)}>
+            <span class="latc-bar"><i style=${'height:' + (db == null ? 0 : Math.max(0, Math.min(100, (db + 60) / 60 * 100))) + '%'}></i></span>
             <b>${db == null ? '—' : db.toFixed(0)}</b><small>In ${i + 1}</small></button>`)}
       </div>
-      ${v ? html`<p class=${'lc-v ' + v.k}>${v.t}</p>` : html`<p class="muted">No tone sent yet.</p>`}
-      ${elsewhere && (!v || v.k === 'bad') ? html`<p class="lc-v warn">The tone comes back on input ${elsewhere.k}.
+      ${v ? html`<p class=${'latc-v ' + v.k}>${v.t}</p>` : html`<p class="muted">No tone sent yet.</p>`}
+      ${elsewhere && (!v || v.k === 'bad') ? html`<p class="latc-v warn">The tone comes back on input ${elsewhere.k}.
         <button class="mini" onClick=${() => setInp(elsewhere.k)}>Use input ${elsewhere.k}</button></p>` : ''}`;
     if (step === 'measure') return html`
       <p>Measuring each buffer setting: ten clicks each, about six seconds per setting.</p>
-      <div class="lc-prog"><i style=${'width:' + (prog[1] ? prog[0] / prog[1] * 100 : 0) + '%'}></i></div>
+      <div class="latc-prog"><i style=${'width:' + (prog[1] ? prog[0] / prog[1] * 100 : 0) + '%'}></i></div>
       <p class="muted">${prog[0]} / ${prog[1]} settings</p>`;
     return html`
-      <table class="lc-tbl">
+      <table class="latc-tbl">
         <tr><th>${asio ? 'Buffer' : 'Buffer × periods'}</th><th>Round trip</th><th>Buffers</th><th>Card</th>${asio ? html`<th>${says}</th>` : ''}</tr>
-        ${res.map(r => html`<tr class=${cls(r.error && 'lc-x')}>
+        ${res.map(r => html`<tr class=${cls(r.error && 'latc-x')}>
           <td>${asio ? r.period : `${r.period} × ${r.periods}`}</td>
           ${r.error ? html`<td colspan=${asio ? 4 : 3}>${r.error.startsWith('xrun') ? 'drops out' : esc(r.error)}</td>`
             : html`<td><b>${r.ms.toFixed(1)} ms</b>${r.clean ? '' : html` <small>uneven</small>`}</td><td>${r.buffer_ms.toFixed(1)}</td><td>${r.card_ms.toFixed(1)}</td>${asio ? html`<td>${r.declared_ms != null ? r.declared_ms.toFixed(1) : '—'}</td>` : ''}`}
         </tr>`)}
       </table>
-      <p class="lc-note">${st.saved ? 'Saved for this card: golem now shows the measured round trip. ' : 'Nothing saved. '}
+      <p class="latc-note">${st.saved ? 'Saved for this card: golem now shows the measured round trip. ' : 'Nothing saved. '}
         The card column is what no software sees: converters, USB, firmware.</p>`;
   };
 
@@ -136,16 +136,16 @@ export function LatencyCheck({ onClose, onSaved }) {
       <button class="primary" onClick=${finish}>Done — bring the sound back</button>`;
   };
 
-  return html`<div class="lc-scrim">
-    <div class="lc-panel">
-      <div class="lc-head">
+  return html`<div class="latc-scrim">
+    <div class="latc-panel">
+      <div class="latc-head">
         <b>Measure the latency</b><span class="muted">${esc(st.card_name || st.card || '')}</span>
-        <div class="lc-steps">${STEPS.map(([k, l], i) => html`<span class=${cls('lc-step', k === step && 'on')}>${i + 1} ${l}</span>`)}</div>
+        <div class="latc-steps">${STEPS.map(([k, l], i) => html`<span class=${cls('latc-step', k === step && 'on')}>${i + 1} ${l}</span>`)}</div>
       </div>
-      ${!st.available && step === 'cable' ? html`<p class="lc-v bad">${esc(st.why_not || 'Not available.')}</p>` : ''}
-      <div class="lc-body">${body()}</div>
-      ${message && !closing.current ? html`<p class="lc-v bad">${esc(message)}</p>` : ''}
-      <div class="lc-acts">${actions()}</div>
+      ${!st.available && step === 'cable' ? html`<p class="latc-v bad">${esc(st.why_not || 'Not available.')}</p>` : ''}
+      <div class="latc-body">${body()}</div>
+      ${message && !closing.current ? html`<p class="latc-v bad">${esc(message)}</p>` : ''}
+      <div class="latc-acts">${actions()}</div>
     </div>
   </div>`;
 }

@@ -117,10 +117,10 @@
       "foot": 6,
       "id": "ts",
       "label": "Ibanez TS9 Tube Screamer",
-      "model": "381617",
+      "model": 381611,
       "params": {
-       "input": 0,
-       "output": -1
+       "input": -6,
+       "output": 0
       },
       "ref": "36827",
       "type": "pedal-nam"
@@ -133,7 +133,7 @@
         {
          "id": "bogner",
          "label": "Bogner Ecstasy 101B",
-         "model": "398704",
+         "model": 398702,
          "params": {
           "input": 0,
           "output": 0
@@ -159,7 +159,7 @@
         {
          "id": "drri",
          "label": "Fender Deluxe Reverb 65",
-         "model": "383455",
+         "model": 383470,
          "params": {
           "input": -2,
           "output": 0
@@ -218,7 +218,7 @@
       "dly": true,
       "echo": true,
       "harm": false,
-      "ts": true,
+      "ts": false,
       "wah": false
      },
      "branches": {
@@ -235,8 +235,7 @@
       "chorus": false,
       "dly": true,
       "echo": false,
-      "harm": true,
-      "ts": true,
+      "ts": false,
       "wah": false
      },
      "branches": {
@@ -254,11 +253,10 @@
       "dly": true,
       "echo": true,
       "harm": false,
-      "ts": true,
       "wah": true
      },
      "branches": {
-      "lane-b": {
+      "lane-a": {
        "mute": true
       }
      },
@@ -320,7 +318,7 @@
     "dly": true,
     "echo": true,
     "harm": false,
-    "ts": true,
+    "ts": false,
     "wah": false
    },
    "branches": {
@@ -343,8 +341,7 @@
     "chorus": false,
     "dly": true,
     "echo": false,
-    "harm": true,
-    "ts": true,
+    "ts": false,
     "wah": false
    },
    "branches": {
@@ -368,11 +365,10 @@
     "dly": true,
     "echo": true,
     "harm": false,
-    "ts": true,
     "wah": true
    },
    "branches": {
-    "lane-b": {
+    "lane-a": {
      "mute": true
     }
    },
@@ -517,10 +513,10 @@
     "foot": 6,
     "id": "ts",
     "label": "Ibanez TS9 Tube Screamer",
-    "model": "381617",
+    "model": 381611,
     "params": {
-     "input": 0,
-     "output": -1
+     "input": -6,
+     "output": 0
     },
     "ref": "36827",
     "type": "pedal-nam"
@@ -533,7 +529,7 @@
       {
        "id": "bogner",
        "label": "Bogner Ecstasy 101B",
-       "model": "398704",
+       "model": 398702,
        "params": {
         "input": 0,
         "output": 0
@@ -559,7 +555,7 @@
       {
        "id": "drri",
        "label": "Fender Deluxe Reverb 65",
-       "model": "383455",
+       "model": 383470,
        "params": {
         "input": -2,
         "output": 0
@@ -579,12 +575,12 @@
   {
    "type": "pedal-nam",
    "ref": "36827",
-   "model": "381617"
+   "model": 381611
   },
   {
    "type": "amp-nam",
    "ref": "6510",
-   "model": "398704"
+   "model": 398702
   },
   {
    "type": "cab",
@@ -594,7 +590,7 @@
   {
    "type": "amp",
    "ref": "51649",
-   "model": "383455"
+   "model": 383470
   }
  ],
  "origin": "factory",
@@ -625,11 +621,11 @@
  },
  "deps": [
   {
-   "sha256": "c08f924499ae385a9f754da811e0a7a2b9bbadda337ed76e9d28fb3f3d19e242",
+   "sha256": "12ee51bc7bf741a7103eca0157c461389994963c1fb4bdeb36de0dfe942d9656",
    "uid": "t3k:36827",
    "kind": "pedal",
-   "bytes": 299229,
-   "name": "Ibanez TS9 Tube Screamer Drive 2 Tone 7 Level 10",
+   "bytes": 298555,
+   "name": "Ibanez TS9 Tube Screamer Drive 7 Tone 7 Level 7",
    "source": "t3k",
    "amp": "Ibanez TS9 Tube Screamer",
    "arch": "2",
@@ -638,11 +634,11 @@
    "url": "https://www.tone3000.com/tones/ibanez-ts9-tube-screamer-36827"
   },
   {
-   "sha256": "9109eef57d432f9721ebd935ca137533dd3c4a4c57ecb79eb10c9ed6e80accbc",
+   "sha256": "e16c79fa8782d305ffdd7d32e73813c74f61c169f37c13528ffcd56b2cd33f73",
    "uid": "t3k:6510",
    "kind": "amp",
-   "bytes": 296283,
-   "name": "Bogner Ecstasy 101B Blue Channel Boosted",
+   "bytes": 294863,
+   "name": "Bogner Ecstasy 101B Red Channel Boosted",
    "source": "t3k",
    "amp": "2003 Bogner Ecstasy 101B",
    "arch": "2",
@@ -663,11 +659,11 @@
    "url": "https://www.tone3000.com/tones/45023"
   },
   {
-   "sha256": "aaa6b958ebc2af1a2b745a9d2233edfa9f42d60e1f83d33696f4aae0e4d4b473",
+   "sha256": "96356f35cb734c77618a1812990a92b933af44b723b780dbf293827387def8f6",
    "uid": "t3k:51649",
    "kind": "amp-cab",
-   "bytes": 295859,
-   "name": "Fender DRRI | Clean | SM57 + Royer R-121 (No Room) | Full Rig",
+   "bytes": 295413,
+   "name": "NEW VERSION | Fender DRRI | Clean | Room Only | Full Rig",
    "source": "t3k",
    "amp": "Fender Deluxe Reverb 65 Reissue",
    "arch": "2",
@@ -699,5 +695,5 @@
    "creator": "user"
   }
  ],
- "deps_sig": "{\"anims\": {\"10\": \"wave\", \"6\": \"glitch\", \"7\": \"vortex\", \"8\": \"rain\", \"9\": \"vu\", \"A\": \"snow\", \"B\": \"pulse\", \"C\": \"fire\", \"D\": \"scanner\", \"E\": \"sheen\"}, \"backing\": null, \"bpm\": 132, \"chain\": {\"post\": [{\"foot\": 8, \"id\": \"wah\", \"params\": {\"mode\": \"manual\", \"wah\": 0.5}, \"type\": \"wah\"}, {\"foot\": 7, \"id\": \"harm\", \"params\": {\"engine\": \"Poly\", \"harmony\": \"Scale\", \"key\": \"E\", \"mix\": 35, \"scale\": \"Major\", \"shift\": 4}, \"type\": \"pitch\"}, {\"id\": \"eq\", \"params\": {\"highs\": -2, \"lowcut\": 90, \"midfreq\": 900, \"midgain\": 2}, \"type\": \"eq\"}, {\"id\": \"dly\", \"params\": {\"feedback\": 30, \"mix\": 16, \"model\": \"Digital\", \"time\": \"1/8•\"}, \"type\": \"delay\"}, {\"id\": \"echo\", \"params\": {\"feedback\": 35, \"mix\": 10, \"model\": \"Tape\", \"time\": \"1/4\"}, \"type\": \"delay\"}, {\"id\": \"verb\", \"params\": {\"algo\": \"Plate\", \"decay\": 2.6, \"hicut\": 7000, \"mix\": 20, \"size\": 34}, \"type\": \"reverb\"}], \"pre\": [{\"id\": \"gate\", \"params\": {\"release\": 120, \"thresh\": -56}, \"type\": \"gate\"}, {\"id\": \"comp\", \"params\": {\"attack\": 30, \"character\": \"Clean\", \"makeup\": 3, \"ratio\": 2.5, \"thresh\": -26}, \"type\": \"comp\"}, {\"id\": \"chorus\", \"params\": {\"depth\": 4, \"mix\": 0.3, \"mode\": \"Dimension 1\", \"profile\": \"Guitar Clean\", \"rate\": 0.6}, \"type\": \"chorus\"}, {\"foot\": 6, \"id\": \"ts\", \"label\": \"Ibanez TS9 Tube Screamer\", \"model\": \"381617\", \"params\": {\"input\": 0, \"output\": -1}, \"ref\": \"36827\", \"type\": \"pedal-nam\"}], \"split\": {\"branches\": [{\"blocks\": [{\"id\": \"bogner\", \"label\": \"Bogner Ecstasy 101B\", \"model\": \"398704\", \"params\": {\"input\": 0, \"output\": 0}, \"ref\": \"6510\", \"type\": \"amp-nam\"}, {\"id\": \"v30\", \"label\": \"Mesa 4x12 Vintage 30\", \"model\": \"239394\", \"params\": {\"level\": 0}, \"ref\": \"45023\", \"type\": \"cab\"}], \"id\": \"lane-a\"}, {\"blocks\": [{\"id\": \"drri\", \"label\": \"Fender Deluxe Reverb 65\", \"model\": \"383455\", \"params\": {\"input\": -2, \"output\": 0}, \"ref\": \"51649\", \"type\": \"amp\"}], \"id\": \"lane-b\"}], \"gain\": -3, \"mode\": \"merge\"}}, \"colors\": {\"10\": \"#0081a7\", \"6\": \"#0081a7\", \"7\": \"#0081a7\", \"8\": \"#0081a7\", \"9\": \"#0081a7\", \"A\": \"#0081a7\", \"B\": \"#0081a7\", \"C\": \"#0081a7\", \"D\": \"#0081a7\", \"E\": \"#0081a7\"}, \"config\": {\"gen\": {\"blocks\": [{\"foot\": 10, \"id\": \"drums\", \"params\": {\"fills\": [], \"kit\": \"drums-black-pearl\", \"patterns\": [\"library/grooves/golem-rock-solo.mid\"]}, \"type\": \"drums\"}], \"out\": \"1-2\"}, \"rec\": {\"blocks\": [{\"foot\": 9, \"id\": \"compo-global\", \"type\": \"compo\"}]}}, \"lanes\": [{\"chain\": {\"post\": [{\"foot\": 8, \"id\": \"wah\", \"params\": {\"mode\": \"manual\", \"wah\": 0.5}, \"type\": \"wah\"}, {\"foot\": 7, \"id\": \"harm\", \"params\": {\"engine\": \"Poly\", \"harmony\": \"Scale\", \"key\": \"E\", \"mix\": 35, \"scale\": \"Major\", \"shift\": 4}, \"type\": \"pitch\"}, {\"id\": \"eq\", \"params\": {\"highs\": -2, \"lowcut\": 90, \"midfreq\": 900, \"midgain\": 2}, \"type\": \"eq\"}, {\"id\": \"dly\", \"params\": {\"feedback\": 30, \"mix\": 16, \"model\": \"Digital\", \"time\": \"1/8•\"}, \"type\": \"delay\"}, {\"id\": \"echo\", \"params\": {\"feedback\": 35, \"mix\": 10, \"model\": \"Tape\", \"time\": \"1/4\"}, \"type\": \"delay\"}, {\"id\": \"verb\", \"params\": {\"algo\": \"Plate\", \"decay\": 2.6, \"hicut\": 7000, \"mix\": 20, \"size\": 34}, \"type\": \"reverb\"}], \"pre\": [{\"id\": \"gate\", \"params\": {\"release\": 120, \"thresh\": -56}, \"type\": \"gate\"}, {\"id\": \"comp\", \"params\": {\"attack\": 30, \"character\": \"Clean\", \"makeup\": 3, \"ratio\": 2.5, \"thresh\": -26}, \"type\": \"comp\"}, {\"id\": \"chorus\", \"params\": {\"depth\": 4, \"mix\": 0.3, \"mode\": \"Dimension 1\", \"profile\": \"Guitar Clean\", \"rate\": 0.6}, \"type\": \"chorus\"}, {\"foot\": 6, \"id\": \"ts\", \"label\": \"Ibanez TS9 Tube Screamer\", \"model\": \"381617\", \"params\": {\"input\": 0, \"output\": -1}, \"ref\": \"36827\", \"type\": \"pedal-nam\"}], \"split\": {\"branches\": [{\"blocks\": [{\"id\": \"bogner\", \"label\": \"Bogner Ecstasy 101B\", \"model\": \"398704\", \"params\": {\"input\": 0, \"output\": 0}, \"ref\": \"6510\", \"type\": \"amp-nam\"}, {\"id\": \"v30\", \"label\": \"Mesa 4x12 Vintage 30\", \"model\": \"239394\", \"params\": {\"level\": 0}, \"ref\": \"45023\", \"type\": \"cab\"}], \"id\": \"lane-a\"}, {\"blocks\": [{\"id\": \"drri\", \"label\": \"Fender Deluxe Reverb 65\", \"model\": \"383455\", \"params\": {\"input\": -2, \"output\": 0}, \"ref\": \"51649\", \"type\": \"amp\"}], \"id\": \"lane-b\"}], \"gain\": -3, \"mode\": \"merge\"}}, \"id\": \"guitar-1\", \"midi\": false, \"name\": \"Hero Lead\", \"role\": \"guitar\", \"states\": [{\"blocks\": {\"chorus\": true, \"comp\": true, \"echo\": true, \"harm\": false, \"ts\": false, \"wah\": false}, \"branches\": {\"lane-a\": {\"mute\": true}}, \"id\": \"st-guitar-1-A\", \"name\": \"Clean Arp\", \"params\": {}}, {\"blocks\": {\"chorus\": false, \"dly\": false, \"echo\": false, \"harm\": false, \"ts\": false, \"wah\": false}, \"branches\": {\"lane-b\": {\"mute\": true}}, \"id\": \"st-guitar-1-B\", \"name\": \"Rhythm Drive\", \"params\": {}}, {\"blocks\": {\"chorus\": false, \"dly\": true, \"echo\": true, \"harm\": false, \"ts\": true, \"wah\": false}, \"branches\": {\"lane-b\": {\"mute\": true}}, \"id\": \"st-guitar-1-C\", \"name\": \"Hero Lead\", \"params\": {}}, {\"blocks\": {\"chorus\": false, \"dly\": true, \"echo\": false, \"harm\": true, \"ts\": true, \"wah\": false}, \"branches\": {\"lane-b\": {\"mute\": true}}, \"id\": \"st-guitar-1-D\", \"name\": \"Harmony Lead\", \"params\": {}}, {\"blocks\": {\"chorus\": false, \"dly\": true, \"echo\": true, \"harm\": false, \"ts\": true, \"wah\": true}, \"branches\": {\"lane-b\": {\"mute\": true}}, \"id\": \"st-guitar-1-E\", \"name\": \"Vocal Wah\", \"params\": {}}]}], \"role\": \"guitar\", \"scenes\": [{\"blocks\": {\"chorus\": true, \"comp\": true, \"echo\": true, \"harm\": false, \"ts\": false, \"wah\": false}, \"branches\": {\"lane-a\": {\"mute\": true}}, \"id\": \"A\", \"lanes\": {\"guitar-1\": {\"state\": \"st-guitar-1-A\"}}, \"name\": \"Clean Arp\"}, {\"blocks\": {\"chorus\": false, \"dly\": false, \"echo\": false, \"harm\": false, \"ts\": false, \"wah\": false}, \"branches\": {\"lane-b\": {\"mute\": true}}, \"id\": \"B\", \"lanes\": {\"guitar-1\": {\"state\": \"st-guitar-1-B\"}}, \"name\": \"Rhythm Drive\"}, {\"blocks\": {\"chorus\": false, \"dly\": true, \"echo\": true, \"harm\": false, \"ts\": true, \"wah\": false}, \"branches\": {\"lane-b\": {\"mute\": true}}, \"id\": \"C\", \"lanes\": {\"guitar-1\": {\"level\": 3, \"state\": \"st-guitar-1-C\"}}, \"level\": 3, \"name\": \"Hero Lead\"}, {\"blocks\": {\"chorus\": false, \"dly\": true, \"echo\": false, \"harm\": true, \"ts\": true, \"wah\": false}, \"branches\": {\"lane-b\": {\"mute\": true}}, \"id\": \"D\", \"lanes\": {\"guitar-1\": {\"level\": 3, \"state\": \"st-guitar-1-D\"}}, \"level\": 3, \"name\": \"Harmony Lead\"}, {\"blocks\": {\"chorus\": false, \"dly\": true, \"echo\": true, \"harm\": false, \"ts\": true, \"wah\": true}, \"branches\": {\"lane-b\": {\"mute\": true}}, \"id\": \"E\", \"lanes\": {\"guitar-1\": {\"level\": 3, \"state\": \"st-guitar-1-E\"}}, \"level\": 3, \"name\": \"Vocal Wah\"}]}"
+ "deps_sig": "{\"anims\": {\"10\": \"wave\", \"6\": \"glitch\", \"7\": \"vortex\", \"8\": \"rain\", \"9\": \"vu\", \"A\": \"snow\", \"B\": \"pulse\", \"C\": \"fire\", \"D\": \"scanner\", \"E\": \"sheen\"}, \"backing\": null, \"bpm\": 132, \"chain\": {\"post\": [{\"foot\": 8, \"id\": \"wah\", \"params\": {\"mode\": \"manual\", \"wah\": 0.5}, \"type\": \"wah\"}, {\"foot\": 7, \"id\": \"harm\", \"params\": {\"engine\": \"Poly\", \"harmony\": \"Scale\", \"key\": \"E\", \"mix\": 35, \"scale\": \"Major\", \"shift\": 4}, \"type\": \"pitch\"}, {\"id\": \"eq\", \"params\": {\"highs\": -2, \"lowcut\": 90, \"midfreq\": 900, \"midgain\": 2}, \"type\": \"eq\"}, {\"id\": \"dly\", \"params\": {\"feedback\": 30, \"mix\": 16, \"model\": \"Digital\", \"time\": \"1/8•\"}, \"type\": \"delay\"}, {\"id\": \"echo\", \"params\": {\"feedback\": 35, \"mix\": 10, \"model\": \"Tape\", \"time\": \"1/4\"}, \"type\": \"delay\"}, {\"id\": \"verb\", \"params\": {\"algo\": \"Plate\", \"decay\": 2.6, \"hicut\": 7000, \"mix\": 20, \"size\": 34}, \"type\": \"reverb\"}], \"pre\": [{\"id\": \"gate\", \"params\": {\"release\": 120, \"thresh\": -56}, \"type\": \"gate\"}, {\"id\": \"comp\", \"params\": {\"attack\": 30, \"character\": \"Clean\", \"makeup\": 3, \"ratio\": 2.5, \"thresh\": -26}, \"type\": \"comp\"}, {\"id\": \"chorus\", \"params\": {\"depth\": 4, \"mix\": 0.3, \"mode\": \"Dimension 1\", \"profile\": \"Guitar Clean\", \"rate\": 0.6}, \"type\": \"chorus\"}, {\"foot\": 6, \"id\": \"ts\", \"label\": \"Ibanez TS9 Tube Screamer\", \"model\": 381611, \"params\": {\"input\": -6, \"output\": 0}, \"ref\": \"36827\", \"type\": \"pedal-nam\"}], \"split\": {\"branches\": [{\"blocks\": [{\"id\": \"bogner\", \"label\": \"Bogner Ecstasy 101B\", \"model\": 398702, \"params\": {\"input\": 0, \"output\": 0}, \"ref\": \"6510\", \"type\": \"amp-nam\"}, {\"id\": \"v30\", \"label\": \"Mesa 4x12 Vintage 30\", \"model\": \"239394\", \"params\": {\"level\": 0}, \"ref\": \"45023\", \"type\": \"cab\"}], \"id\": \"lane-a\"}, {\"blocks\": [{\"id\": \"drri\", \"label\": \"Fender Deluxe Reverb 65\", \"model\": 383470, \"params\": {\"input\": -2, \"output\": 0}, \"ref\": \"51649\", \"type\": \"amp\"}], \"id\": \"lane-b\"}], \"gain\": -3, \"mode\": \"merge\"}}, \"colors\": {\"10\": \"#0081a7\", \"6\": \"#0081a7\", \"7\": \"#0081a7\", \"8\": \"#0081a7\", \"9\": \"#0081a7\", \"A\": \"#0081a7\", \"B\": \"#0081a7\", \"C\": \"#0081a7\", \"D\": \"#0081a7\", \"E\": \"#0081a7\"}, \"config\": {\"gen\": {\"blocks\": [{\"foot\": 10, \"id\": \"drums\", \"params\": {\"fills\": [], \"kit\": \"drums-black-pearl\", \"patterns\": [\"library/grooves/golem-rock-solo.mid\"]}, \"type\": \"drums\"}], \"out\": \"1-2\"}, \"rec\": {\"blocks\": [{\"foot\": 9, \"id\": \"compo-global\", \"type\": \"compo\"}]}}, \"lanes\": [{\"chain\": {\"post\": [{\"foot\": 8, \"id\": \"wah\", \"params\": {\"mode\": \"manual\", \"wah\": 0.5}, \"type\": \"wah\"}, {\"foot\": 7, \"id\": \"harm\", \"params\": {\"engine\": \"Poly\", \"harmony\": \"Scale\", \"key\": \"E\", \"mix\": 35, \"scale\": \"Major\", \"shift\": 4}, \"type\": \"pitch\"}, {\"id\": \"eq\", \"params\": {\"highs\": -2, \"lowcut\": 90, \"midfreq\": 900, \"midgain\": 2}, \"type\": \"eq\"}, {\"id\": \"dly\", \"params\": {\"feedback\": 30, \"mix\": 16, \"model\": \"Digital\", \"time\": \"1/8•\"}, \"type\": \"delay\"}, {\"id\": \"echo\", \"params\": {\"feedback\": 35, \"mix\": 10, \"model\": \"Tape\", \"time\": \"1/4\"}, \"type\": \"delay\"}, {\"id\": \"verb\", \"params\": {\"algo\": \"Plate\", \"decay\": 2.6, \"hicut\": 7000, \"mix\": 20, \"size\": 34}, \"type\": \"reverb\"}], \"pre\": [{\"id\": \"gate\", \"params\": {\"release\": 120, \"thresh\": -56}, \"type\": \"gate\"}, {\"id\": \"comp\", \"params\": {\"attack\": 30, \"character\": \"Clean\", \"makeup\": 3, \"ratio\": 2.5, \"thresh\": -26}, \"type\": \"comp\"}, {\"id\": \"chorus\", \"params\": {\"depth\": 4, \"mix\": 0.3, \"mode\": \"Dimension 1\", \"profile\": \"Guitar Clean\", \"rate\": 0.6}, \"type\": \"chorus\"}, {\"foot\": 6, \"id\": \"ts\", \"label\": \"Ibanez TS9 Tube Screamer\", \"model\": 381611, \"params\": {\"input\": -6, \"output\": 0}, \"ref\": \"36827\", \"type\": \"pedal-nam\"}], \"split\": {\"branches\": [{\"blocks\": [{\"id\": \"bogner\", \"label\": \"Bogner Ecstasy 101B\", \"model\": 398702, \"params\": {\"input\": 0, \"output\": 0}, \"ref\": \"6510\", \"type\": \"amp-nam\"}, {\"id\": \"v30\", \"label\": \"Mesa 4x12 Vintage 30\", \"model\": \"239394\", \"params\": {\"level\": 0}, \"ref\": \"45023\", \"type\": \"cab\"}], \"id\": \"lane-a\"}, {\"blocks\": [{\"id\": \"drri\", \"label\": \"Fender Deluxe Reverb 65\", \"model\": 383470, \"params\": {\"input\": -2, \"output\": 0}, \"ref\": \"51649\", \"type\": \"amp\"}], \"id\": \"lane-b\"}], \"gain\": -3, \"mode\": \"merge\"}}, \"id\": \"guitar-1\", \"midi\": false, \"name\": \"Hero Lead\", \"role\": \"guitar\", \"states\": [{\"blocks\": {\"chorus\": true, \"comp\": true, \"echo\": true, \"harm\": false, \"ts\": false, \"wah\": false}, \"branches\": {\"lane-a\": {\"mute\": true}}, \"id\": \"st-guitar-1-A\", \"name\": \"Clean Arp\", \"params\": {}}, {\"blocks\": {\"chorus\": false, \"dly\": false, \"echo\": false, \"harm\": false, \"ts\": false, \"wah\": false}, \"branches\": {\"lane-b\": {\"mute\": true}}, \"id\": \"st-guitar-1-B\", \"name\": \"Rhythm Drive\", \"params\": {}}, {\"blocks\": {\"chorus\": false, \"dly\": true, \"echo\": true, \"harm\": false, \"ts\": false, \"wah\": false}, \"branches\": {\"lane-b\": {\"mute\": true}}, \"id\": \"st-guitar-1-C\", \"name\": \"Hero Lead\", \"params\": {}}, {\"blocks\": {\"chorus\": false, \"dly\": true, \"echo\": false, \"ts\": false, \"wah\": false}, \"branches\": {\"lane-b\": {\"mute\": true}}, \"id\": \"st-guitar-1-D\", \"name\": \"Harmony Lead\", \"params\": {}}, {\"blocks\": {\"chorus\": false, \"dly\": true, \"echo\": true, \"harm\": false, \"wah\": true}, \"branches\": {\"lane-a\": {\"mute\": true}}, \"id\": \"st-guitar-1-E\", \"name\": \"Vocal Wah\", \"params\": {}}]}], \"role\": \"guitar\", \"scenes\": [{\"blocks\": {\"chorus\": true, \"comp\": true, \"echo\": true, \"harm\": false, \"ts\": false, \"wah\": false}, \"branches\": {\"lane-a\": {\"mute\": true}}, \"id\": \"A\", \"lanes\": {\"guitar-1\": {\"state\": \"st-guitar-1-A\"}}, \"name\": \"Clean Arp\"}, {\"blocks\": {\"chorus\": false, \"dly\": false, \"echo\": false, \"harm\": false, \"ts\": false, \"wah\": false}, \"branches\": {\"lane-b\": {\"mute\": true}}, \"id\": \"B\", \"lanes\": {\"guitar-1\": {\"state\": \"st-guitar-1-B\"}}, \"name\": \"Rhythm Drive\"}, {\"blocks\": {\"chorus\": false, \"dly\": true, \"echo\": true, \"harm\": false, \"ts\": false, \"wah\": false}, \"branches\": {\"lane-b\": {\"mute\": true}}, \"id\": \"C\", \"lanes\": {\"guitar-1\": {\"level\": 3, \"state\": \"st-guitar-1-C\"}}, \"level\": 3, \"name\": \"Hero Lead\"}, {\"blocks\": {\"chorus\": false, \"dly\": true, \"echo\": false, \"ts\": false, \"wah\": false}, \"branches\": {\"lane-b\": {\"mute\": true}}, \"id\": \"D\", \"lanes\": {\"guitar-1\": {\"level\": 3, \"state\": \"st-guitar-1-D\"}}, \"level\": 3, \"name\": \"Harmony Lead\"}, {\"blocks\": {\"chorus\": false, \"dly\": true, \"echo\": true, \"harm\": false, \"wah\": true}, \"branches\": {\"lane-a\": {\"mute\": true}}, \"id\": \"E\", \"lanes\": {\"guitar-1\": {\"level\": 3, \"state\": \"st-guitar-1-E\"}}, \"level\": 3, \"name\": \"Vocal Wah\"}]}"
 }

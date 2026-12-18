@@ -220,7 +220,6 @@
       "chorus": false,
       "dly": false,
       "phaser-js-37nf": false,
-      "radio-b58p": false,
       "sustainer-faku": false
      },
      "params": {},
@@ -248,11 +247,10 @@
      "id": "st-guitar-1-C",
      "name": "Solo",
      "blocks": {
-      "chorus": false,
+      "chorus": true,
       "dly": true,
       "phaser-js-37nf": false,
-      "radio-b58p": false,
-      "sustainer-faku": false
+      "radio-b58p": false
      },
      "params": {},
      "branches": {}
@@ -261,10 +259,8 @@
      "id": "st-guitar-1-D",
      "name": "Ballad",
      "blocks": {
-      "chorus": true,
+      "chorus": false,
       "dly": true,
-      "phaser-js-37nf": false,
-      "radio-b58p": false,
       "sustainer-faku": false
      },
      "params": {
@@ -873,11 +869,10 @@
    "id": "B",
    "name": "Guitar Solo",
    "blocks": {
-    "chorus": false,
+    "chorus": true,
     "dly": true,
     "phaser-js-37nf": false,
     "radio-b58p": false,
-    "sustainer-faku": false,
     "hall": false,
     "tape": true,
     "dly-2": false
@@ -928,7 +923,6 @@
     "chorus": false,
     "dly": false,
     "phaser-js-37nf": false,
-    "radio-b58p": false,
     "sustainer-faku": false,
     "hall": false,
     "tape": false,
@@ -980,10 +974,8 @@
    "id": "D",
    "name": "Ballad",
    "blocks": {
-    "chorus": true,
+    "chorus": false,
     "dly": true,
-    "phaser-js-37nf": false,
-    "radio-b58p": false,
     "sustainer-faku": false,
     "hall": true,
     "tape": false,
@@ -1052,7 +1044,6 @@
     "chorus": false,
     "dly": false,
     "phaser-js-37nf": false,
-    "radio-b58p": false,
     "sustainer-faku": false,
     "hall": false,
     "tape": true,
@@ -1156,8 +1147,7 @@
       "usb": false,
       "rec_mode": "tracks_di",
       "mix": true,
-      "count_in": 0,
-      "transcribe": "manual"
+      "count_in": 0
      },
      "foot": 9
     },
@@ -1174,8 +1164,7 @@
      "id": "compo-global",
      "type": "compo",
      "params": {
-      "keep_s": 30,
-      "transcribe": true
+      "keep_s": 30
      }
     }
    ]

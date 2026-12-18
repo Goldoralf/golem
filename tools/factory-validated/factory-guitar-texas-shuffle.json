@@ -230,7 +230,7 @@
   {
    "blocks": {
     "dly": true,
-    "vibratone": false
+    "ts": false
    },
    "branches": {
     "lane-a": {
@@ -347,7 +347,7 @@
   {
    "blocks": {
     "dly": true,
-    "vibratone": false
+    "ts": false
    },
    "branches": {
     "lane-a": {

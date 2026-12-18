@@ -361,7 +361,6 @@
     "dly": true,
     "emet-afi4": false,
     "met": false,
-    "shem-w8sy": false,
     "ts": false
    },
    "branches": {
@@ -401,12 +400,12 @@
   {
    "blocks": {
     "chorus": false,
-    "comp": false,
+    "comp": true,
     "dly": false,
-    "emet-afi4": false,
-    "met": false,
+    "met": true,
     "shim": false,
-    "ts": true
+    "ts": false,
+    "verb": false
    },
    "branches": {
     "lane-b": {
@@ -478,7 +477,6 @@
     "dly": true,
     "emet-afi4": false,
     "met": false,
-    "shem-w8sy": false,
     "ts": false
    },
    "branches": {
@@ -510,12 +508,12 @@
   {
    "blocks": {
     "chorus": false,
-    "comp": false,
+    "comp": true,
     "dly": false,
-    "emet-afi4": false,
-    "met": false,
+    "met": true,
     "shim": false,
-    "ts": true
+    "ts": false,
+    "verb": false
    },
    "branches": {
     "lane-b": {

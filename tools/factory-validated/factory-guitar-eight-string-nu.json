@@ -168,7 +168,7 @@
       {
        "id": "rect",
        "label": "Mesa Dual Rectifier",
-       "model": "576906",
+       "model": 576893,
        "params": {
         "input": 0,
         "output": 0
@@ -242,10 +242,11 @@
     "chorus": true,
     "dly": true,
     "emet-7ncs": false,
-    "jc": false,
     "killswitch-4gqg": false,
     "met": false,
-    "oct": false
+    "oct": false,
+    "rect": false,
+    "v30": false
    },
    "branches": {
     "lane-a": {
@@ -271,7 +272,9 @@
     "dly": false,
     "killswitch-4gqg": false,
     "met": true,
-    "oct": false
+    "oct": false,
+    "rect": false,
+    "v30": false
    },
    "branches": {
     "lane-a": {
@@ -298,7 +301,10 @@
    "blocks": {
     "chorus": false,
     "dly": false,
+    "eq": true,
+    "jc": false,
     "killswitch-4gqg": false,
+    "met": true,
     "oct": false,
     "reverb-shimmer-ikua": false
    },
@@ -325,6 +331,7 @@
    "blocks": {
     "chorus": true,
     "dly": true,
+    "jc": false,
     "killswitch-4gqg": false,
     "oct": false
    },
@@ -349,12 +356,13 @@
   },
   {
    "blocks": {
-    "chorus": false,
-    "dly": true,
+    "chorus": true,
+    "dly": false,
     "emet-7ncs": false,
+    "jc": false,
     "met": false,
-    "oct": true,
-    "reverb-shimmer-ikua": false
+    "oct": false,
+    "shem-ogmr": false
    },
    "branches": {
     "lane-b": {
@@ -369,12 +377,7 @@
     }
    },
    "level": 2,
-   "name": "Octave Dive",
-   "params": {
-    "killswitch-4gqg": {
-     "trigger": "Engage"
-    }
-   }
+   "name": "Octave Dive"
   }
  ],
  "states": [
@@ -383,10 +386,11 @@
     "chorus": true,
     "dly": true,
     "emet-7ncs": false,
-    "jc": false,
     "killswitch-4gqg": false,
     "met": false,
-    "oct": false
+    "oct": false,
+    "rect": false,
+    "v30": false
    },
    "branches": {
     "lane-a": {
@@ -407,7 +411,9 @@
     "dly": false,
     "killswitch-4gqg": false,
     "met": true,
-    "oct": false
+    "oct": false,
+    "rect": false,
+    "v30": false
    },
    "branches": {
     "lane-a": {
@@ -429,7 +435,10 @@
    "blocks": {
     "chorus": false,
     "dly": false,
+    "eq": true,
+    "jc": false,
     "killswitch-4gqg": false,
+    "met": true,
     "oct": false,
     "reverb-shimmer-ikua": false
    },
@@ -451,6 +460,7 @@
    "blocks": {
     "chorus": true,
     "dly": true,
+    "jc": false,
     "killswitch-4gqg": false,
     "oct": false
    },
@@ -470,12 +480,13 @@
   },
   {
    "blocks": {
-    "chorus": false,
-    "dly": true,
+    "chorus": true,
+    "dly": false,
     "emet-7ncs": false,
+    "jc": false,
     "met": false,
-    "oct": true,
-    "reverb-shimmer-ikua": false
+    "oct": false,
+    "shem-ogmr": false
    },
    "branches": {
     "lane-b": {
@@ -484,11 +495,7 @@
    },
    "id": "st-guitar-1-E",
    "name": "Octave Dive",
-   "params": {
-    "killswitch-4gqg": {
-     "trigger": "Engage"
-    }
-   }
+   "params": {}
   }
  ]
 }

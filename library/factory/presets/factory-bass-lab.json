@@ -911,8 +911,7 @@
       "usb": false,
       "rec_mode": "tracks_di",
       "mix": true,
-      "count_in": 0,
-      "transcribe": "manual"
+      "count_in": 0
      },
      "foot": 9
     },
@@ -929,8 +928,7 @@
      "id": "compo-global",
      "type": "compo",
      "params": {
-      "keep_s": 30,
-      "transcribe": true
+      "keep_s": 30
      }
     }
    ]

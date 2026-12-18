@@ -52,7 +52,7 @@
         {
          "id": "rect",
          "label": "Mesa Dual Rectifier",
-         "model": "576906",
+         "model": 576893,
          "params": {
           "input": 0,
           "output": 0
@@ -219,10 +219,11 @@
       "chorus": true,
       "dly": true,
       "emet-7ncs": false,
-      "jc": false,
       "killswitch-4gqg": false,
       "met": false,
-      "oct": false
+      "oct": false,
+      "rect": false,
+      "v30": false
      },
      "params": {
       "met": {
@@ -243,7 +244,9 @@
       "dly": false,
       "killswitch-4gqg": false,
       "met": true,
-      "oct": false
+      "oct": false,
+      "rect": false,
+      "v30": false
      },
      "params": {
       "met": {
@@ -265,7 +268,10 @@
      "blocks": {
       "chorus": false,
       "dly": false,
+      "eq": true,
+      "jc": false,
       "killswitch-4gqg": false,
+      "met": true,
       "oct": false,
       "reverb-shimmer-ikua": false
      },
@@ -287,6 +293,7 @@
      "blocks": {
       "chorus": true,
       "dly": true,
+      "jc": false,
       "killswitch-4gqg": false,
       "oct": false
      },
@@ -306,18 +313,15 @@
      "id": "st-guitar-1-E",
      "name": "Octave Dive",
      "blocks": {
-      "chorus": false,
-      "dly": true,
+      "chorus": true,
+      "dly": false,
       "emet-7ncs": false,
+      "jc": false,
       "met": false,
-      "oct": true,
-      "reverb-shimmer-ikua": false
+      "oct": false,
+      "shem-ogmr": false
      },
-     "params": {
-      "killswitch-4gqg": {
-       "trigger": "Engage"
-      }
-     },
+     "params": {},
      "branches": {
       "lane-b": {
        "mute": true
@@ -762,10 +766,11 @@
     "chorus": true,
     "dly": true,
     "emet-7ncs": false,
-    "jc": false,
     "killswitch-4gqg": false,
     "met": false,
     "oct": false,
+    "rect": false,
+    "v30": false,
     "chorus-2": true,
     "glitch": false,
     "dly-3": false,
@@ -814,6 +819,8 @@
     "killswitch-4gqg": false,
     "met": true,
     "oct": false,
+    "rect": false,
+    "v30": false,
     "chorus-2": false,
     "glitch": true,
     "dly-3": true,
@@ -862,7 +869,10 @@
    "blocks": {
     "chorus": false,
     "dly": false,
+    "eq": true,
+    "jc": false,
     "killswitch-4gqg": false,
+    "met": true,
     "oct": false,
     "reverb-shimmer-ikua": false,
     "chorus-2": false,
@@ -912,6 +922,7 @@
    "blocks": {
     "chorus": true,
     "dly": true,
+    "jc": false,
     "killswitch-4gqg": false,
     "oct": false,
     "chorus-2": false,
@@ -970,12 +981,13 @@
    "id": "E",
    "name": "Octave Dive",
    "blocks": {
-    "chorus": false,
-    "dly": true,
+    "chorus": true,
+    "dly": false,
     "emet-7ncs": false,
+    "jc": false,
     "met": false,
-    "oct": true,
-    "reverb-shimmer-ikua": false,
+    "oct": false,
+    "shem-ogmr": false,
     "chorus-2": false,
     "glitch": false,
     "dly-3": false,
@@ -983,9 +995,6 @@
     "scream": true
    },
    "params": {
-    "killswitch-4gqg": {
-     "trigger": "Engage"
-    },
     "formant": {
      "formant": -5,
      "growl": 40
@@ -1056,8 +1065,7 @@
       "usb": false,
       "rec_mode": "tracks_di",
       "mix": true,
-      "count_in": 0,
-      "transcribe": "manual"
+      "count_in": 0
      }
     },
     {
@@ -1073,8 +1081,7 @@
      "id": "compo-global",
      "type": "compo",
      "params": {
-      "keep_s": 30,
-      "transcribe": true
+      "keep_s": 30
      }
     }
    ]

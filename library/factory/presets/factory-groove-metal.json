@@ -185,8 +185,7 @@
      "name": "Scooped Wall",
      "blocks": {
       "boost": false,
-      "chorus": false,
-      "dly": false
+      "chorus": false
      },
      "params": {},
      "branches": {
@@ -255,7 +254,7 @@
      {
       "id": "x2-2",
       "label": "Randall Warhead X2",
-      "model": "382070",
+      "model": 381725,
       "params": {
        "input": 0,
        "output": 0
@@ -361,7 +360,11 @@
       "wah": false,
       "whammy": true
      },
-     "params": {},
+     "params": {
+      "whammy": {
+       "shift": 12
+      }
+     },
      "branches": {}
     },
     {
@@ -1153,7 +1156,6 @@
    "blocks": {
     "boost": false,
     "chorus": false,
-    "dly": false,
     "flange": false,
     "wah": false,
     "whammy": true,
@@ -1163,7 +1165,11 @@
     "scream": true,
     "room-4": true
    },
-   "params": {},
+   "params": {
+    "whammy": {
+     "shift": 12
+    }
+   },
    "branches": {
     "lane-b": {
      "mute": true
@@ -1200,7 +1206,6 @@
    "blocks": {
     "boost": false,
     "chorus": false,
-    "dly": false,
     "flange": false,
     "wah": true,
     "whammy": false,
@@ -1280,8 +1285,7 @@
       "usb": false,
       "rec_mode": "tracks_di",
       "mix": true,
-      "count_in": 0,
-      "transcribe": "manual"
+      "count_in": 0
      },
      "foot": 9
     },
@@ -1298,8 +1302,7 @@
      "id": "compo-global",
      "type": "compo",
      "params": {
-      "keep_s": 30,
-      "transcribe": true
+      "keep_s": 30
      }
     }
    ]

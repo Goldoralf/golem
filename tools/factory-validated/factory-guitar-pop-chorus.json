@@ -99,11 +99,27 @@
    {
     "id": "nylon",
     "params": {
-     "body": 60,
-     "mic": 70,
-     "mix": 100,
-     "model": "Classical",
-     "top": 40
+     "body": 50,
+     "bypass": false,
+     "comp": 0,
+     "decay": 50,
+     "level": 0,
+     "low_cut": 20,
+     "mic": 75,
+     "mix": 0,
+     "model": "Dreadnought",
+     "pickup": "Single Coil",
+     "pickup_pos": "Neck",
+     "piezo": 0,
+     "quack": 0,
+     "room": 0,
+     "size": 100,
+     "top": 50,
+     "twelve": false,
+     "twelve_delay": 2.5,
+     "twelve_detune": 4,
+     "twelve_level": 0,
+     "width": 40
     },
     "type": "acoustic-sim"
    }
@@ -131,7 +147,7 @@
       {
        "id": "crunch",
        "label": "Fender Deluxe Reverb II",
-       "model": "413045",
+       "model": 418175,
        "params": {
         "input": -2,
         "output": 0
@@ -216,6 +232,7 @@
   {
    "blocks": {
     "chorus": false,
+    "clean": false,
     "dly": true,
     "nylon": true,
     "sustainer-0ymm": false
@@ -317,6 +334,7 @@
   {
    "blocks": {
     "chorus": false,
+    "clean": false,
     "dly": true,
     "nylon": true,
     "sustainer-0ymm": false

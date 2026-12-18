@@ -113,10 +113,10 @@
     "foot": 6,
     "id": "ts",
     "label": "Ibanez TS9 Tube Screamer",
-    "model": "381617",
+    "model": 381611,
     "params": {
-     "input": 0,
-     "output": -1
+     "input": -6,
+     "output": 0
     },
     "ref": "36827",
     "type": "pedal-nam"
@@ -129,7 +129,7 @@
       {
        "id": "bogner",
        "label": "Bogner Ecstasy 101B",
-       "model": "398704",
+       "model": 398702,
        "params": {
         "input": 0,
         "output": 0
@@ -155,7 +155,7 @@
       {
        "id": "drri",
        "label": "Fender Deluxe Reverb 65",
-       "model": "383455",
+       "model": 383470,
        "params": {
         "input": -2,
         "output": 0
@@ -248,7 +248,7 @@
     "dly": true,
     "echo": true,
     "harm": false,
-    "ts": true,
+    "ts": false,
     "wah": false
    },
    "branches": {
@@ -271,8 +271,7 @@
     "chorus": false,
     "dly": true,
     "echo": false,
-    "harm": true,
-    "ts": true,
+    "ts": false,
     "wah": false
    },
    "branches": {
@@ -296,11 +295,10 @@
     "dly": true,
     "echo": true,
     "harm": false,
-    "ts": true,
     "wah": true
    },
    "branches": {
-    "lane-b": {
+    "lane-a": {
      "mute": true
     }
    },
@@ -358,7 +356,7 @@
     "dly": true,
     "echo": true,
     "harm": false,
-    "ts": true,
+    "ts": false,
     "wah": false
    },
    "branches": {
@@ -375,8 +373,7 @@
     "chorus": false,
     "dly": true,
     "echo": false,
-    "harm": true,
-    "ts": true,
+    "ts": false,
     "wah": false
    },
    "branches": {
@@ -394,11 +391,10 @@
     "dly": true,
     "echo": true,
     "harm": false,
-    "ts": true,
     "wah": true
    },
    "branches": {
-    "lane-b": {
+    "lane-a": {
      "mute": true
     }
    },

@@ -29,7 +29,7 @@
      {
       "id": "x2",
       "label": "Randall Warhead X2",
-      "model": "382070",
+      "model": 381725,
       "params": {
        "input": 0,
        "output": 0
@@ -132,7 +132,11 @@
      "branches": {},
      "id": "st-guitar-1-C",
      "name": "Octave Squeal",
-     "params": {}
+     "params": {
+      "whammy": {
+       "shift": 12
+      }
+     }
     },
     {
      "blocks": {
@@ -215,7 +219,12 @@
     }
    },
    "level": 2,
-   "name": "Octave Squeal"
+   "name": "Octave Squeal",
+   "params": {
+    "whammy": {
+     "shift": 12
+    }
+   }
   },
   {
    "blocks": {
@@ -301,7 +310,7 @@
    {
     "id": "x2",
     "label": "Randall Warhead X2",
-    "model": "382070",
+    "model": 381725,
     "params": {
      "input": 0,
      "output": 0
@@ -376,7 +385,7 @@
   {
    "type": "amp",
    "ref": "31332",
-   "model": "382070"
+   "model": 381725
   }
  ],
  "origin": "factory",
@@ -407,11 +416,11 @@
  },
  "deps": [
   {
-   "sha256": "346e8548989ddcc54da682df2889c26237afdfd443b14bca34bc86609cefe31b",
+   "sha256": "0009049fc92f437855284306bd445be3765af2f4520f4ebadb9912dd868d2a1c",
    "uid": "t3k:31332",
    "kind": "amp-cab",
-   "bytes": 295994,
-   "name": "x2 karnivore v4",
+   "bytes": 295949,
+   "name": "x2 jagivore v2",
    "source": "t3k",
    "amp": "Randall Warhead X2",
    "arch": "2",
@@ -431,10 +440,10 @@
    "creator": "factory"
   },
   {
-   "sha256": "30981243ab6c687b4b1d495306a8fa3eea12299f01ef8236fefc0ff4287c4919",
+   "sha256": "b5e5fe31917594c537a9958d7a24fe1a7899fa8f8d695ccd7bfc9b4f648a0ce4",
    "uid": "local:kit-drums-aasimonster",
    "kind": "kit",
-   "bytes": 2766,
+   "bytes": 3222,
    "name": "drums-aasimonster",
    "source": "golemfm",
    "factory": true,
@@ -443,5 +452,5 @@
    "creator": "user"
   }
  ],
- "deps_sig": "{\"anims\": {\"10\": \"snow\", \"6\": \"stars\", \"7\": \"ember\", \"8\": \"aurora\", \"9\": \"ripple\", \"A\": \"heartbeat\", \"B\": \"lightning\", \"C\": \"smoke\", \"D\": \"vortex\", \"E\": \"strobe\"}, \"backing\": null, \"bpm\": 140, \"chain\": {\"chain\": [{\"id\": \"met\", \"params\": {\"release\": 80, \"thresh\": -46}, \"type\": \"met\"}, {\"id\": \"x2\", \"label\": \"Randall Warhead X2\", \"model\": \"382070\", \"params\": {\"input\": 0, \"output\": 0}, \"ref\": \"31332\", \"type\": \"amp\"}, {\"foot\": 6, \"id\": \"wah\", \"params\": {\"mode\": \"manual\", \"q\": 120, \"wah\": 0.6}, \"type\": \"wah\"}, {\"foot\": 7, \"id\": \"whammy\", \"params\": {\"engine\": \"Whammy\", \"mix\": 50, \"shift\": 12}, \"type\": \"pitch\"}, {\"foot\": 8, \"id\": \"flange\", \"params\": {\"depth\": 80, \"feedback\": -12, \"mode\": \"Mistress\", \"rate\": 0.25}, \"type\": \"flanger-js\"}, {\"id\": \"eq\", \"params\": {\"highs\": 0, \"lowcut\": 90, \"midfreq\": 1000, \"midgain\": 2}, \"type\": \"eq\"}, {\"id\": \"dly\", \"params\": {\"feedback\": 30, \"mix\": 14, \"model\": \"Digital\", \"time\": \"1/4\"}, \"type\": \"delay\"}, {\"id\": \"room\", \"params\": {\"decay\": 0.9, \"hicut\": 7000, \"mix\": 12, \"size\": 14}, \"type\": \"reverb-room\"}]}, \"colors\": {\"10\": \"#6a040f\", \"6\": \"#6a040f\", \"7\": \"#6a040f\", \"8\": \"#6a040f\", \"9\": \"#6a040f\", \"A\": \"#6a040f\", \"B\": \"#6a040f\", \"C\": \"#6a040f\", \"D\": \"#6a040f\", \"E\": \"#6a040f\"}, \"config\": {\"gen\": {\"blocks\": [{\"foot\": 10, \"id\": \"drums\", \"params\": {\"fills\": [], \"kit\": \"drums-aasimonster\", \"patterns\": [\"library/grooves/golem-metal-solo.mid\"]}, \"type\": \"drums\"}], \"out\": \"1-2\"}, \"rec\": {\"blocks\": [{\"foot\": 9, \"id\": \"compo-global\", \"type\": \"compo\"}]}}, \"lanes\": [{\"chain\": {\"chain\": [{\"id\": \"met\", \"params\": {\"release\": 80, \"thresh\": -46}, \"type\": \"met\"}, {\"id\": \"x2\", \"label\": \"Randall Warhead X2\", \"model\": \"382070\", \"params\": {\"input\": 0, \"output\": 0}, \"ref\": \"31332\", \"type\": \"amp\"}, {\"foot\": 6, \"id\": \"wah\", \"params\": {\"mode\": \"manual\", \"q\": 120, \"wah\": 0.6}, \"type\": \"wah\"}, {\"foot\": 7, \"id\": \"whammy\", \"params\": {\"engine\": \"Whammy\", \"mix\": 50, \"shift\": 12}, \"type\": \"pitch\"}, {\"foot\": 8, \"id\": \"flange\", \"params\": {\"depth\": 80, \"feedback\": -12, \"mode\": \"Mistress\", \"rate\": 0.25}, \"type\": \"flanger-js\"}, {\"id\": \"eq\", \"params\": {\"highs\": 0, \"lowcut\": 90, \"midfreq\": 1000, \"midgain\": 2}, \"type\": \"eq\"}, {\"id\": \"dly\", \"params\": {\"feedback\": 30, \"mix\": 14, \"model\": \"Digital\", \"time\": \"1/4\"}, \"type\": \"delay\"}, {\"id\": \"room\", \"params\": {\"decay\": 0.9, \"hicut\": 7000, \"mix\": 12, \"size\": 14}, \"type\": \"reverb-room\"}]}, \"id\": \"guitar-1\", \"midi\": false, \"name\": \"Squeal Lead\", \"role\": \"guitar\", \"states\": [{\"blocks\": {\"flange\": false, \"wah\": false, \"whammy\": false}, \"branches\": {}, \"id\": \"st-guitar-1-A\", \"name\": \"Lead\", \"params\": {}}, {\"blocks\": {\"flange\": false, \"wah\": true, \"whammy\": false}, \"branches\": {}, \"id\": \"st-guitar-1-B\", \"name\": \"Wah Lead\", \"params\": {}}, {\"blocks\": {\"flange\": false, \"wah\": false, \"whammy\": true}, \"branches\": {}, \"id\": \"st-guitar-1-C\", \"name\": \"Octave Squeal\", \"params\": {}}, {\"blocks\": {\"flange\": true, \"wah\": false, \"whammy\": false}, \"branches\": {}, \"id\": \"st-guitar-1-D\", \"name\": \"Flanged Riff\", \"params\": {\"dly\": {\"mix\": 6}}}, {\"blocks\": {\"flange\": false, \"wah\": false, \"whammy\": true}, \"branches\": {}, \"id\": \"st-guitar-1-E\", \"name\": \"Dive\", \"params\": {\"whammy\": {\"mix\": 100, \"shift\": -12}}}]}], \"role\": \"guitar\", \"scenes\": [{\"blocks\": {\"flange\": false, \"wah\": false, \"whammy\": false}, \"id\": \"A\", \"lanes\": {\"guitar-1\": {\"level\": 2, \"state\": \"st-guitar-1-A\"}}, \"level\": 2, \"name\": \"Lead\"}, {\"blocks\": {\"flange\": false, \"wah\": true, \"whammy\": false}, \"id\": \"B\", \"lanes\": {\"guitar-1\": {\"level\": 2, \"state\": \"st-guitar-1-B\"}}, \"level\": 2, \"name\": \"Wah Lead\"}, {\"blocks\": {\"flange\": false, \"wah\": false, \"whammy\": true}, \"id\": \"C\", \"lanes\": {\"guitar-1\": {\"level\": 2, \"state\": \"st-guitar-1-C\"}}, \"level\": 2, \"name\": \"Octave Squeal\"}, {\"blocks\": {\"flange\": true, \"wah\": false, \"whammy\": false}, \"id\": \"D\", \"lanes\": {\"guitar-1\": {\"state\": \"st-guitar-1-D\"}}, \"name\": \"Flanged Riff\", \"params\": {\"dly\": {\"mix\": 6}}}, {\"blocks\": {\"flange\": false, \"wah\": false, \"whammy\": true}, \"id\": \"E\", \"lanes\": {\"guitar-1\": {\"level\": 2, \"state\": \"st-guitar-1-E\"}}, \"level\": 2, \"name\": \"Dive\", \"params\": {\"whammy\": {\"mix\": 100, \"shift\": -12}}}]}"
+ "deps_sig": "{\"anims\": {\"10\": \"snow\", \"6\": \"stars\", \"7\": \"ember\", \"8\": \"aurora\", \"9\": \"ripple\", \"A\": \"heartbeat\", \"B\": \"lightning\", \"C\": \"smoke\", \"D\": \"vortex\", \"E\": \"strobe\"}, \"backing\": null, \"bpm\": 140, \"chain\": {\"chain\": [{\"id\": \"met\", \"params\": {\"release\": 80, \"thresh\": -46}, \"type\": \"met\"}, {\"id\": \"x2\", \"label\": \"Randall Warhead X2\", \"model\": 381725, \"params\": {\"input\": 0, \"output\": 0}, \"ref\": \"31332\", \"type\": \"amp\"}, {\"foot\": 6, \"id\": \"wah\", \"params\": {\"mode\": \"manual\", \"q\": 120, \"wah\": 0.6}, \"type\": \"wah\"}, {\"foot\": 7, \"id\": \"whammy\", \"params\": {\"engine\": \"Whammy\", \"mix\": 50, \"shift\": 12}, \"type\": \"pitch\"}, {\"foot\": 8, \"id\": \"flange\", \"params\": {\"depth\": 80, \"feedback\": -12, \"mode\": \"Mistress\", \"rate\": 0.25}, \"type\": \"flanger-js\"}, {\"id\": \"eq\", \"params\": {\"highs\": 0, \"lowcut\": 90, \"midfreq\": 1000, \"midgain\": 2}, \"type\": \"eq\"}, {\"id\": \"dly\", \"params\": {\"feedback\": 30, \"mix\": 14, \"model\": \"Digital\", \"time\": \"1/4\"}, \"type\": \"delay\"}, {\"id\": \"room\", \"params\": {\"decay\": 0.9, \"hicut\": 7000, \"mix\": 12, \"size\": 14}, \"type\": \"reverb-room\"}]}, \"colors\": {\"10\": \"#6a040f\", \"6\": \"#6a040f\", \"7\": \"#6a040f\", \"8\": \"#6a040f\", \"9\": \"#6a040f\", \"A\": \"#6a040f\", \"B\": \"#6a040f\", \"C\": \"#6a040f\", \"D\": \"#6a040f\", \"E\": \"#6a040f\"}, \"config\": {\"gen\": {\"blocks\": [{\"foot\": 10, \"id\": \"drums\", \"params\": {\"fills\": [], \"kit\": \"drums-aasimonster\", \"patterns\": [\"library/grooves/golem-metal-solo.mid\"]}, \"type\": \"drums\"}], \"out\": \"1-2\"}, \"rec\": {\"blocks\": [{\"foot\": 9, \"id\": \"compo-global\", \"type\": \"compo\"}]}}, \"lanes\": [{\"chain\": {\"chain\": [{\"id\": \"met\", \"params\": {\"release\": 80, \"thresh\": -46}, \"type\": \"met\"}, {\"id\": \"x2\", \"label\": \"Randall Warhead X2\", \"model\": 381725, \"params\": {\"input\": 0, \"output\": 0}, \"ref\": \"31332\", \"type\": \"amp\"}, {\"foot\": 6, \"id\": \"wah\", \"params\": {\"mode\": \"manual\", \"q\": 120, \"wah\": 0.6}, \"type\": \"wah\"}, {\"foot\": 7, \"id\": \"whammy\", \"params\": {\"engine\": \"Whammy\", \"mix\": 50, \"shift\": 12}, \"type\": \"pitch\"}, {\"foot\": 8, \"id\": \"flange\", \"params\": {\"depth\": 80, \"feedback\": -12, \"mode\": \"Mistress\", \"rate\": 0.25}, \"type\": \"flanger-js\"}, {\"id\": \"eq\", \"params\": {\"highs\": 0, \"lowcut\": 90, \"midfreq\": 1000, \"midgain\": 2}, \"type\": \"eq\"}, {\"id\": \"dly\", \"params\": {\"feedback\": 30, \"mix\": 14, \"model\": \"Digital\", \"time\": \"1/4\"}, \"type\": \"delay\"}, {\"id\": \"room\", \"params\": {\"decay\": 0.9, \"hicut\": 7000, \"mix\": 12, \"size\": 14}, \"type\": \"reverb-room\"}]}, \"id\": \"guitar-1\", \"midi\": false, \"name\": \"Squeal Lead\", \"role\": \"guitar\", \"states\": [{\"blocks\": {\"flange\": false, \"wah\": false, \"whammy\": false}, \"branches\": {}, \"id\": \"st-guitar-1-A\", \"name\": \"Lead\", \"params\": {}}, {\"blocks\": {\"flange\": false, \"wah\": true, \"whammy\": false}, \"branches\": {}, \"id\": \"st-guitar-1-B\", \"name\": \"Wah Lead\", \"params\": {}}, {\"blocks\": {\"flange\": false, \"wah\": false, \"whammy\": true}, \"branches\": {}, \"id\": \"st-guitar-1-C\", \"name\": \"Octave Squeal\", \"params\": {\"whammy\": {\"shift\": 12}}}, {\"blocks\": {\"flange\": true, \"wah\": false, \"whammy\": false}, \"branches\": {}, \"id\": \"st-guitar-1-D\", \"name\": \"Flanged Riff\", \"params\": {\"dly\": {\"mix\": 6}}}, {\"blocks\": {\"flange\": false, \"wah\": false, \"whammy\": true}, \"branches\": {}, \"id\": \"st-guitar-1-E\", \"name\": \"Dive\", \"params\": {\"whammy\": {\"mix\": 100, \"shift\": -12}}}]}], \"role\": \"guitar\", \"scenes\": [{\"blocks\": {\"flange\": false, \"wah\": false, \"whammy\": false}, \"id\": \"A\", \"lanes\": {\"guitar-1\": {\"level\": 2, \"state\": \"st-guitar-1-A\"}}, \"level\": 2, \"name\": \"Lead\"}, {\"blocks\": {\"flange\": false, \"wah\": true, \"whammy\": false}, \"id\": \"B\", \"lanes\": {\"guitar-1\": {\"level\": 2, \"state\": \"st-guitar-1-B\"}}, \"level\": 2, \"name\": \"Wah Lead\"}, {\"blocks\": {\"flange\": false, \"wah\": false, \"whammy\": true}, \"id\": \"C\", \"lanes\": {\"guitar-1\": {\"level\": 2, \"state\": \"st-guitar-1-C\"}}, \"level\": 2, \"name\": \"Octave Squeal\", \"params\": {\"whammy\": {\"shift\": 12}}}, {\"blocks\": {\"flange\": true, \"wah\": false, \"whammy\": false}, \"id\": \"D\", \"lanes\": {\"guitar-1\": {\"state\": \"st-guitar-1-D\"}}, \"name\": \"Flanged Riff\", \"params\": {\"dly\": {\"mix\": 6}}}, {\"blocks\": {\"flange\": false, \"wah\": false, \"whammy\": true}, \"id\": \"E\", \"lanes\": {\"guitar-1\": {\"level\": 2, \"state\": \"st-guitar-1-E\"}}, \"level\": 2, \"name\": \"Dive\", \"params\": {\"whammy\": {\"mix\": 100, \"shift\": -12}}}]}"
 }

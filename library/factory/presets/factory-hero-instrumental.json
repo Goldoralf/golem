@@ -45,10 +45,10 @@
      {
       "id": "ts",
       "label": "Ibanez TS9 Tube Screamer",
-      "model": "381617",
+      "model": 381611,
       "params": {
-       "input": 0,
-       "output": -1
+       "input": -6,
+       "output": 0
       },
       "ref": "36827",
       "type": "pedal-nam",
@@ -62,7 +62,7 @@
         {
          "id": "bogner",
          "label": "Bogner Ecstasy 101B",
-         "model": "398704",
+         "model": 398702,
          "params": {
           "input": 0,
           "output": 0
@@ -88,7 +88,7 @@
         {
          "id": "drri",
          "label": "Fender Deluxe Reverb 65",
-         "model": "383455",
+         "model": 383470,
          "params": {
           "input": -2,
           "output": 0
@@ -217,7 +217,7 @@
       "dly": true,
       "echo": true,
       "harm": false,
-      "ts": true,
+      "ts": false,
       "wah": false
      },
      "params": {},
@@ -234,8 +234,7 @@
       "chorus": false,
       "dly": true,
       "echo": false,
-      "harm": true,
-      "ts": true,
+      "ts": false,
       "wah": false
      },
      "params": {},
@@ -253,12 +252,11 @@
       "dly": true,
       "echo": true,
       "harm": false,
-      "ts": true,
       "wah": true
      },
      "params": {},
      "branches": {
-      "lane-b": {
+      "lane-a": {
        "mute": true
       }
      }
@@ -808,7 +806,7 @@
     "dly": true,
     "echo": true,
     "harm": false,
-    "ts": true,
+    "ts": false,
     "wah": false,
     "chorus-2": false,
     "synth": false,
@@ -846,8 +844,7 @@
     "chorus": false,
     "dly": true,
     "echo": false,
-    "harm": true,
-    "ts": true,
+    "ts": false,
     "wah": false,
     "chorus-2": false,
     "synth": true,
@@ -898,7 +895,6 @@
     "dly": true,
     "echo": true,
     "harm": false,
-    "ts": true,
     "wah": true,
     "chorus-2": false,
     "synth": false,
@@ -915,7 +911,7 @@
     }
    },
    "branches": {
-    "lane-b": {
+    "lane-a": {
      "mute": true
     }
    },
@@ -978,8 +974,7 @@
       "usb": false,
       "rec_mode": "tracks_di",
       "mix": true,
-      "count_in": 0,
-      "transcribe": "manual"
+      "count_in": 0
      },
      "foot": 9
     },
@@ -996,8 +991,7 @@
      "id": "compo-global",
      "type": "compo",
      "params": {
-      "keep_s": 30,
-      "transcribe": true
+      "keep_s": 30
      }
     }
    ]

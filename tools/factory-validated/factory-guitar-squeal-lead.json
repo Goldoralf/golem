@@ -25,7 +25,7 @@
    {
     "id": "x2",
     "label": "Randall Warhead X2",
-    "model": "382070",
+    "model": 381725,
     "params": {
      "input": 0,
      "output": 0
@@ -169,7 +169,12 @@
     }
    },
    "level": 2,
-   "name": "Octave Squeal"
+   "name": "Octave Squeal",
+   "params": {
+    "whammy": {
+     "shift": 12
+    }
+   }
   },
   {
    "blocks": {
@@ -245,7 +250,11 @@
    "branches": {},
    "id": "st-guitar-1-C",
    "name": "Octave Squeal",
-   "params": {}
+   "params": {
+    "whammy": {
+     "shift": 12
+    }
+   }
   },
   {
    "blocks": {

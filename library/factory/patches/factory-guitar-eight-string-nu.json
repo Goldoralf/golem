@@ -173,7 +173,7 @@
         {
          "id": "rect",
          "label": "Mesa Dual Rectifier",
-         "model": "576906",
+         "model": 576893,
          "params": {
           "input": 0,
           "output": 0
@@ -221,10 +221,11 @@
       "chorus": true,
       "dly": true,
       "emet-7ncs": false,
-      "jc": false,
       "killswitch-4gqg": false,
       "met": false,
-      "oct": false
+      "oct": false,
+      "rect": false,
+      "v30": false
      },
      "branches": {
       "lane-a": {
@@ -245,7 +246,9 @@
       "dly": false,
       "killswitch-4gqg": false,
       "met": true,
-      "oct": false
+      "oct": false,
+      "rect": false,
+      "v30": false
      },
      "branches": {
       "lane-a": {
@@ -267,7 +270,10 @@
      "blocks": {
       "chorus": false,
       "dly": false,
+      "eq": true,
+      "jc": false,
       "killswitch-4gqg": false,
+      "met": true,
       "oct": false,
       "reverb-shimmer-ikua": false
      },
@@ -289,6 +295,7 @@
      "blocks": {
       "chorus": true,
       "dly": true,
+      "jc": false,
       "killswitch-4gqg": false,
       "oct": false
      },
@@ -308,12 +315,13 @@
     },
     {
      "blocks": {
-      "chorus": false,
-      "dly": true,
+      "chorus": true,
+      "dly": false,
       "emet-7ncs": false,
+      "jc": false,
       "met": false,
-      "oct": true,
-      "reverb-shimmer-ikua": false
+      "oct": false,
+      "shem-ogmr": false
      },
      "branches": {
       "lane-b": {
@@ -322,11 +330,7 @@
      },
      "id": "st-guitar-1-E",
      "name": "Octave Dive",
-     "params": {
-      "killswitch-4gqg": {
-       "trigger": "Engage"
-      }
-     }
+     "params": {}
     }
    ]
   }
@@ -337,10 +341,11 @@
     "chorus": true,
     "dly": true,
     "emet-7ncs": false,
-    "jc": false,
     "killswitch-4gqg": false,
     "met": false,
-    "oct": false
+    "oct": false,
+    "rect": false,
+    "v30": false
    },
    "branches": {
     "lane-a": {
@@ -366,7 +371,9 @@
     "dly": false,
     "killswitch-4gqg": false,
     "met": true,
-    "oct": false
+    "oct": false,
+    "rect": false,
+    "v30": false
    },
    "branches": {
     "lane-a": {
@@ -393,7 +400,10 @@
    "blocks": {
     "chorus": false,
     "dly": false,
+    "eq": true,
+    "jc": false,
     "killswitch-4gqg": false,
+    "met": true,
     "oct": false,
     "reverb-shimmer-ikua": false
    },
@@ -420,6 +430,7 @@
    "blocks": {
     "chorus": true,
     "dly": true,
+    "jc": false,
     "killswitch-4gqg": false,
     "oct": false
    },
@@ -444,12 +455,13 @@
   },
   {
    "blocks": {
-    "chorus": false,
-    "dly": true,
+    "chorus": true,
+    "dly": false,
     "emet-7ncs": false,
+    "jc": false,
     "met": false,
-    "oct": true,
-    "reverb-shimmer-ikua": false
+    "oct": false,
+    "shem-ogmr": false
    },
    "branches": {
     "lane-b": {
@@ -464,12 +476,7 @@
     }
    },
    "level": 2,
-   "name": "Octave Dive",
-   "params": {
-    "killswitch-4gqg": {
-     "trigger": "Engage"
-    }
-   }
+   "name": "Octave Dive"
   }
  ],
  "config": {
@@ -657,7 +664,7 @@
       {
        "id": "rect",
        "label": "Mesa Dual Rectifier",
-       "model": "576906",
+       "model": 576893,
        "params": {
         "input": 0,
         "output": 0
@@ -703,7 +710,7 @@
   {
    "type": "amp-nam",
    "ref": "70207",
-   "model": "576906"
+   "model": 576893
   },
   {
    "type": "cab",
@@ -744,11 +751,11 @@
  },
  "deps": [
   {
-   "sha256": "aa1bb3301ce1bdf24c673354ab814a79cf178a91096600e6b2321fdf16f0fa30",
+   "sha256": "047ac64d000eb9922635bca7437e5337964bc0c3130eafa12a652259da07e21e",
    "uid": "t3k:70207",
    "kind": "amp",
-   "bytes": 295131,
-   "name": "MESADUAL - RED - MODERN - GAIN 5",
+   "bytes": 295206,
+   "name": "MESADUAL - ORANGE - MODERN - GAIN 7",
    "source": "t3k",
    "amp": "Mesa Boogie Dual Rectifier",
    "arch": "2",
@@ -804,5 +811,5 @@
    "creator": "user"
   }
  ],
- "deps_sig": "{\"anims\": {\"10\": \"ripple\", \"6\": \"strobe\", \"7\": \"stars\", \"8\": \"ember\", \"9\": \"aurora\", \"A\": \"wave\", \"B\": \"heartbeat\", \"C\": \"lightning\", \"D\": \"smoke\", \"E\": \"vortex\"}, \"backing\": null, \"bpm\": 120, \"chain\": {\"post\": [{\"id\": \"eq\", \"params\": {\"highs\": 1, \"lowcut\": 60, \"midfreq\": 600, \"midgain\": -2}, \"type\": \"eq\"}, {\"foot\": 8, \"id\": \"oct\", \"params\": {\"engine\": \"Whammy\", \"mix\": 45, \"shift\": -12}, \"type\": \"pitch\"}, {\"foot\": 6, \"id\": \"chorus\", \"params\": {\"depth\": 4, \"mix\": 0.4, \"mode\": \"Dimension 3\", \"profile\": \"Guitar Clean\", \"rate\": 0.6}, \"type\": \"chorus\"}, {\"id\": \"reverb-shimmer-ikua\", \"params\": {\"bass_mult\": 1, \"bloom\": 70, \"bypass\": false, \"character\": \"Grainy\", \"decay\": 8, \"detune\": 6, \"duck\": 0, \"freeze\": \"Off\", \"glide\": 50, \"hicut\": 6000, \"kill_dry\": false, \"lowcut\": 150, \"mix\": 45, \"mod_rate\": 50, \"moddepth\": 25, \"pitch\": 7, \"pitch2\": 12, \"placement\": \"Regen\", \"predelay\": 20, \"shimmer\": 55, \"size\": 80, \"space\": \"Cathedral\", \"swell\": 0, \"tone\": 50, \"trails\": true, \"voice2\": 60, \"voice_pan\": 50, \"wet_level\": 0, \"width\": 100}, \"type\": \"reverb-shimmer\"}, {\"id\": \"killswitch-4gqg\", \"params\": {\"accent\": 0, \"bypass\": false, \"depth\": 100, \"kill\": false, \"length\": 50, \"offset\": 0, \"pattern\": 65535, \"rate\": 8, \"restart\": false, \"sens\": 50, \"shape\": \"Gate\", \"smooth\": 1, \"steps\": 16, \"swing\": 0, \"sync\": \"1/16\", \"trigger\": \"Engage\", \"width\": 0}, \"type\": \"killswitch\"}, {\"foot\": 7, \"id\": \"dly\", \"params\": {\"feedback\": 35, \"mix\": 16, \"model\": \"Tape\", \"time\": \"1/4\"}, \"type\": \"delay\"}, {\"id\": \"verb\", \"params\": {\"algo\": \"Cloud\", \"decay\": 3.2, \"hicut\": 7000, \"mix\": 24, \"size\": 42}, \"type\": \"reverb\"}], \"pre\": [{\"id\": \"met\", \"params\": {\"hold\": 20, \"release\": 90, \"thresh\": -46}, \"type\": \"met\"}, {\"id\": \"emet-7ncs\", \"params\": {\"asym\": 0, \"bass_keep\": 0, \"gain\": 0, \"headroom\": 0, \"input\": 0, \"level\": 0, \"tight\": 20, \"tone_stack\": 50}, \"type\": \"emet\"}, {\"id\": \"shem-ogmr\", \"params\": {\"bright\": 0, \"grind\": 10, \"voice\": \"Focused\"}, \"type\": \"shem\"}], \"split\": {\"branches\": [{\"blocks\": [{\"id\": \"rect\", \"label\": \"Mesa Dual Rectifier\", \"model\": \"576906\", \"params\": {\"input\": 0, \"output\": 0}, \"ref\": \"70207\", \"type\": \"amp-nam\"}, {\"id\": \"v30\", \"label\": \"Mesa 4x12 Vintage 30\", \"model\": \"239394\", \"params\": {\"level\": 0}, \"ref\": \"45023\", \"type\": \"cab\"}], \"id\": \"lane-a\"}, {\"blocks\": [{\"id\": \"jc\", \"label\": \"Roland JC-120\", \"model\": \"397610\", \"params\": {\"input\": -3, \"output\": 0}, \"ref\": \"6530\", \"type\": \"amp\"}], \"id\": \"lane-b\"}], \"gain\": -3, \"mode\": \"merge\"}}, \"colors\": {\"10\": \"#5a189a\", \"6\": \"#5a189a\", \"7\": \"#5a189a\", \"8\": \"#5a189a\", \"9\": \"#5a189a\", \"A\": \"#5a189a\", \"B\": \"#5a189a\", \"C\": \"#5a189a\", \"D\": \"#5a189a\", \"E\": \"#5a189a\"}, \"config\": {\"gen\": {\"blocks\": [{\"foot\": 10, \"id\": \"drums\", \"params\": {\"fills\": [], \"kit\": \"drums-black-pearl\", \"patterns\": [\"library/grooves/golem-metal-chorus.mid\"]}, \"type\": \"drums\"}], \"out\": \"1-2\"}, \"rec\": {\"blocks\": [{\"foot\": 9, \"id\": \"rec-global\", \"type\": \"rec\"}]}}, \"lanes\": [{\"chain\": {\"post\": [{\"id\": \"eq\", \"params\": {\"highs\": 1, \"lowcut\": 60, \"midfreq\": 600, \"midgain\": -2}, \"type\": \"eq\"}, {\"foot\": 8, \"id\": \"oct\", \"params\": {\"engine\": \"Whammy\", \"mix\": 45, \"shift\": -12}, \"type\": \"pitch\"}, {\"foot\": 6, \"id\": \"chorus\", \"params\": {\"depth\": 4, \"mix\": 0.4, \"mode\": \"Dimension 3\", \"profile\": \"Guitar Clean\", \"rate\": 0.6}, \"type\": \"chorus\"}, {\"id\": \"reverb-shimmer-ikua\", \"params\": {\"bass_mult\": 1, \"bloom\": 70, \"bypass\": false, \"character\": \"Grainy\", \"decay\": 8, \"detune\": 6, \"duck\": 0, \"freeze\": \"Off\", \"glide\": 50, \"hicut\": 6000, \"kill_dry\": false, \"lowcut\": 150, \"mix\": 45, \"mod_rate\": 50, \"moddepth\": 25, \"pitch\": 7, \"pitch2\": 12, \"placement\": \"Regen\", \"predelay\": 20, \"shimmer\": 55, \"size\": 80, \"space\": \"Cathedral\", \"swell\": 0, \"tone\": 50, \"trails\": true, \"voice2\": 60, \"voice_pan\": 50, \"wet_level\": 0, \"width\": 100}, \"type\": \"reverb-shimmer\"}, {\"id\": \"killswitch-4gqg\", \"params\": {\"accent\": 0, \"bypass\": false, \"depth\": 100, \"kill\": false, \"length\": 50, \"offset\": 0, \"pattern\": 65535, \"rate\": 8, \"restart\": false, \"sens\": 50, \"shape\": \"Gate\", \"smooth\": 1, \"steps\": 16, \"swing\": 0, \"sync\": \"1/16\", \"trigger\": \"Engage\", \"width\": 0}, \"type\": \"killswitch\"}, {\"foot\": 7, \"id\": \"dly\", \"params\": {\"feedback\": 35, \"mix\": 16, \"model\": \"Tape\", \"time\": \"1/4\"}, \"type\": \"delay\"}, {\"id\": \"verb\", \"params\": {\"algo\": \"Cloud\", \"decay\": 3.2, \"hicut\": 7000, \"mix\": 24, \"size\": 42}, \"type\": \"reverb\"}], \"pre\": [{\"id\": \"met\", \"params\": {\"hold\": 20, \"release\": 90, \"thresh\": -46}, \"type\": \"met\"}, {\"id\": \"emet-7ncs\", \"params\": {\"asym\": 0, \"bass_keep\": 0, \"gain\": 0, \"headroom\": 0, \"input\": 0, \"level\": 0, \"tight\": 20, \"tone_stack\": 50}, \"type\": \"emet\"}, {\"id\": \"shem-ogmr\", \"params\": {\"bright\": 0, \"grind\": 10, \"voice\": \"Focused\"}, \"type\": \"shem\"}], \"split\": {\"branches\": [{\"blocks\": [{\"id\": \"rect\", \"label\": \"Mesa Dual Rectifier\", \"model\": \"576906\", \"params\": {\"input\": 0, \"output\": 0}, \"ref\": \"70207\", \"type\": \"amp-nam\"}, {\"id\": \"v30\", \"label\": \"Mesa 4x12 Vintage 30\", \"model\": \"239394\", \"params\": {\"level\": 0}, \"ref\": \"45023\", \"type\": \"cab\"}], \"id\": \"lane-a\"}, {\"blocks\": [{\"id\": \"jc\", \"label\": \"Roland JC-120\", \"model\": \"397610\", \"params\": {\"input\": -3, \"output\": 0}, \"ref\": \"6530\", \"type\": \"amp\"}], \"id\": \"lane-b\"}], \"gain\": -3, \"mode\": \"merge\"}}, \"id\": \"guitar-1\", \"midi\": false, \"name\": \"Eight-String Nu\", \"role\": \"guitar\", \"states\": [{\"blocks\": {\"chorus\": true, \"dly\": true, \"emet-7ncs\": false, \"jc\": false, \"killswitch-4gqg\": false, \"met\": false, \"oct\": false}, \"branches\": {\"lane-a\": {\"mute\": true}}, \"id\": \"st-guitar-1-A\", \"name\": \"Dream Clean\", \"params\": {\"met\": {\"thresh\": -70}}}, {\"blocks\": {\"chorus\": false, \"dly\": false, \"killswitch-4gqg\": false, \"met\": true, \"oct\": false}, \"branches\": {\"lane-a\": {\"mute\": true}}, \"id\": \"st-guitar-1-B\", \"name\": \"Whisper Clean\", \"params\": {\"met\": {\"thresh\": -70}, \"verb\": {\"mix\": 14}}}, {\"blocks\": {\"chorus\": false, \"dly\": false, \"killswitch-4gqg\": false, \"oct\": false, \"reverb-shimmer-ikua\": false}, \"branches\": {\"lane-b\": {\"mute\": true}}, \"id\": \"st-guitar-1-C\", \"name\": \"Heavy Low\", \"params\": {\"verb\": {\"decay\": 1.2, \"mix\": 8}}}, {\"blocks\": {\"chorus\": true, \"dly\": true, \"killswitch-4gqg\": false, \"oct\": false}, \"branches\": {\"lane-b\": {\"mute\": true}}, \"id\": \"st-guitar-1-D\", \"name\": \"Shoegaze Wall\", \"params\": {\"verb\": {\"decay\": 3.8, \"mix\": 30}}}, {\"blocks\": {\"chorus\": false, \"dly\": true, \"emet-7ncs\": false, \"met\": false, \"oct\": true, \"reverb-shimmer-ikua\": false}, \"branches\": {\"lane-b\": {\"mute\": true}}, \"id\": \"st-guitar-1-E\", \"name\": \"Octave Dive\", \"params\": {\"killswitch-4gqg\": {\"trigger\": \"Engage\"}}}]}], \"role\": \"guitar\", \"scenes\": [{\"blocks\": {\"chorus\": true, \"dly\": true, \"emet-7ncs\": false, \"jc\": false, \"killswitch-4gqg\": false, \"met\": false, \"oct\": false}, \"branches\": {\"lane-a\": {\"mute\": true}}, \"id\": \"A\", \"lanes\": {\"guitar-1\": {\"state\": \"st-guitar-1-A\"}}, \"name\": \"Dream Clean\", \"params\": {\"met\": {\"thresh\": -70}}}, {\"blocks\": {\"chorus\": false, \"dly\": false, \"killswitch-4gqg\": false, \"met\": true, \"oct\": false}, \"branches\": {\"lane-a\": {\"mute\": true}}, \"id\": \"B\", \"lanes\": {\"guitar-1\": {\"state\": \"st-guitar-1-B\"}}, \"name\": \"Whisper Clean\", \"params\": {\"met\": {\"thresh\": -70}, \"verb\": {\"mix\": 14}}}, {\"blocks\": {\"chorus\": false, \"dly\": false, \"killswitch-4gqg\": false, \"oct\": false, \"reverb-shimmer-ikua\": false}, \"branches\": {\"lane-b\": {\"mute\": true}}, \"id\": \"C\", \"lanes\": {\"guitar-1\": {\"state\": \"st-guitar-1-C\"}}, \"name\": \"Heavy Low\", \"params\": {\"verb\": {\"decay\": 1.2, \"mix\": 8}}}, {\"blocks\": {\"chorus\": true, \"dly\": true, \"killswitch-4gqg\": false, \"oct\": false}, \"branches\": {\"lane-b\": {\"mute\": true}}, \"id\": \"D\", \"lanes\": {\"guitar-1\": {\"state\": \"st-guitar-1-D\"}}, \"name\": \"Shoegaze Wall\", \"params\": {\"verb\": {\"decay\": 3.8, \"mix\": 30}}}, {\"blocks\": {\"chorus\": false, \"dly\": true, \"emet-7ncs\": false, \"met\": false, \"oct\": true, \"reverb-shimmer-ikua\": false}, \"branches\": {\"lane-b\": {\"mute\": true}}, \"id\": \"E\", \"lanes\": {\"guitar-1\": {\"level\": 2, \"state\": \"st-guitar-1-E\"}}, \"level\": 2, \"name\": \"Octave Dive\", \"params\": {\"killswitch-4gqg\": {\"trigger\": \"Engage\"}}}]}"
+ "deps_sig": "{\"anims\": {\"10\": \"ripple\", \"6\": \"strobe\", \"7\": \"stars\", \"8\": \"ember\", \"9\": \"aurora\", \"A\": \"wave\", \"B\": \"heartbeat\", \"C\": \"lightning\", \"D\": \"smoke\", \"E\": \"vortex\"}, \"backing\": null, \"bpm\": 120, \"chain\": {\"post\": [{\"id\": \"eq\", \"params\": {\"highs\": 1, \"lowcut\": 60, \"midfreq\": 600, \"midgain\": -2}, \"type\": \"eq\"}, {\"foot\": 8, \"id\": \"oct\", \"params\": {\"engine\": \"Whammy\", \"mix\": 45, \"shift\": -12}, \"type\": \"pitch\"}, {\"foot\": 6, \"id\": \"chorus\", \"params\": {\"depth\": 4, \"mix\": 0.4, \"mode\": \"Dimension 3\", \"profile\": \"Guitar Clean\", \"rate\": 0.6}, \"type\": \"chorus\"}, {\"id\": \"reverb-shimmer-ikua\", \"params\": {\"bass_mult\": 1, \"bloom\": 70, \"bypass\": false, \"character\": \"Grainy\", \"decay\": 8, \"detune\": 6, \"duck\": 0, \"freeze\": \"Off\", \"glide\": 50, \"hicut\": 6000, \"kill_dry\": false, \"lowcut\": 150, \"mix\": 45, \"mod_rate\": 50, \"moddepth\": 25, \"pitch\": 7, \"pitch2\": 12, \"placement\": \"Regen\", \"predelay\": 20, \"shimmer\": 55, \"size\": 80, \"space\": \"Cathedral\", \"swell\": 0, \"tone\": 50, \"trails\": true, \"voice2\": 60, \"voice_pan\": 50, \"wet_level\": 0, \"width\": 100}, \"type\": \"reverb-shimmer\"}, {\"id\": \"killswitch-4gqg\", \"params\": {\"accent\": 0, \"bypass\": false, \"depth\": 100, \"kill\": false, \"length\": 50, \"offset\": 0, \"pattern\": 65535, \"rate\": 8, \"restart\": false, \"sens\": 50, \"shape\": \"Gate\", \"smooth\": 1, \"steps\": 16, \"swing\": 0, \"sync\": \"1/16\", \"trigger\": \"Engage\", \"width\": 0}, \"type\": \"killswitch\"}, {\"foot\": 7, \"id\": \"dly\", \"params\": {\"feedback\": 35, \"mix\": 16, \"model\": \"Tape\", \"time\": \"1/4\"}, \"type\": \"delay\"}, {\"id\": \"verb\", \"params\": {\"algo\": \"Cloud\", \"decay\": 3.2, \"hicut\": 7000, \"mix\": 24, \"size\": 42}, \"type\": \"reverb\"}], \"pre\": [{\"id\": \"met\", \"params\": {\"hold\": 20, \"release\": 90, \"thresh\": -46}, \"type\": \"met\"}, {\"id\": \"emet-7ncs\", \"params\": {\"asym\": 0, \"bass_keep\": 0, \"gain\": 0, \"headroom\": 0, \"input\": 0, \"level\": 0, \"tight\": 20, \"tone_stack\": 50}, \"type\": \"emet\"}, {\"id\": \"shem-ogmr\", \"params\": {\"bright\": 0, \"grind\": 10, \"voice\": \"Focused\"}, \"type\": \"shem\"}], \"split\": {\"branches\": [{\"blocks\": [{\"id\": \"rect\", \"label\": \"Mesa Dual Rectifier\", \"model\": 576893, \"params\": {\"input\": 0, \"output\": 0}, \"ref\": \"70207\", \"type\": \"amp-nam\"}, {\"id\": \"v30\", \"label\": \"Mesa 4x12 Vintage 30\", \"model\": \"239394\", \"params\": {\"level\": 0}, \"ref\": \"45023\", \"type\": \"cab\"}], \"id\": \"lane-a\"}, {\"blocks\": [{\"id\": \"jc\", \"label\": \"Roland JC-120\", \"model\": \"397610\", \"params\": {\"input\": -3, \"output\": 0}, \"ref\": \"6530\", \"type\": \"amp\"}], \"id\": \"lane-b\"}], \"gain\": -3, \"mode\": \"merge\"}}, \"colors\": {\"10\": \"#5a189a\", \"6\": \"#5a189a\", \"7\": \"#5a189a\", \"8\": \"#5a189a\", \"9\": \"#5a189a\", \"A\": \"#5a189a\", \"B\": \"#5a189a\", \"C\": \"#5a189a\", \"D\": \"#5a189a\", \"E\": \"#5a189a\"}, \"config\": {\"gen\": {\"blocks\": [{\"foot\": 10, \"id\": \"drums\", \"params\": {\"fills\": [], \"kit\": \"drums-black-pearl\", \"patterns\": [\"library/grooves/golem-metal-chorus.mid\"]}, \"type\": \"drums\"}], \"out\": \"1-2\"}, \"rec\": {\"blocks\": [{\"foot\": 9, \"id\": \"rec-global\", \"type\": \"rec\"}]}}, \"lanes\": [{\"chain\": {\"post\": [{\"id\": \"eq\", \"params\": {\"highs\": 1, \"lowcut\": 60, \"midfreq\": 600, \"midgain\": -2}, \"type\": \"eq\"}, {\"foot\": 8, \"id\": \"oct\", \"params\": {\"engine\": \"Whammy\", \"mix\": 45, \"shift\": -12}, \"type\": \"pitch\"}, {\"foot\": 6, \"id\": \"chorus\", \"params\": {\"depth\": 4, \"mix\": 0.4, \"mode\": \"Dimension 3\", \"profile\": \"Guitar Clean\", \"rate\": 0.6}, \"type\": \"chorus\"}, {\"id\": \"reverb-shimmer-ikua\", \"params\": {\"bass_mult\": 1, \"bloom\": 70, \"bypass\": false, \"character\": \"Grainy\", \"decay\": 8, \"detune\": 6, \"duck\": 0, \"freeze\": \"Off\", \"glide\": 50, \"hicut\": 6000, \"kill_dry\": false, \"lowcut\": 150, \"mix\": 45, \"mod_rate\": 50, \"moddepth\": 25, \"pitch\": 7, \"pitch2\": 12, \"placement\": \"Regen\", \"predelay\": 20, \"shimmer\": 55, \"size\": 80, \"space\": \"Cathedral\", \"swell\": 0, \"tone\": 50, \"trails\": true, \"voice2\": 60, \"voice_pan\": 50, \"wet_level\": 0, \"width\": 100}, \"type\": \"reverb-shimmer\"}, {\"id\": \"killswitch-4gqg\", \"params\": {\"accent\": 0, \"bypass\": false, \"depth\": 100, \"kill\": false, \"length\": 50, \"offset\": 0, \"pattern\": 65535, \"rate\": 8, \"restart\": false, \"sens\": 50, \"shape\": \"Gate\", \"smooth\": 1, \"steps\": 16, \"swing\": 0, \"sync\": \"1/16\", \"trigger\": \"Engage\", \"width\": 0}, \"type\": \"killswitch\"}, {\"foot\": 7, \"id\": \"dly\", \"params\": {\"feedback\": 35, \"mix\": 16, \"model\": \"Tape\", \"time\": \"1/4\"}, \"type\": \"delay\"}, {\"id\": \"verb\", \"params\": {\"algo\": \"Cloud\", \"decay\": 3.2, \"hicut\": 7000, \"mix\": 24, \"size\": 42}, \"type\": \"reverb\"}], \"pre\": [{\"id\": \"met\", \"params\": {\"hold\": 20, \"release\": 90, \"thresh\": -46}, \"type\": \"met\"}, {\"id\": \"emet-7ncs\", \"params\": {\"asym\": 0, \"bass_keep\": 0, \"gain\": 0, \"headroom\": 0, \"input\": 0, \"level\": 0, \"tight\": 20, \"tone_stack\": 50}, \"type\": \"emet\"}, {\"id\": \"shem-ogmr\", \"params\": {\"bright\": 0, \"grind\": 10, \"voice\": \"Focused\"}, \"type\": \"shem\"}], \"split\": {\"branches\": [{\"blocks\": [{\"id\": \"rect\", \"label\": \"Mesa Dual Rectifier\", \"model\": 576893, \"params\": {\"input\": 0, \"output\": 0}, \"ref\": \"70207\", \"type\": \"amp-nam\"}, {\"id\": \"v30\", \"label\": \"Mesa 4x12 Vintage 30\", \"model\": \"239394\", \"params\": {\"level\": 0}, \"ref\": \"45023\", \"type\": \"cab\"}], \"id\": \"lane-a\"}, {\"blocks\": [{\"id\": \"jc\", \"label\": \"Roland JC-120\", \"model\": \"397610\", \"params\": {\"input\": -3, \"output\": 0}, \"ref\": \"6530\", \"type\": \"amp\"}], \"id\": \"lane-b\"}], \"gain\": -3, \"mode\": \"merge\"}}, \"id\": \"guitar-1\", \"midi\": false, \"name\": \"Eight-String Nu\", \"role\": \"guitar\", \"states\": [{\"blocks\": {\"chorus\": true, \"dly\": true, \"emet-7ncs\": false, \"killswitch-4gqg\": false, \"met\": false, \"oct\": false, \"rect\": false, \"v30\": false}, \"branches\": {\"lane-a\": {\"mute\": true}}, \"id\": \"st-guitar-1-A\", \"name\": \"Dream Clean\", \"params\": {\"met\": {\"thresh\": -70}}}, {\"blocks\": {\"chorus\": false, \"dly\": false, \"killswitch-4gqg\": false, \"met\": true, \"oct\": false, \"rect\": false, \"v30\": false}, \"branches\": {\"lane-a\": {\"mute\": true}}, \"id\": \"st-guitar-1-B\", \"name\": \"Whisper Clean\", \"params\": {\"met\": {\"thresh\": -70}, \"verb\": {\"mix\": 14}}}, {\"blocks\": {\"chorus\": false, \"dly\": false, \"eq\": true, \"jc\": false, \"killswitch-4gqg\": false, \"met\": true, \"oct\": false, \"reverb-shimmer-ikua\": false}, \"branches\": {\"lane-b\": {\"mute\": true}}, \"id\": \"st-guitar-1-C\", \"name\": \"Heavy Low\", \"params\": {\"verb\": {\"decay\": 1.2, \"mix\": 8}}}, {\"blocks\": {\"chorus\": true, \"dly\": true, \"jc\": false, \"killswitch-4gqg\": false, \"oct\": false}, \"branches\": {\"lane-b\": {\"mute\": true}}, \"id\": \"st-guitar-1-D\", \"name\": \"Shoegaze Wall\", \"params\": {\"verb\": {\"decay\": 3.8, \"mix\": 30}}}, {\"blocks\": {\"chorus\": true, \"dly\": false, \"emet-7ncs\": false, \"jc\": false, \"met\": false, \"oct\": false, \"shem-ogmr\": false}, \"branches\": {\"lane-b\": {\"mute\": true}}, \"id\": \"st-guitar-1-E\", \"name\": \"Octave Dive\", \"params\": {}}]}], \"role\": \"guitar\", \"scenes\": [{\"blocks\": {\"chorus\": true, \"dly\": true, \"emet-7ncs\": false, \"killswitch-4gqg\": false, \"met\": false, \"oct\": false, \"rect\": false, \"v30\": false}, \"branches\": {\"lane-a\": {\"mute\": true}}, \"id\": \"A\", \"lanes\": {\"guitar-1\": {\"state\": \"st-guitar-1-A\"}}, \"name\": \"Dream Clean\", \"params\": {\"met\": {\"thresh\": -70}}}, {\"blocks\": {\"chorus\": false, \"dly\": false, \"killswitch-4gqg\": false, \"met\": true, \"oct\": false, \"rect\": false, \"v30\": false}, \"branches\": {\"lane-a\": {\"mute\": true}}, \"id\": \"B\", \"lanes\": {\"guitar-1\": {\"state\": \"st-guitar-1-B\"}}, \"name\": \"Whisper Clean\", \"params\": {\"met\": {\"thresh\": -70}, \"verb\": {\"mix\": 14}}}, {\"blocks\": {\"chorus\": false, \"dly\": false, \"eq\": true, \"jc\": false, \"killswitch-4gqg\": false, \"met\": true, \"oct\": false, \"reverb-shimmer-ikua\": false}, \"branches\": {\"lane-b\": {\"mute\": true}}, \"id\": \"C\", \"lanes\": {\"guitar-1\": {\"state\": \"st-guitar-1-C\"}}, \"name\": \"Heavy Low\", \"params\": {\"verb\": {\"decay\": 1.2, \"mix\": 8}}}, {\"blocks\": {\"chorus\": true, \"dly\": true, \"jc\": false, \"killswitch-4gqg\": false, \"oct\": false}, \"branches\": {\"lane-b\": {\"mute\": true}}, \"id\": \"D\", \"lanes\": {\"guitar-1\": {\"state\": \"st-guitar-1-D\"}}, \"name\": \"Shoegaze Wall\", \"params\": {\"verb\": {\"decay\": 3.8, \"mix\": 30}}}, {\"blocks\": {\"chorus\": true, \"dly\": false, \"emet-7ncs\": false, \"jc\": false, \"met\": false, \"oct\": false, \"shem-ogmr\": false}, \"branches\": {\"lane-b\": {\"mute\": true}}, \"id\": \"E\", \"lanes\": {\"guitar-1\": {\"level\": 2, \"state\": \"st-guitar-1-E\"}}, \"level\": 2, \"name\": \"Octave Dive\"}]}"
 }

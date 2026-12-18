@@ -336,7 +336,6 @@
       "dly": true,
       "emet-afi4": false,
       "met": false,
-      "shem-w8sy": false,
       "ts": false
      },
      "params": {},
@@ -368,12 +367,12 @@
      "name": "Low Riff",
      "blocks": {
       "chorus": false,
-      "comp": false,
+      "comp": true,
       "dly": false,
-      "emet-afi4": false,
-      "met": false,
+      "met": true,
       "shim": false,
-      "ts": true
+      "ts": false,
+      "verb": false
      },
      "params": {},
      "branches": {
@@ -920,7 +919,6 @@
     "dly": true,
     "emet-afi4": false,
     "met": false,
-    "shem-w8sy": false,
     "ts": false,
     "boost": false,
     "dly-2": true,
@@ -1013,12 +1011,12 @@
    "name": "Low Riff",
    "blocks": {
     "chorus": false,
-    "comp": false,
+    "comp": true,
     "dly": false,
-    "emet-afi4": false,
-    "met": false,
+    "met": true,
     "shim": false,
-    "ts": true,
+    "ts": false,
+    "verb": false,
     "boost": false,
     "dly-2": false,
     "shim-2": false,
@@ -1231,8 +1229,7 @@
       "usb": false,
       "rec_mode": "tracks_di",
       "mix": true,
-      "count_in": 0,
-      "transcribe": "manual"
+      "count_in": 0
      },
      "foot": 9
     },
@@ -1249,8 +1246,7 @@
      "id": "compo-global",
      "type": "compo",
      "params": {
-      "keep_s": 30,
-      "transcribe": true
+      "keep_s": 30
      }
     }
    ]

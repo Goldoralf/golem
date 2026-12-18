@@ -248,7 +248,6 @@
     "chorus": false,
     "dly": false,
     "phaser-js-37nf": false,
-    "radio-b58p": false,
     "sustainer-faku": false
    },
    "id": "A",
@@ -283,11 +282,10 @@
   },
   {
    "blocks": {
-    "chorus": false,
+    "chorus": true,
     "dly": true,
     "phaser-js-37nf": false,
-    "radio-b58p": false,
-    "sustainer-faku": false
+    "radio-b58p": false
    },
    "id": "C",
    "lanes": {
@@ -301,10 +299,8 @@
   },
   {
    "blocks": {
-    "chorus": true,
+    "chorus": false,
     "dly": true,
-    "phaser-js-37nf": false,
-    "radio-b58p": false,
     "sustainer-faku": false
    },
    "id": "D",
@@ -347,7 +343,6 @@
     "chorus": false,
     "dly": false,
     "phaser-js-37nf": false,
-    "radio-b58p": false,
     "sustainer-faku": false
    },
    "branches": {},
@@ -375,11 +370,10 @@
   },
   {
    "blocks": {
-    "chorus": false,
+    "chorus": true,
     "dly": true,
     "phaser-js-37nf": false,
-    "radio-b58p": false,
-    "sustainer-faku": false
+    "radio-b58p": false
    },
    "branches": {},
    "id": "st-guitar-1-C",
@@ -388,10 +382,8 @@
   },
   {
    "blocks": {
-    "chorus": true,
+    "chorus": false,
     "dly": true,
-    "phaser-js-37nf": false,
-    "radio-b58p": false,
     "sustainer-faku": false
    },
    "branches": {},

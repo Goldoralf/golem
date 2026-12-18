@@ -104,11 +104,27 @@
      {
       "id": "nylon",
       "params": {
-       "body": 60,
-       "mic": 70,
-       "mix": 100,
-       "model": "Classical",
-       "top": 40
+       "body": 50,
+       "bypass": false,
+       "comp": 0,
+       "decay": 50,
+       "level": 0,
+       "low_cut": 20,
+       "mic": 75,
+       "mix": 0,
+       "model": "Dreadnought",
+       "pickup": "Single Coil",
+       "pickup_pos": "Neck",
+       "piezo": 0,
+       "quack": 0,
+       "room": 0,
+       "size": 100,
+       "top": 50,
+       "twelve": false,
+       "twelve_delay": 2.5,
+       "twelve_detune": 4,
+       "twelve_level": 0,
+       "width": 40
       },
       "type": "acoustic-sim"
      }
@@ -136,7 +152,7 @@
         {
          "id": "crunch",
          "label": "Fender Deluxe Reverb II",
-         "model": "413045",
+         "model": 418175,
          "params": {
           "input": -2,
           "output": 0
@@ -188,6 +204,7 @@
     {
      "blocks": {
       "chorus": false,
+      "clean": false,
       "dly": true,
       "nylon": true,
       "sustainer-0ymm": false
@@ -282,6 +299,7 @@
   {
    "blocks": {
     "chorus": false,
+    "clean": false,
     "dly": true,
     "nylon": true,
     "sustainer-0ymm": false
@@ -464,11 +482,27 @@
    {
     "id": "nylon",
     "params": {
-     "body": 60,
-     "mic": 70,
-     "mix": 100,
-     "model": "Classical",
-     "top": 40
+     "body": 50,
+     "bypass": false,
+     "comp": 0,
+     "decay": 50,
+     "level": 0,
+     "low_cut": 20,
+     "mic": 75,
+     "mix": 0,
+     "model": "Dreadnought",
+     "pickup": "Single Coil",
+     "pickup_pos": "Neck",
+     "piezo": 0,
+     "quack": 0,
+     "room": 0,
+     "size": 100,
+     "top": 50,
+     "twelve": false,
+     "twelve_delay": 2.5,
+     "twelve_detune": 4,
+     "twelve_level": 0,
+     "width": 40
     },
     "type": "acoustic-sim"
    }
@@ -496,7 +530,7 @@
       {
        "id": "crunch",
        "label": "Fender Deluxe Reverb II",
-       "model": "413045",
+       "model": 418175,
        "params": {
         "input": -2,
         "output": 0
@@ -521,7 +555,7 @@
   {
    "type": "amp",
    "ref": "6237",
-   "model": "413045"
+   "model": 418175
   }
  ],
  "origin": "factory",
@@ -563,11 +597,11 @@
    "url": "https://www.tone3000.com/tones/fender-deluxe-reverb-ii-clean-and-overdrive-6237"
   },
   {
-   "sha256": "028aa2425920d722ed3e2d54abbef4af4cc418338f832cc7b155c04b7c353b9a",
+   "sha256": "cdd446b86361a44ad054195281752b478cc239ea82d317db45265f2e03053973",
    "uid": "t3k:6237",
    "kind": "amp-cab",
-   "bytes": 297389,
-   "name": "DRIIcrnch_v5_g5_Mv3_t4_m7p_b3_p7_SM57",
+   "bytes": 297453,
+   "name": "Deluxe Reverb II_two overdrives into clean channel with SM57",
    "source": "t3k",
    "amp": "Fender Deluxe Reverb II",
    "arch": "2",
@@ -599,5 +633,5 @@
    "creator": "user"
   }
  ],
- "deps_sig": "{\"anims\": {\"10\": \"glitch\", \"6\": \"fire\", \"7\": \"scanner\", \"9\": \"sheen\", \"A\": \"ember\", \"B\": \"aurora\", \"C\": \"ripple\", \"D\": \"snow\", \"E\": \"pulse\"}, \"backing\": null, \"bpm\": 76, \"chain\": {\"post\": [{\"id\": \"sustainer-0ymm\", \"params\": {\"bloom\": -3, \"bypass\": false, \"carry\": true, \"chord\": \"Strongest\", \"color\": 50, \"delay\": 400, \"distance\": 3, \"drift\": 30, \"dry\": 0, \"duck\": 0, \"feed\": false, \"harmonic\": \"Natural Low\", \"lowest\": 70, \"max_time\": 15, \"mode\": \"Feedback\", \"mute_sens\": 50, \"release\": 150, \"rise\": 1500, \"source\": \"Main\", \"thresh\": -66, \"tone\": 0, \"trails\": true, \"trigger\": \"Auto\"}, \"type\": \"sustainer\"}, {\"foot\": 6, \"id\": \"chorus\", \"params\": {\"depth\": 4, \"mix\": 0.35, \"mode\": \"Classic\", \"profile\": \"Guitar Clean\", \"rate\": 0.5}, \"type\": \"chorus\"}, {\"foot\": 7, \"id\": \"dly\", \"params\": {\"feedback\": 28, \"mix\": 14, \"model\": \"Digital\", \"time\": \"1/4\"}, \"type\": \"delay\"}, {\"id\": \"plate\", \"params\": {\"decay\": 1.8, \"hicut\": 8000, \"mix\": 22, \"size\": 24}, \"type\": \"reverb-plate\"}], \"pre\": [{\"id\": \"gate\", \"params\": {\"release\": 120, \"thresh\": -60}, \"type\": \"gate\"}, {\"id\": \"comp\", \"params\": {\"attack\": 15, \"character\": \"Clean\", \"makeup\": 3, \"ratio\": 2.5, \"thresh\": -22}, \"type\": \"comp\"}, {\"id\": \"nylon\", \"params\": {\"body\": 60, \"mic\": 70, \"mix\": 100, \"model\": \"Classical\", \"top\": 40}, \"type\": \"acoustic-sim\"}], \"split\": {\"branches\": [{\"blocks\": [{\"id\": \"clean\", \"label\": \"Fender Deluxe Reverb II\", \"model\": \"418153\", \"params\": {\"input\": -2, \"output\": 0}, \"ref\": \"6237\", \"type\": \"amp\"}], \"id\": \"lane-a\"}, {\"blocks\": [{\"id\": \"crunch\", \"label\": \"Fender Deluxe Reverb II\", \"model\": \"413045\", \"params\": {\"input\": -2, \"output\": 0}, \"ref\": \"6237\", \"type\": \"amp\"}], \"id\": \"lane-b\"}], \"gain\": -3, \"mode\": \"merge\"}}, \"colors\": {\"10\": \"#ffb703\", \"6\": \"#ffb703\", \"7\": \"#ffb703\", \"9\": \"#ffb703\", \"A\": \"#ffb703\", \"B\": \"#ffb703\", \"C\": \"#ffb703\", \"D\": \"#ffb703\", \"E\": \"#ffb703\"}, \"config\": {\"gen\": {\"blocks\": [{\"foot\": 10, \"id\": \"drums\", \"params\": {\"fills\": [], \"kit\": \"drums-black-pearl\", \"patterns\": [\"library/grooves/golem-rock-8.mid\"]}, \"type\": \"drums\"}], \"out\": \"1-2\"}, \"rec\": {\"blocks\": [{\"foot\": 9, \"id\": \"rec-global\", \"type\": \"rec\"}]}}, \"lanes\": [{\"chain\": {\"post\": [{\"id\": \"sustainer-0ymm\", \"params\": {\"bloom\": -3, \"bypass\": false, \"carry\": true, \"chord\": \"Strongest\", \"color\": 50, \"delay\": 400, \"distance\": 3, \"drift\": 30, \"dry\": 0, \"duck\": 0, \"feed\": false, \"harmonic\": \"Natural Low\", \"lowest\": 70, \"max_time\": 15, \"mode\": \"Feedback\", \"mute_sens\": 50, \"release\": 150, \"rise\": 1500, \"source\": \"Main\", \"thresh\": -66, \"tone\": 0, \"trails\": true, \"trigger\": \"Auto\"}, \"type\": \"sustainer\"}, {\"foot\": 6, \"id\": \"chorus\", \"params\": {\"depth\": 4, \"mix\": 0.35, \"mode\": \"Classic\", \"profile\": \"Guitar Clean\", \"rate\": 0.5}, \"type\": \"chorus\"}, {\"foot\": 7, \"id\": \"dly\", \"params\": {\"feedback\": 28, \"mix\": 14, \"model\": \"Digital\", \"time\": \"1/4\"}, \"type\": \"delay\"}, {\"id\": \"plate\", \"params\": {\"decay\": 1.8, \"hicut\": 8000, \"mix\": 22, \"size\": 24}, \"type\": \"reverb-plate\"}], \"pre\": [{\"id\": \"gate\", \"params\": {\"release\": 120, \"thresh\": -60}, \"type\": \"gate\"}, {\"id\": \"comp\", \"params\": {\"attack\": 15, \"character\": \"Clean\", \"makeup\": 3, \"ratio\": 2.5, \"thresh\": -22}, \"type\": \"comp\"}, {\"id\": \"nylon\", \"params\": {\"body\": 60, \"mic\": 70, \"mix\": 100, \"model\": \"Classical\", \"top\": 40}, \"type\": \"acoustic-sim\"}], \"split\": {\"branches\": [{\"blocks\": [{\"id\": \"clean\", \"label\": \"Fender Deluxe Reverb II\", \"model\": \"418153\", \"params\": {\"input\": -2, \"output\": 0}, \"ref\": \"6237\", \"type\": \"amp\"}], \"id\": \"lane-a\"}, {\"blocks\": [{\"id\": \"crunch\", \"label\": \"Fender Deluxe Reverb II\", \"model\": \"413045\", \"params\": {\"input\": -2, \"output\": 0}, \"ref\": \"6237\", \"type\": \"amp\"}], \"id\": \"lane-b\"}], \"gain\": -3, \"mode\": \"merge\"}}, \"id\": \"guitar-1\", \"midi\": false, \"name\": \"Pop Chorus\", \"role\": \"guitar\", \"states\": [{\"blocks\": {\"chorus\": true, \"dly\": false, \"nylon\": false, \"sustainer-0ymm\": false}, \"branches\": {\"lane-b\": {\"mute\": true}}, \"id\": \"st-guitar-1-A\", \"name\": \"Verse Clean\", \"params\": {}}, {\"blocks\": {\"chorus\": false, \"dly\": false, \"nylon\": false, \"sustainer-0ymm\": false}, \"branches\": {\"lane-a\": {\"mute\": true}}, \"id\": \"st-guitar-1-B\", \"name\": \"Chorus Crunch\", \"params\": {}}, {\"blocks\": {\"chorus\": false, \"dly\": true, \"nylon\": true, \"sustainer-0ymm\": false}, \"branches\": {\"lane-b\": {\"mute\": true}}, \"id\": \"st-guitar-1-C\", \"name\": \"Nylon Solo\", \"params\": {\"plate\": {\"mix\": 26}}}, {\"blocks\": {\"chorus\": true, \"dly\": true, \"nylon\": false}, \"branches\": {\"lane-b\": {\"mute\": true}}, \"id\": \"st-guitar-1-D\", \"name\": \"Ballad Arp\", \"params\": {}}, {\"blocks\": {\"chorus\": true, \"dly\": true, \"nylon\": false}, \"branches\": {\"lane-a\": {\"mute\": true}}, \"id\": \"st-guitar-1-E\", \"name\": \"Bridge Drive\", \"params\": {}}]}], \"role\": \"guitar\", \"scenes\": [{\"blocks\": {\"chorus\": true, \"dly\": false, \"nylon\": false, \"sustainer-0ymm\": false}, \"branches\": {\"lane-b\": {\"mute\": true}}, \"id\": \"A\", \"lanes\": {\"guitar-1\": {\"state\": \"st-guitar-1-A\"}}, \"name\": \"Verse Clean\"}, {\"blocks\": {\"chorus\": false, \"dly\": false, \"nylon\": false, \"sustainer-0ymm\": false}, \"branches\": {\"lane-a\": {\"mute\": true}}, \"id\": \"B\", \"lanes\": {\"guitar-1\": {\"state\": \"st-guitar-1-B\"}}, \"name\": \"Chorus Crunch\"}, {\"blocks\": {\"chorus\": false, \"dly\": true, \"nylon\": true, \"sustainer-0ymm\": false}, \"branches\": {\"lane-b\": {\"mute\": true}}, \"id\": \"C\", \"lanes\": {\"guitar-1\": {\"level\": 2, \"state\": \"st-guitar-1-C\"}}, \"level\": 2, \"name\": \"Nylon Solo\", \"params\": {\"plate\": {\"mix\": 26}}}, {\"blocks\": {\"chorus\": true, \"dly\": true, \"nylon\": false}, \"branches\": {\"lane-b\": {\"mute\": true}}, \"id\": \"D\", \"lanes\": {\"guitar-1\": {\"state\": \"st-guitar-1-D\"}}, \"name\": \"Ballad Arp\"}, {\"blocks\": {\"chorus\": true, \"dly\": true, \"nylon\": false}, \"branches\": {\"lane-a\": {\"mute\": true}}, \"id\": \"E\", \"lanes\": {\"guitar-1\": {\"level\": 1, \"state\": \"st-guitar-1-E\"}}, \"level\": 1, \"name\": \"Bridge Drive\"}]}"
+ "deps_sig": "{\"anims\": {\"10\": \"glitch\", \"6\": \"fire\", \"7\": \"scanner\", \"9\": \"sheen\", \"A\": \"ember\", \"B\": \"aurora\", \"C\": \"ripple\", \"D\": \"snow\", \"E\": \"pulse\"}, \"backing\": null, \"bpm\": 76, \"chain\": {\"post\": [{\"id\": \"sustainer-0ymm\", \"params\": {\"bloom\": -3, \"bypass\": false, \"carry\": true, \"chord\": \"Strongest\", \"color\": 50, \"delay\": 400, \"distance\": 3, \"drift\": 30, \"dry\": 0, \"duck\": 0, \"feed\": false, \"harmonic\": \"Natural Low\", \"lowest\": 70, \"max_time\": 15, \"mode\": \"Feedback\", \"mute_sens\": 50, \"release\": 150, \"rise\": 1500, \"source\": \"Main\", \"thresh\": -66, \"tone\": 0, \"trails\": true, \"trigger\": \"Auto\"}, \"type\": \"sustainer\"}, {\"foot\": 6, \"id\": \"chorus\", \"params\": {\"depth\": 4, \"mix\": 0.35, \"mode\": \"Classic\", \"profile\": \"Guitar Clean\", \"rate\": 0.5}, \"type\": \"chorus\"}, {\"foot\": 7, \"id\": \"dly\", \"params\": {\"feedback\": 28, \"mix\": 14, \"model\": \"Digital\", \"time\": \"1/4\"}, \"type\": \"delay\"}, {\"id\": \"plate\", \"params\": {\"decay\": 1.8, \"hicut\": 8000, \"mix\": 22, \"size\": 24}, \"type\": \"reverb-plate\"}], \"pre\": [{\"id\": \"gate\", \"params\": {\"release\": 120, \"thresh\": -60}, \"type\": \"gate\"}, {\"id\": \"comp\", \"params\": {\"attack\": 15, \"character\": \"Clean\", \"makeup\": 3, \"ratio\": 2.5, \"thresh\": -22}, \"type\": \"comp\"}, {\"id\": \"nylon\", \"params\": {\"body\": 50, \"bypass\": false, \"comp\": 0, \"decay\": 50, \"level\": 0, \"low_cut\": 20, \"mic\": 75, \"mix\": 0, \"model\": \"Dreadnought\", \"pickup\": \"Single Coil\", \"pickup_pos\": \"Neck\", \"piezo\": 0, \"quack\": 0, \"room\": 0, \"size\": 100, \"top\": 50, \"twelve\": false, \"twelve_delay\": 2.5, \"twelve_detune\": 4, \"twelve_level\": 0, \"width\": 40}, \"type\": \"acoustic-sim\"}], \"split\": {\"branches\": [{\"blocks\": [{\"id\": \"clean\", \"label\": \"Fender Deluxe Reverb II\", \"model\": \"418153\", \"params\": {\"input\": -2, \"output\": 0}, \"ref\": \"6237\", \"type\": \"amp\"}], \"id\": \"lane-a\"}, {\"blocks\": [{\"id\": \"crunch\", \"label\": \"Fender Deluxe Reverb II\", \"model\": 418175, \"params\": {\"input\": -2, \"output\": 0}, \"ref\": \"6237\", \"type\": \"amp\"}], \"id\": \"lane-b\"}], \"gain\": -3, \"mode\": \"merge\"}}, \"colors\": {\"10\": \"#ffb703\", \"6\": \"#ffb703\", \"7\": \"#ffb703\", \"9\": \"#ffb703\", \"A\": \"#ffb703\", \"B\": \"#ffb703\", \"C\": \"#ffb703\", \"D\": \"#ffb703\", \"E\": \"#ffb703\"}, \"config\": {\"gen\": {\"blocks\": [{\"foot\": 10, \"id\": \"drums\", \"params\": {\"fills\": [], \"kit\": \"drums-black-pearl\", \"patterns\": [\"library/grooves/golem-rock-8.mid\"]}, \"type\": \"drums\"}], \"out\": \"1-2\"}, \"rec\": {\"blocks\": [{\"foot\": 9, \"id\": \"rec-global\", \"type\": \"rec\"}]}}, \"lanes\": [{\"chain\": {\"post\": [{\"id\": \"sustainer-0ymm\", \"params\": {\"bloom\": -3, \"bypass\": false, \"carry\": true, \"chord\": \"Strongest\", \"color\": 50, \"delay\": 400, \"distance\": 3, \"drift\": 30, \"dry\": 0, \"duck\": 0, \"feed\": false, \"harmonic\": \"Natural Low\", \"lowest\": 70, \"max_time\": 15, \"mode\": \"Feedback\", \"mute_sens\": 50, \"release\": 150, \"rise\": 1500, \"source\": \"Main\", \"thresh\": -66, \"tone\": 0, \"trails\": true, \"trigger\": \"Auto\"}, \"type\": \"sustainer\"}, {\"foot\": 6, \"id\": \"chorus\", \"params\": {\"depth\": 4, \"mix\": 0.35, \"mode\": \"Classic\", \"profile\": \"Guitar Clean\", \"rate\": 0.5}, \"type\": \"chorus\"}, {\"foot\": 7, \"id\": \"dly\", \"params\": {\"feedback\": 28, \"mix\": 14, \"model\": \"Digital\", \"time\": \"1/4\"}, \"type\": \"delay\"}, {\"id\": \"plate\", \"params\": {\"decay\": 1.8, \"hicut\": 8000, \"mix\": 22, \"size\": 24}, \"type\": \"reverb-plate\"}], \"pre\": [{\"id\": \"gate\", \"params\": {\"release\": 120, \"thresh\": -60}, \"type\": \"gate\"}, {\"id\": \"comp\", \"params\": {\"attack\": 15, \"character\": \"Clean\", \"makeup\": 3, \"ratio\": 2.5, \"thresh\": -22}, \"type\": \"comp\"}, {\"id\": \"nylon\", \"params\": {\"body\": 50, \"bypass\": false, \"comp\": 0, \"decay\": 50, \"level\": 0, \"low_cut\": 20, \"mic\": 75, \"mix\": 0, \"model\": \"Dreadnought\", \"pickup\": \"Single Coil\", \"pickup_pos\": \"Neck\", \"piezo\": 0, \"quack\": 0, \"room\": 0, \"size\": 100, \"top\": 50, \"twelve\": false, \"twelve_delay\": 2.5, \"twelve_detune\": 4, \"twelve_level\": 0, \"width\": 40}, \"type\": \"acoustic-sim\"}], \"split\": {\"branches\": [{\"blocks\": [{\"id\": \"clean\", \"label\": \"Fender Deluxe Reverb II\", \"model\": \"418153\", \"params\": {\"input\": -2, \"output\": 0}, \"ref\": \"6237\", \"type\": \"amp\"}], \"id\": \"lane-a\"}, {\"blocks\": [{\"id\": \"crunch\", \"label\": \"Fender Deluxe Reverb II\", \"model\": 418175, \"params\": {\"input\": -2, \"output\": 0}, \"ref\": \"6237\", \"type\": \"amp\"}], \"id\": \"lane-b\"}], \"gain\": -3, \"mode\": \"merge\"}}, \"id\": \"guitar-1\", \"midi\": false, \"name\": \"Pop Chorus\", \"role\": \"guitar\", \"states\": [{\"blocks\": {\"chorus\": true, \"dly\": false, \"nylon\": false, \"sustainer-0ymm\": false}, \"branches\": {\"lane-b\": {\"mute\": true}}, \"id\": \"st-guitar-1-A\", \"name\": \"Verse Clean\", \"params\": {}}, {\"blocks\": {\"chorus\": false, \"dly\": false, \"nylon\": false, \"sustainer-0ymm\": false}, \"branches\": {\"lane-a\": {\"mute\": true}}, \"id\": \"st-guitar-1-B\", \"name\": \"Chorus Crunch\", \"params\": {}}, {\"blocks\": {\"chorus\": false, \"clean\": false, \"dly\": true, \"nylon\": true, \"sustainer-0ymm\": false}, \"branches\": {\"lane-b\": {\"mute\": true}}, \"id\": \"st-guitar-1-C\", \"name\": \"Nylon Solo\", \"params\": {\"plate\": {\"mix\": 26}}}, {\"blocks\": {\"chorus\": true, \"dly\": true, \"nylon\": false}, \"branches\": {\"lane-b\": {\"mute\": true}}, \"id\": \"st-guitar-1-D\", \"name\": \"Ballad Arp\", \"params\": {}}, {\"blocks\": {\"chorus\": true, \"dly\": true, \"nylon\": false}, \"branches\": {\"lane-a\": {\"mute\": true}}, \"id\": \"st-guitar-1-E\", \"name\": \"Bridge Drive\", \"params\": {}}]}], \"role\": \"guitar\", \"scenes\": [{\"blocks\": {\"chorus\": true, \"dly\": false, \"nylon\": false, \"sustainer-0ymm\": false}, \"branches\": {\"lane-b\": {\"mute\": true}}, \"id\": \"A\", \"lanes\": {\"guitar-1\": {\"state\": \"st-guitar-1-A\"}}, \"name\": \"Verse Clean\"}, {\"blocks\": {\"chorus\": false, \"dly\": false, \"nylon\": false, \"sustainer-0ymm\": false}, \"branches\": {\"lane-a\": {\"mute\": true}}, \"id\": \"B\", \"lanes\": {\"guitar-1\": {\"state\": \"st-guitar-1-B\"}}, \"name\": \"Chorus Crunch\"}, {\"blocks\": {\"chorus\": false, \"clean\": false, \"dly\": true, \"nylon\": true, \"sustainer-0ymm\": false}, \"branches\": {\"lane-b\": {\"mute\": true}}, \"id\": \"C\", \"lanes\": {\"guitar-1\": {\"level\": 2, \"state\": \"st-guitar-1-C\"}}, \"level\": 2, \"name\": \"Nylon Solo\", \"params\": {\"plate\": {\"mix\": 26}}}, {\"blocks\": {\"chorus\": true, \"dly\": true, \"nylon\": false}, \"branches\": {\"lane-b\": {\"mute\": true}}, \"id\": \"D\", \"lanes\": {\"guitar-1\": {\"state\": \"st-guitar-1-D\"}}, \"name\": \"Ballad Arp\"}, {\"blocks\": {\"chorus\": true, \"dly\": true, \"nylon\": false}, \"branches\": {\"lane-a\": {\"mute\": true}}, \"id\": \"E\", \"lanes\": {\"guitar-1\": {\"level\": 1, \"state\": \"st-guitar-1-E\"}}, \"level\": 1, \"name\": \"Bridge Drive\"}]}"
 }

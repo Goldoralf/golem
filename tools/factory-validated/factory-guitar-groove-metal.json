@@ -219,8 +219,7 @@
   {
    "blocks": {
     "boost": false,
-    "chorus": false,
-    "dly": false
+    "chorus": false
    },
    "branches": {
     "lane-b": {
@@ -319,8 +318,7 @@
   {
    "blocks": {
     "boost": false,
-    "chorus": false,
-    "dly": false
+    "chorus": false
    },
    "branches": {
     "lane-b": {

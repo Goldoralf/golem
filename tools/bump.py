@@ -8,7 +8,7 @@ télécharge les archives de la version demandée, RECALCULE leurs empreintes, l
 elle en publie un, puis écrit TOUS les fichiers de l'épingle. Tout ou rien : une empreinte qui ne correspond pas, un
 fichier dont la forme a changé (le motif attendu ne s'y trouve pas exactement une fois), et rien n'est écrit.
 
-    tools/bump.py golem-fx 0.8.3
+    tools/bump.py golem-fx 0.8.4
     tools/bump.py golem-engine 9.9-g9 [--system linux|windows|both]
     tools/bump.py reaper 7.86 --played-on-rig      # REAPER se JOUE au rig avant d'être épinglé : l'outil le demande
     tools/bump.py factory-demos factory-demos-v5

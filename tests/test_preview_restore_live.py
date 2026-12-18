@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Une démo PREND le moteur, puis le rend. Le retour remettait toujours le brouillon du Designer (.sandbox.json) : un
-rappel fait pendant le rendu attendait son tour, puis ce retour le remplaçait comme « périmé ». Raph rappelle
+rappel fait pendant le rendu attendait son tour, puis ce retour le remplaçait comme « périmé ». Le mainteneur rappelle
 my-lovely-man pendant les démos de golem.fm, le moteur reste sur « Karaoke » (2026-12-11). On remet ce qui est chargé."""
 from bridge import app, preview, recall
 from bridge.state import state

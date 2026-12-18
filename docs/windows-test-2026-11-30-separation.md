@@ -86,9 +86,9 @@ The checks, after the fixes:
    `CUDAExecutionProvider`. No Defender trouble seen.
 2. **Cancel** ✓ (after the fix) — pressed during the silent torch download: `cancelled` in 2 s, no python/pip left,
    venv and `complete` removed.
-3. **The list** ✓ — 169 models in 4.6 s, groups MDXC 97 · MDX 39 · VR 29 · Demucs 4; search ("karaoke") and the
+3. **The list** ✓ — 169 models in 4.6 s, four groups (97 · 39 · 29 · 4 models); search ("karaoke") and the
    group/Installed chips filter.
-4. **One model** ✓ — `UVR-MDX-NET-Inst_HQ_3.onnx` (66.8 MB) installed in 16 s; Use fills Model and the models folder;
+4. **One model** ✓ — an instrumental model (`.onnx`, 66.8 MB) installed in 16 s; Use fills Model and the models folder;
    *Try it*: 2 files in 11.5 s, guessed Instrumental → other, Vocals → vocals; the log shows CUDA for torch and
    onnxruntime. Name ▸ Add and test: **passed, 0.70× real time**, residual −24 dB, silence stays silent. The 0.70× is
    mostly the program's start (~8 s of torch import and model load per run), not the separation. Engine, model and

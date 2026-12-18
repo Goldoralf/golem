@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""LE LOOPER S'ARRÊTE QUAND LE TEMPO CHANGE (décision de Raph, 2026-12-09 — docs/bars-format.md §6).
+"""LE LOOPER S'ARRÊTE QUAND LE TEMPO CHANGE (décision du mainteneur, 2026-12-09 — docs/bars-format.md §6).
 
 Une boucle est enregistrée à un tempo : sa longueur est fixe. Quand la chanson passe à une section d'un autre tempo
 (la carte des mesures, `bars.tempo_segments`), elle ne retomberait plus sur les temps : on la COUPE (elle s'arrête,

@@ -447,7 +447,7 @@ def _origin_of(job, doc):
         return "draft (never saved)"
     at, rev = g("saved_at"), g("rev")
     if g("factory"):
-        # un patch d'USINE n'a jamais de date de sauvegarde : golem.fm le marque `factory` + la version du lot (Raph 2026-12-11)
+        # un patch d'USINE n'a jamais de date de sauvegarde : golem.fm le marque `factory` + la version du lot (le mainteneur 2026-12-11)
         return "factory" + (f" rev {rev}" if rev is not None else "")
     if at or rev is not None:
         return "saved " + str(at or "?") + (f" rev {rev}" if rev is not None else "")
@@ -614,7 +614,7 @@ def _patch_preview(job):
     preset, role, lane, scenes, settled, missing = _trial_preset(job, ".patch-preview.tmp", pid=pid, carrier=True,
                                                                  complete=True)
     if missing:
-        # UNE DÉMO NE SE REND JAMAIS AVEC UN BOUT DE LANE EN MOINS (Raph, 2026-12-11) : l'essai retire le bloc sans capture
+        # UNE DÉMO NE SE REND JAMAIS AVEC UN BOUT DE LANE EN MOINS (le mainteneur, 2026-12-11) : l'essai retire le bloc sans capture
         # (on entend l'ampli sans sa fuzz, c'est dit), la démo publiée sur le Store, non — elle mentirait sur le son
         why = {f.get("block"): f.get("why") for f in settled.get("failed") or []}
         raise RuntimeError("refused, nothing rendered: missing capture(s) — " + "; ".join(
@@ -727,7 +727,7 @@ def _manifest_tones():
 #     la même façon. Le patch s'auditionne quand même, amputé de ce qui n'a pas pu venir.
 _INLINE_MAX_BYTES = 48 * 1024 * 1024
 _SETTLE_BUDGET_S = 90.0
-# une DÉMO (patch-preview) télécharge TOUT ce qui manque avant de rendre, sans plafond de taille (Raph, 2026-12-11 :
+# une DÉMO (patch-preview) télécharge TOUT ce qui manque avant de rendre, sans plafond de taille (le mainteneur, 2026-12-11 :
 # « OBLIGATOIRE, sinon il te manque un bout de la lane ») : c'est un job de fond, le temps compte moins que le son juste
 _PREVIEW_SETTLE_S = 900.0
 
@@ -818,7 +818,7 @@ def _settle_captures(blocks, budget_s=_SETTLE_BUDGET_S, max_bytes=_INLINE_MAX_BY
 
 def _carrier_input(lane, imap):
     """Une DÉMO ne joue que la DI de référence à travers le patch : l'entrée n'est qu'un SUPPORT, jamais un
-    instrument branché (Raph, 2026-12-11 : « on n'a pas besoin d'avoir une basse branchée, mets le patch basse sur
+    instrument branché (le mainteneur, 2026-12-11 : « on n'a pas besoin d'avoir une basse branchée, mets le patch basse sur
     l'entrée 1 ou 2, on s'en fout »). Sans entrée du rôle sur la carte, on prend la première entrée audio, telle que
     la carte la nomme (le bake la monte) — l'inputmap n'est jamais réécrite. False si la carte n'a aucune entrée."""
     e = next(iter(imap.get("inputs") or []), None)

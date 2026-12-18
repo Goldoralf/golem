@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""LE TEMPO PAR SECTION (docs/bars-format.md §6, décision de Raph du 2026-12-09) : la carte des mesures donne un tempo
+"""LE TEMPO PAR SECTION (docs/bars-format.md §6, décision du mainteneur du 2026-12-09) : la carte des mesures donne un tempo
 par section, le projet REAPER le suit par des marqueurs posés au chargement de la backing, le décompte prend le tempo
 de la première section, un rappel ou une scène ne l'écrase pas, et rien de ce qui est calé en temps ne bouge."""
 import json
@@ -173,7 +173,7 @@ def test_avec_la_carte_le_rappel_et_la_scene_notent_le_tempo_sans_le_poser(lab):
     assert "noté, pas posé" in lab.log()
 
 
-# ── le looper coupé au changement de tempo (décision de Raph, 2026-12-09) ───────────────────────────────────
+# ── le looper coupé au changement de tempo (décision du mainteneur, 2026-12-09) ───────────────────────────────────
 def test_le_veilleur_coupe_quand_la_lecture_entre_dans_un_autre_tempo():
     from bridge.tempo_watch import TempoWatch
     cuts = []

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Un clip MUET ou TRONQUÉ n'est pas une démo (Raph, 2026-12-14) : il partait chez golem.fm comme réussi. Et le niveau
+"""Un clip MUET ou TRONQUÉ n'est pas une démo (le mainteneur, 2026-12-14) : il partait chez golem.fm comme réussi. Et le niveau
 brut de chaque scène est dit (raw_lufs, raw_peak_db), puisque le clip, lui, est toujours ramené à -16 LUFS."""
 import shutil
 import subprocess

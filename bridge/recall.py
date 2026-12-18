@@ -871,7 +871,7 @@ def restore_live():
     """Après une démo (preview.py a PRIS le moteur pour rendre) : remet ce qui est chargé MAINTENANT — `state.preset_id`
     et sa scène —, pas le brouillon du Designer. reapply_sandbox remettait toujours `.sandbox.json` : un rappel fait
     PENDANT le rendu attendait son tour, puis ce retour le remplaçait comme « périmé » (commands.superseded) et le rack
-    rejouait l'essai d'avant — Raph rappelle my-lovely-man, le moteur reste sur « Karaoke » (2026-12-11).
+    rejouait l'essai d'avant — le mainteneur rappelle my-lovely-man, le moteur reste sur « Karaoke » (2026-12-11).
     Un essai (`sandbox-try`, `patch:<id>`) vit dans le brouillon : lui seul passe encore par reapply_sandbox."""
     invalidate_shape()                                  # le moteur porte le rig de la démo : jamais un scene_apply dessus
     pid, scene = state.preset_id, state.scene_id

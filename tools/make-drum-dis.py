@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Fabrique les DI de batterie AUDIO du golem (Raph, 2026-12-11) : chaque groove MIDI de référence
+"""Fabrique les DI de batterie AUDIO du golem (le mainteneur, 2026-12-11) : chaque groove MIDI de référence
 (library/di-refs/drums/<groove>.mid) est joué UNE fois par un kit d'usine, sec, puis rangé comme une DI
 (`drums/<groove>-di`, kind audio, mono 48 kHz 24 bits) — une DI batterie passe ensuite dans un patch d'EFFETS
 (lane batterie audio, sans bloc drumkit), comme guitar/funk dans un patch guitare.

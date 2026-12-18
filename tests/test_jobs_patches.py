@@ -739,7 +739,7 @@ def test_poller_ne_recule_pas_pour_un_job_deja_en_vol():
 
 
 def test_une_demo_emprunte_une_entree_un_essai_non(rack, monkeypatch):
-    """Raph, 2026-12-11 : une démo de basse n'a pas besoin d'une basse branchée — la DI de référence passe par le patch,
+    """Le mainteneur, 2026-12-11 : une démo de basse n'a pas besoin d'une basse branchée — la DI de référence passe par le patch,
     l'entrée n'est qu'un support. Les démos muse-bass étaient refusées « no bass input on « iTwo » » ; patch-preview
     emprunte maintenant la première entrée de la carte, sans réécrire l'inputmap. Un ESSAI (patch-try) refuse toujours."""
     _blob(monkeypatch, {"schema_version": 2, "role": "bass", "chain": [{"type": "comp", "id": "c1"}], "scenes": []})
@@ -759,7 +759,7 @@ def test_une_demo_emprunte_une_entree_un_essai_non(rack, monkeypatch):
 
 
 def test_une_demo_telecharge_tout_et_refuse_s_il_manque_une_capture(rack, monkeypatch):
-    """Raph, 2026-12-11 : « télécharge les captures manquantes avant d'enregistrer une DI, sinon il te manque un bout de
+    """Le mainteneur, 2026-12-11 : « télécharge les captures manquantes avant d'enregistrer une DI, sinon il te manque un bout de
     la lane — OBLIGATOIRE ». Une démo tire tout (sans plafond de taille, budget de job de fond) ; ce qui manque encore
     refuse la démo en le disant — jamais un rendu avec le bloc retiré, et rien n'est posé dans presets/."""
     from bridge import preview as PV

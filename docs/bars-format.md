@@ -153,7 +153,7 @@ the real time of each bar: golem.fm writes the bars of each part at that part's 
 - **Takes**: `golem_perfrec.write_midi_file` writes the tempo at the take's start, then one tempo event at each
   marker the take crosses, at its place in ticks: a keyboard's MIDI stays on its notes after a tempo change. The
   markers are read when the take **starts** (`rec_tempo`), not at the end.
-- **The looper is cut** (decision of Raph, 2026-12-09): a loop has the length of the tempo it was recorded at; when
+- **The looper is cut** (decision of the maintainer, 2026-12-09): a loop has the length of the tempo it was recorded at; when
   the song enters a section with another tempo, `bridge/tempo_watch.py` (fed by the backing's position) stops the
   loops that play — nothing is erased, a tap plays them again — and erases a loop still being recorded. A new loop
   takes the current section's tempo (`app._looper_timing`). Bridge side: the same on both engines.
@@ -162,7 +162,7 @@ the real time of each bar: golem.fm writes the bars of each part at that part's 
 
 The session is in **beat time**, and Ardour cannot switch a placed region to audio time from Lua: a TempoMap that
 changes during the song would change the stems' length in samples and cut them. So the engine does it another way
-(Raph, 2026-12-09, "push per section"):
+(the maintainer, 2026-12-09, "push per section"):
 
 - **The TempoMap stays fixed during a song**, at the first section's tempo, set **before** the stems are placed
   (`SONGTEMPO.load` in `golem_watch.lua`). A recall or a scene records its tempo (`SONGTEMPO.want`) without setting it;

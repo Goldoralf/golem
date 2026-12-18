@@ -185,7 +185,7 @@ TEMPO_TOL = 0.05                   # BPM : deux sections plus proches que ça ga
 
 
 def tempo_segments(doc):
-    """LE TEMPO PAR SECTION (décision de Raph, 2026-12-09 : par section, pas de rampe) : [(t_s, bpm)] — l'instant
+    """LE TEMPO PAR SECTION (décision du mainteneur, 2026-12-09 : par section, pas de rampe) : [(t_s, bpm)] — l'instant
     (timeline des stems) où chaque tempo commence et ce tempo, en noires par minute. Les sections sont celles de la
     carte (`sections`, que golem.fm écrit d'après les parties de la chanson) ; sans elles, UNE section : la chanson.
     Le tempo d'une section est sa durée réelle rapportée à ses noires (une mesure de 7/8 en vaut 3,5) : exact pour une

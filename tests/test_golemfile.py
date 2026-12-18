@@ -360,7 +360,7 @@ def test_une_version_s_ecoute_et_ne_sort_ni_en_copie_legere_ni_au_cache(tmp_path
     ({"file": "audio/v.mp3"}, "under versions/"),
     ({"file": "versions/absent.mp3"}, "not listed"),
     ({"duration_ms": 102.4}, "duration_ms"),
-    ({"person": "Raph"}, "no person"),
+    ({"person": "Alex"}, "no person"),
 ])
 def test_une_version_mal_formee_est_refusee(tmp_path, bad, why):
     v = dict(LIVE, **bad)

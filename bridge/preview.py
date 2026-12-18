@@ -81,7 +81,7 @@ def _bucket(role, style):
 
 def _di_index():
     """index.json (versionné : les références d'usine) + index.local.json (JAMAIS versionné : les DI que CE golem a
-    enregistrées — les DI batterie audio jouées par un kit, tools/make-drum-dis.py, Raph 2026-12-11). Le local ne
+    enregistrées — les DI batterie audio jouées par un kit, tools/make-drum-dis.py, le mainteneur 2026-12-11). Le local ne
     remplace jamais une référence d'usine du même id."""
     out = {}
     for name in ("index.local.json", "index.json"):
@@ -701,7 +701,7 @@ def _generate_locked(pid, seq, on_scene=None, in_key="1", ref=None, casting=None
                     write_command(dict(cmd, settle=cmd["settle"] * 2))
                     got = _poll_scene(seq, sc, timeout=150)
                     pk = _peak_db(got) if got and os.path.isfile(got) else None
-                # UN CLIP MUET OU TRONQUÉ N'EST PAS UNE DÉMO (Raph, 2026-12-14) : il partait chez golem.fm comme réussi
+                # UN CLIP MUET OU TRONQUÉ N'EST PAS UNE DÉMO (le mainteneur, 2026-12-14) : il partait chez golem.fm comme réussi
                 why = None
                 if not (got and os.path.isfile(got)):
                     why = "no clip rendered (check on the rig)"

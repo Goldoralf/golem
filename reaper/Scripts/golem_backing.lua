@@ -363,7 +363,7 @@ local function load_songclick(path, len)
 end
 
 -- ── LA CARTE DE TEMPO DE LA CHANSON (docs/bars-format.md §6, 2026-12-09) ─────────────────────────────────────────
--- Un tempo PAR SECTION (décision de Raph : pas de rampe). Le bridge écrit `.tempo.txt` (une ligne « secondes bpm »,
+-- Un tempo PAR SECTION (décision du mainteneur : pas de rampe). Le bridge écrit `.tempo.txt` (une ligne « secondes bpm »,
 -- bars.tempo_segments) ; on en fait des MARQUEURS DE TEMPO du projet : le transport change de tempo lui-même, à
 -- l'échantillon, à l'entrée de chaque section — delays synchronisés, boîte à rythmes, looper et horloge MIDI lisent
 -- le tempo projet. Le premier marqueur est à 0 s (le tempo du décompte, arrangement.count_in_seconds).

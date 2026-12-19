@@ -4,7 +4,7 @@
 # REAPER a la sienne dans provision/install-reaper.sh (REAPER_SHA256) ; les compilations depuis les sources
 # (install-nam, install-zconvo, install-spectral) sont épinglées par COMMIT. Prisma, Spectral Compressor et rustup
 # en sont sortis le 2026-11-27 (golem-fx joue leurs blocs).
-a9c5fbbd79624ef28d543c7aec5c511c32c6abc974524c0efb0e84c3811162ee  https://github.com/mikeoliphant/neural-amp-modeler-lv2/releases/download/v0.2.3/neural_amp_modeler_lv2_linux_x64v3.tgz
+aad5f444d762546a9902f9b693eed1c55c10a801c8b7b0b1fa8eafbcc018d0db  https://github.com/mikeoliphant/neural-amp-modeler-lv2/releases/download/v0.2.4/neural_amp_modeler_lv2_linux_x64v3.tgz
 54127bb66a88e5dff23001d2c4141b47da233f71290b02be070e3f7326cb7ba6  https://github.com/asb2m10/dexed/releases/download/v1.1.1/Dexed-1.1.1-lnx.zip
 a6e55064487f624147d515b9ae5fc79a568b69746675b2083abde628ca7bb151  https://github.com/surge-synthesizer/releases-xt/releases/download/1.3.4/surge-xt-linux-x64-1.3.4.deb
 4cf0629aeeff346c1ed9a355ce826febfacf9775bd6f49f09b1b4f9f053b8644  https://github.com/reaper-oss/sws/releases/download/v2.14.0.7/reaper_sws-x86_64.so
@@ -18,17 +18,17 @@ e98e59728b0d7541087b948579c8739f06f63b2cdc594bb1a1687965e0c2e5b1  https://github
 4424135807cb4210fe2c332faf7cdfbb70605bba3f8a81fc1857360a59af04bd  https://github.com/Goldoralf/golem-binaries/releases/download/sfizz-1.2.3-golem/sfizz_1.2.3-0_amd64.deb
 4424135807cb4210fe2c332faf7cdfbb70605bba3f8a81fc1857360a59af04bd  https://ftp.gwdg.de/pub/opensuse/repositories/home:/sfztools:/sfizz/xUbuntu_24.04/amd64/sfizz_1.2.3-0_amd64.deb
 e0eb6337dae3602c8a4f735e6b5245cf35e1e4909242cfaf5517eb2d725207df  https://drumgizmo.org/kits/Aasimonster/aasimonster2_1.zip
-# Plugins Linux PRÉCOMPILÉS (provision/fetch-prebuilt.sh) — dépôt public Goldoralf/golem-binaries, release linux-plugins-v3 (2026-12-07 : NAM v0.2.3 + notre correctif ; v2 le 2026-11-03 : convolveur au correctif amont 05405cb),
+# Plugins Linux PRÉCOMPILÉS (provision/fetch-prebuilt.sh) — dépôt public Goldoralf/golem-binaries, release linux-plugins-v4 (2026-12-19 : NAM v0.2.4 + notre correctif ; v3 le 2026-12-07 : NAM v0.2.3 ; v2 le 2026-11-03 : convolveur au correctif amont 05405cb),
 # compilés par sa GitHub Action (Ubuntu 24.04, mêmes commits + correctifs que install-*.sh) ; la v1 datait du 2026-10-23
-68ff18ac1588d91352406d4b9f0ff3ea033c2657418cc838c002b991055af7ea  https://github.com/Goldoralf/golem-binaries/releases/download/linux-plugins-v3/PaulXStretch.clap.tar.gz
-6b4adb22f166488e4defd3d21a08446613e6e65fad7cb14abc0041331bd22514  https://github.com/Goldoralf/golem-binaries/releases/download/linux-plugins-v3/PaulXStretch.vst3.tar.gz
-5fcaaf2b3bd0eb9d594c1269c41dc1e53509b3a2c7b26febee3319f3b36357f3  https://github.com/Goldoralf/golem-binaries/releases/download/linux-plugins-v3/neural_amp_modeler.lv2.tar.gz
-8a217e0ddc15dac2a572d8f4b86e1aa78e098ddf14e74f068c41a4fa938673a8  https://github.com/Goldoralf/golem-binaries/releases/download/linux-plugins-v3/zeroconvo.lv2.tar.gz
+a4cb4a03d64d20fdbd8d3cfabfdeab8c2551b056d6172c24b0bbb771583cb363  https://github.com/Goldoralf/golem-binaries/releases/download/linux-plugins-v4/PaulXStretch.clap.tar.gz
+c464c9afe478b03b2ce92535c0916bc1119485597bd376c0f639985f8e333514  https://github.com/Goldoralf/golem-binaries/releases/download/linux-plugins-v4/PaulXStretch.vst3.tar.gz
+52252d4e53a2b735fb1e550a4f29ee623de57daad74688ffb04ddeb633549875  https://github.com/Goldoralf/golem-binaries/releases/download/linux-plugins-v4/neural_amp_modeler.lv2.tar.gz
+15f0261213f25683d529f16e4966950d2486e6b7ed7e6ca3063fd395794ba499  https://github.com/Goldoralf/golem-binaries/releases/download/linux-plugins-v4/zeroconvo.lv2.tar.gz
 # golem-fx (les effets de golem, GPL-3) — release golem-fx-0.8.4 de Goldoralf/golem-binaries (golem-fx 2777e15 ; empreinte recalculée sur l'archive téléchargée et comparée au SHA256SUMS de la release, 2026-12-15) ;
 # provision/install-golem-fx.sh. Windows et macOS : leurs pins.json (clé golem_fx).
 425c69505c7cfe9bcf2e2b231bbc5e9a10a6e53e601084e7f7ad7795d742624b  https://github.com/Goldoralf/golem-binaries/releases/download/golem-fx-0.8.4/golem-fx-linux-x86_64.tar.gz
 
-# Golem Engine (le moteur audio de golem, construit depuis Ardour, GPL-2.0-or-later) — release golem-engine-9.9-g11 de
-# Goldoralf/golem-binaries (golem-engine cfee68e26 ; empreinte recalculée sur l'archive téléchargée et comparée au
-# SHA256SUMS de la release, 2026-12-08) ; provision/install-golem-engine.sh, provision/golem_engine.py.
-33760c0f41ffe749177146885cb535cb53bf6da7616157cbf287eab3035b5fdc  https://github.com/Goldoralf/golem-binaries/releases/download/golem-engine-9.9-g11/golem-engine-linux-x86_64.tar.gz
+# Golem Engine (le moteur audio de golem, construit depuis Ardour, GPL-2.0-or-later) — release golem-engine-9.9-g12 de
+# Goldoralf/golem-binaries (golem-engine 019f2010c ; empreinte recalculée sur l'archive téléchargée et comparée au
+# SHA256SUMS de la release, 2026-12-19) ; provision/install-golem-engine.sh, provision/golem_engine.py.
+00a51715fd2d03fa8cf977d9628047e9bae6b1a5cef7fc3448e79a01bc04f9ba  https://github.com/Goldoralf/golem-binaries/releases/download/golem-engine-9.9-g12/golem-engine-linux-x86_64.tar.gz

@@ -113,7 +113,7 @@
       "license": "GPL-3.0",
       "url": "https://github.com/mikeoliphant/neural-amp-modeler-lv2",
       "kind": "plugin",
-      "version": "v0.2.3 + patch",
+      "version": "v0.2.4 + patch",
       "check": {
         "glob": [
           "~/.lv2/neural_amp_modeler.lv2"

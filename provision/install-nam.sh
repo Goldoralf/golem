@@ -5,7 +5,7 @@
 #
 #   sudo ./provision/install-nam.sh      (sudo seulement si cmake / g++ / git manquent ; sinon sans)
 #
-# Pourquoi (docs/audit-2026-10-14-crash-nam.md) : la release v0.2.2 (et la v0.2.3, qui n'y touche pas) faisait tomber Reaper sur des changements de
+# Pourquoi (docs/audit-2026-10-14-crash-nam.md) : la release v0.2.2 (et les v0.2.3 et v0.2.4, qui n'y touchent pas) faisait tomber Reaper sur des changements de
 # patch rapprochés — mesuré le 2026-10-14 : crash vers 50 rappels à 0,5-0,8 s, trois signatures (GPF dans
 # NeuralAudio::Process, « double free or corruption », GPF dans la file de travaux LV2 de Reaper). Le plugin dépose
 # des travaux (schedule_work) depuis le fil PRINCIPAL — restore() avec le planificateur de l'instance, et
@@ -21,7 +21,7 @@ export DEBIAN_FRONTEND=noninteractive   # aucun paquet ne pose de question : l'i
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 NAM_REPO="https://github.com/mikeoliphant/neural-amp-modeler-lv2.git"
-NAM_COMMIT="3d0e1c26a4cfb7085b185811dd564f7ec7ec4991"     # tag v0.2.3 (= la release posée par plugins.sh)
+NAM_COMMIT="27eabc746112d6d02fc2413ea3bd7ae3768dba0d"     # tag v0.2.4 (= la release posée par plugins.sh)
 NAM_PATCH="$HERE/patches/nam-thread-safe-worker.patch"
 # la chaîne que SEUL le binaire corrigé contient : c'est elle qu'on relit
 NAM_MARK="retired model(s) freed by the worker"

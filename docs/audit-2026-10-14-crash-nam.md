@@ -72,6 +72,16 @@ the binary in `~/.lv2/neural_amp_modeler.lv2`, and checks the binary contains a 
   (isolated REAPER, dummy audio) on a local build: 53 factory patches, then 30 bursts of recalls and scene changes
   without waiting — 286 model loads, 13 "retired model(s) freed by the worker", no crash. The unpatched v0.2.3 was not
   replayed.
-- Windows/macOS use the official NAM VST3, which does not use this LV2 worker: not affected, not measured.
+- **v0.2.4 (2026-12-19)**: a NeuralAudio update (faster WaveNet, NAM A2 for dynamic WaveNet, sequential and linear
+  models); `src/nam_plugin.cpp` and `.h` are unchanged since v0.2.3, so the patch applies byte for byte and stays.
+  Built by golem-binaries `linux-plugins-v4`. `tools/check-rig-materialize.py --chain 30` passed twice, once on a
+  local build and once on the published binary (the two differ: different compilers): 53 factory patches, then 30
+  bursts of recalls and scene changes without waiting, no failure, no crash. Model-load counts were not kept. Moved
+  one day after the upstream release, on the maintainer's decision, with the bench as the guard. The unpatched v0.2.4
+  was not replayed.
+- Windows/macOS under REAPER use the NAM VST3, which does not use this LV2 worker: not affected, not measured. The
+  Golem Engine's Windows package ships the **unpatched** upstream NAM LV2 (`golem-engine` `golem/tools/win-lv2-deps.sh`,
+  v0.2.4 from 9.9-g12): whether Ardour's worker exposes the same race is not measured yet
+  ([windows-test-2026-12-19-nam-024.md](windows-test-2026-12-19-nam-024.md)).
 - As with the convolver, `golem_rig` restores each core 2–3 times per rebuild; fewer chunk rewrites means fewer model
   loads (a rebuild-time gain, no longer a safety issue).

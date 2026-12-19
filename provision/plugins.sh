@@ -34,7 +34,7 @@ install_lv2() {
 }
 
 # --- NAM — neural-amp-modeler-lv2 (mikeoliphant) ----------------------------
-NAM_VER="v0.2.3"
+NAM_VER="v0.2.4"
 # build x64v3 (le 8500G est un Zen 4) — support NAM A2 via NeuralAudio interne
 # ⚠ La release fait tomber Reaper sur des changements de patch rapprochés : provision/install-nam.sh la recompile avec
 # notre correctif et la REMPLACE (docs/audit-2026-10-14-crash-nam.md). On ne réécrase donc jamais une version corrigée :

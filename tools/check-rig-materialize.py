@@ -1782,6 +1782,16 @@ def main():
             if a.real_card:
                 env.update({"GOLEM_ENGINE_BACKEND": "ALSA", "GOLEM_ENGINE_DEVICE": card_name,
                             "GOLEM_ENGINE_NO_OUTPUT": "1"})
+        else:
+            # LE BANC REAPER DIT SON MOTEUR (2026-12-19) : la worktree n'a pas de config/engine.json (état local), et sur
+            # une machine où le Golem Engine est installé, engines.current() rend alors le Golem Engine. Le bridge du banc
+            # prenait REAPER pour un Golem Engine au flux mort et lançait un moteur sur la carte du banc (« restart
+            # (audio-dead) », deux fois pendant un --chain 30). Les deux voies : la variable pour engine.get(), le
+            # fichier pour ceux qui lisent engines.current() (monitors).
+            env["GOLEM_ENGINE"] = "reaper"
+            (root / "config").mkdir(parents=True, exist_ok=True)
+            (root / "config" / "engine.json").write_text(
+                json.dumps({"engine": "reaper", "set_by": "check-rig-materialize"}, indent=1), encoding="utf-8")
         py_in_root(root, env, "from bridge import factory; factory.seed()")
         log("factory content seeded in the worktree")
         if a.engine_blocks_only:

@@ -91,6 +91,41 @@ def _raw_output_types():
     return () if getattr(engine.get(), "id", None) == "ardour" else ("preamp-nam", "comp-nam")
 
 
+# ── LE NIVEAU JOUÉ (2026-12-20, docs/nam-play-level.md) : le plugin aligne chaque capture sur sa loudness d'entraînement,
+# mesurée avec un signal bien plus chaud qu'une guitare. Une capture claire (Twin, metadata.gain 0,01) sortait alors 20 dB
+# sous une capture saturée. La compile ajoute à `output` l'écart entre -18 et le niveau que la capture rend avec la DI de
+# référence du rôle (bridge/nam_play_level.py) : toutes les têtes jouent à -18 LUFS avec une vraie guitare. Au-delà de la
+# course du potard (±20 dB), le reste passe dans le `level` du baffle qui suit (±6, la borne du convolveur), comme tools/keep-nam-levels.py.
+PLAY_LEVEL_TYPES = ("amp", "amp-nam")
+
+
+def _play_level_trims(blocks, comps, role):
+    from . import nam_play_level
+    if role not in nam_play_level.REFS or not nam_play_level.enabled():
+        return
+    for i, b in enumerate(blocks):
+        if b.get("type") not in PLAY_LEVEL_TYPES or not b.get("ref") or b.get("bypass") or b.get("_wrong_kind"):
+            continue
+        path = _resolve(b.get("ref"), comps, b.get("model"))
+        played = nam_play_level.played_lufs(path, role) if path and path.endswith(".nam") else None
+        if played is None:
+            continue
+        pm = b.setdefault("params", {})
+        want = (pm.get("output") or 0) + LOUD_TARGET - played
+        pm["output"] = round(max(-20.0, min(20.0, want)), 1)
+        pm["_played"] = played                                 # traçabilité dans le rig.json
+        rest = round(want - pm["output"], 1)
+        if rest and b.get("type") == "amp-nam":
+            cab = next((c for c in blocks[i + 1:] if c.get("type") == "cab" and not c.get("bypass")), None)
+            if cab is not None:
+                cp = cab.setdefault("params", {})
+                was = cp.get("level") or 0
+                cp["level"] = round(max(-6.0, min(6.0, was + rest)), 1)      # la borne du convolveur x42
+                rest = round(was + rest - cp["level"], 1)
+        if rest:
+            log.warning(f"niveau joué de {b.get('label') or b.get('id')} : {rest:+.1f} dB hors de la course du potard")
+
+
 def _normalize_raw_outputs(blocks, comps):
     types = _raw_output_types()
     for b in blocks:
@@ -758,6 +793,7 @@ def compile_preset(preset: dict) -> str:
     comps = _components()
     plan = plan_preset(preset, comps)
     sk = song_key_of(preset)                           # la tonalité du morceau, une fois pour tout le preset
+    lane_roles = {L.get("id"): L.get("role") for L in (preset.get("lanes") or []) if isinstance(L, dict)}
     os.makedirs(OUT_DIR, exist_ok=True)
     # cœur file-loaders (NAM/x42) par piste. `path_has_cab` : si le path a un cab EN AVAL (branche d'un split),
     # une piste ampli-seule rend une TÊTE NAM seule (le cab vit dans la branche) -> split des cabs possible.
@@ -775,6 +811,9 @@ def compile_preset(preset: dict) -> str:
             for captured in t["blocks"]:
                 capture_module.prepare(captured)
             _normalize_raw_outputs(t["blocks"], comps)     # loudness : seulement ce que le plugin laisse brut (LOUD_TARGET)
+            pid = str(p.get("id") or "")
+            role = lane_roles.get(pid) or ("bass" if pid.startswith("bass") else "guitar" if pid.startswith("guitar") else None)
+            _play_level_trims(t["blocks"], comps, role)    # niveau JOUÉ : toutes les têtes à -18 avec une vraie DI
             _expand_pitch_correct(t["blocks"], sk)         # Key/Scale (tonalité du morceau) -> masque fat1 ou gfx-correct
             _expand_pitch_harmony(t["blocks"], sk)         # harmonie gfx-pitch : Key/Scale du morceau
             _fill_compile_defaults(t["blocks"])            # défauts du catalogue pour les blocs `defaults: compile`

@@ -12,6 +12,13 @@ dans l'`output` de la tête qui précède le baffle, et ce qui dépasse +20 dB d
     tools/keep-nam-levels.py preset:mon-morceau patch:mon-son        # dit ce qui changerait, n'écrit rien
     tools/keep-nam-levels.py --apply preset:mon-morceau patch:mon-son
 
+Et le niveau JOUÉ des têtes (`--played`, 2026-12-20, docs/nam-play-level.md) : la compile ramène chaque tête d'une lane
+guitare à -18 LUFS avec une vraie DI ; un document réglé à l'oreille avant reçoit le trim inverse dans `output` et sonne
+comme avant. `--kept` vise tous les documents déjà gardés une fois (presets/.nam-levels-kept.json : ceux réglés à
+l'oreille) ; le contenu d'usine et les patches du Store prennent le nouveau niveau.
+
+    tools/keep-nam-levels.py --played --kept --apply
+
 Une seule fois par document (presets/.nam-levels-kept.json s'en souvient) ; l'original est copié dans
 presets/.nam-levels-backup/. À lancer AVEC la correction : sur l'ancien code il doublerait l'écart. Un document d'usine est
 refusé (il doit prendre le bon niveau). À n'utiliser que pour un rack au Golem Engine ou REAPER sous Linux."""
@@ -138,13 +145,76 @@ def keep_cabs(doc, gain_of):
     return changes, lost
 
 
+def keep_played(doc, trim_of):
+    """Retire de `doc` (en place) le trim du niveau JOUÉ que la compile ajoute depuis le 2026-12-20 : la base de chaque tête
+    d'une lane guitare, et chaque scène ou état qui règle son `output`. `trim_of(bloc, rôle)` -> dB | None. Le document
+    sonne alors comme avant (la compile rajoute le trim). Rend [(bloc, avant, après)]."""
+    trims, changes, seen = {}, [], set()
+
+    def heads(o, role):
+        if isinstance(o, dict):
+            if id(o) in seen:
+                return
+            seen.add(id(o))
+            role = o.get("role") if isinstance(o.get("role"), str) and ("chain" in o or "lanes" in o) else role
+            if o.get("type") in R.PLAY_LEVEL_TYPES and o.get("ref") and o.get("id"):
+                t = trim_of(o, role)
+                if t:
+                    trims[o["id"]] = t
+                    pm = o.setdefault("params", {})
+                    was = pm.get("output") or 0
+                    pm["output"] = round(max(-20.0, min(20.0, was - t)), 1)
+                    changes.append((o["id"], was, pm["output"]))
+            for v in o.values():
+                heads(v, role)
+        elif isinstance(o, list):
+            for v in o:
+                heads(v, role)
+
+    def overrides(o):
+        if isinstance(o, dict):
+            pm = o.get("params")
+            if isinstance(pm, dict) and "type" not in o:
+                for bid, ov in pm.items():
+                    if bid in trims and isinstance(ov, dict) and isinstance(ov.get("output"), (int, float)):
+                        was, ov["output"] = ov["output"], round(max(-20.0, min(20.0, ov["output"] - trims[bid])), 1)
+                        changes.append((bid + " (scene)", was, ov["output"]))
+            for v in o.values():
+                overrides(v)
+        elif isinstance(o, list):
+            for v in o:
+                overrides(v)
+    heads(doc, doc.get("role") if isinstance(doc.get("role"), str) else None)
+    overrides(doc)
+    return changes
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("ids", nargs="+")
+    ap.add_argument("ids", nargs="*")
     ap.add_argument("--apply", action="store_true")
     ap.add_argument("--cabs", action="store_true", help="the cab IR levels (2026-12-14) instead of the capture trim")
+    ap.add_argument("--played", action="store_true",
+                    help="the played level of the heads (2026-12-20) instead of the capture trim")
+    ap.add_argument("--kept", action="store_true",
+                    help="every document already kept once (presets/.nam-levels-kept.json): the ones tuned by ear")
     a = ap.parse_args()
     comps = _components()
+    if a.kept:
+        try:
+            a.ids += [k for k in json.load(open(DONE)) if " " not in k]
+        except (OSError, ValueError):
+            pass
+    if not a.ids:
+        ap.error("name documents, or --kept")
+
+    def trim_of(b, role):
+        from bridge import nam_play_level
+        if role not in nam_play_level.REFS:
+            return None
+        p = _resolve(b["ref"], comps, b.get("model"))
+        played = nam_play_level.played_lufs(p, role) if p and p.endswith(".nam") else None
+        return None if played is None else round(R.LOUD_TARGET - played, 1)
 
     def loud_of(b):
         p = _resolve(b["ref"], comps, b.get("model"))
@@ -167,20 +237,21 @@ def main():
         path = os.path.join(base, _safe_id(rid) + ".json") if base and rid else None
         if not path or not os.path.isfile(path):
             print(f"✗ {key}: not found"); bad = 1; continue
-        mark = key + " cabs" if a.cabs else key
+        mark = key + " cabs" if a.cabs else key + " played" if a.played else key
         if mark in done:
             print(f"· {key}: already kept"); continue
         doc = json.load(open(path))
         if doc.get("factory") or rid.startswith("factory-"):
             print(f"✗ {key}: factory content, refused"); bad = 1; continue
-        ch, lost = keep_cabs(doc, gain_of) if a.cabs else (keep(doc, loud_of), [])
+        ch, lost = (keep_cabs(doc, gain_of) if a.cabs else (keep_played(doc, trim_of), []) if a.played
+                    else (keep(doc, loud_of), []))
         for b, db in lost:
             print(f"! {key}: {b} stays {db:g} dB quieter than before (knobs at their maximum)")
         print(f"{'✓' if a.apply else '→'} {key}: " + (", ".join(f"{b} {w:g} → {n:g} dB" for b, w, n in ch) or "nothing to keep"))
         if a.apply:
             if ch:
                 os.makedirs(BACKUP, exist_ok=True)
-                shutil.copy2(path, os.path.join(BACKUP, f"{kind}-{_safe_id(rid)}{'-cabs' if a.cabs else ''}.json"))
+                shutil.copy2(path, os.path.join(BACKUP, f"{kind}-{_safe_id(rid)}{'-cabs' if a.cabs else '-played' if a.played else ''}.json"))
                 _write_json_atomic(path, doc)
             done.append(mark)
             _write_json_atomic(DONE, done)

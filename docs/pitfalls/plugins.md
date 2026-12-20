@@ -203,10 +203,14 @@ quiet one too loud, by `-18 - loudness` dB.
 `OutputMode = "Normalized"`. `compile_rig` added the same trim to the `output` knob, so it applied twice (61 of the 97
 captures of one rack were more than 3 dB off). Found 2026-12-14 by rendering one capture with only `loudness` edited.
 
-**Rule.** `output` is the musician's knob, nothing else. The compile trims only what the plugin leaves raw.
+**Rule.** Never trim by `metadata.loudness` in the compile: the plugin already does. The compile trims only what the
+plugin leaves raw, plus the **played level** of a guitar head (2026-12-20): a nearly linear capture normalised by its
+training loudness plays 20 dB under a saturated one with a real guitar. That trim is measured by rendering a real DI,
+never read from metadata. See [nam-play-level.md](../nam-play-level.md).
 
-**Code.** `bridge/compile_rig.py` (`_raw_output_types`, `_normalize_raw_outputs`). A preset balanced by ear on the old
-level keeps it with `tools/keep-nam-levels.py`.
+**Code.** `bridge/compile_rig.py` (`_raw_output_types`, `_normalize_raw_outputs`, `_play_level_trims`),
+`bridge/nam_play_level.py`. A preset balanced by ear on an old level keeps it with `tools/keep-nam-levels.py`
+(`--played` for the played level).
 
 ## A cabinet IR has whatever level its author gave it
 

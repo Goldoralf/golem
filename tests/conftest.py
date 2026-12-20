@@ -17,6 +17,9 @@ os.environ["GOLEM_VST_TRIAL"] = "0"
 os.environ["GOLEM_KEYS_IDLE_RENDER"] = "0"
 # ── LES DÉMOS D'USINE TÉLÉCHARGÉES (bridge/factory_demos.py) : jamais de réseau ni d'écriture pendant la suite
 os.environ["GOLEM_FACTORY_DEMOS"] = "0"
+# ── LE NIVEAU JOUÉ DES CAPTURES (bridge/nam_play_level.py, 2026-12-20) : jamais mesuré pendant la suite — il dépend du
+# plugin NAM de la machine et écrirait le cache du vrai rack. Les tests du module le rallument eux-mêmes.
+os.environ["GOLEM_NAM_PLAY_LEVEL"] = "0"
 
 # ── LE MOTEUR DE LA SUITE = REAPER (2026-11-12) : sans ça, l'adaptateur actif par défaut est celui que la MACHINE a choisi
 # (config/engine.json) — un poste passé au Golem Engine faisait échouer les tests écrits pour REAPER. Un test qui veut un

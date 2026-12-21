@@ -1671,8 +1671,12 @@ def main():
     ap.add_argument("--engine", choices=("reaper", "golem-engine"), default="reaper",
                     help="le moteur du banc : REAPER (défaut) ou le Golem Engine (docs/ardour-plan.md §7c : son veilleur, "
                          "backend factice, session jetable ; un patch dont un bloc ne joue pas sur ce moteur est « skipped »)")
-    ap.add_argument("--engine-dir", type=Path, default=Path.home() / "golem-engine",
-                    help="l'arbre du Golem Engine construit (défaut ~/golem-engine)")
+    # la règle du bridge (bridge/engine/ardour.py _engine_dir) : un arbre de dev, sinon le paquet installé
+    dev_engine = Path.home() / "golem-engine"
+    ap.add_argument("--engine-dir", type=Path,
+                    default=dev_engine if (dev_engine / "golem" / "engine" / "run.sh").is_file()
+                    else Path.home() / "opt" / "golem-engine",
+                    help="l'arbre du Golem Engine (défaut ~/golem-engine, sinon le paquet installé ~/opt/golem-engine)")
     ap.add_argument("--work", type=Path, help="dossier de travail (défaut : temporaire)")
     ap.add_argument("--only", help="ne rappeler que les patches dont l'id contient ce texte")
     ap.add_argument("--all", action="store_true", help="tous les patches, pas seulement ceux d'usine")
@@ -1833,7 +1837,11 @@ def main():
         log(f"bridge: {base}")
         reaper_log = (work / ("engine.log" if golem_engine else "reaper.log")).open("a", encoding="utf-8")
         if golem_engine:            # le lanceur de start.sh (provision/lib-engine.sh) : run.sh écrit presets/.engine.pid
-            reaper_p = subprocess.Popen(["bash", str(reaper), str(root), env["GOLEM_ENGINE_SESSION"],
+            # run.py, le lanceur des trois systèmes, comme le bridge (restart) ; run.sh pour un paquet ancien. Sous
+            # Windows, « bash » lancé par Python est celui de WSL, sans /bin/bash (2026-12-21) : le banc ne partait pas
+            run_py = reaper.parent / "run.py"
+            launcher = [sys.executable, str(run_py)] if run_py.is_file() else ["bash", str(reaper)]
+            reaper_p = subprocess.Popen([*launcher, str(root), env["GOLEM_ENGINE_SESSION"],
                                          env["GOLEM_ENGINE_BACKEND"], env.get("GOLEM_ENGINE_DEVICE", "")],
                                         env=env, stdout=reaper_log, stderr=subprocess.STDOUT)
         else:

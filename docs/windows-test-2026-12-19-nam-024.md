@@ -58,12 +58,20 @@
 
 *(to fill in on Windows: one line per check — PASS / FAIL / NOT RUN, with the figures and the exact lines)*
 
+Run 2026-12-21 on the Windows dev box by the agent, after `git pull` (8caa3c78) and `provision.desktop setup` (engine
+9.9-g12, golem-fx 0.8.4, NAM VST3 0.8.2 golem). The installed engine is in `%USERPROFILE%\opt\golem-engine`, not
+`%USERPROFILE%\golem-engine` as written above.
+
 | # | Result | Detail |
 |---|---|---|
-| 1 | | |
-| 2 | | |
-| 3 | | |
-| 4 | | |
-| 5 | | |
-| 6 | | |
-| 7 | | |
+| 1 | PASS | `opt\golem-engine\lib\lv2\neural_amp_modeler.lv2\neural_amp_modeler.ttl`: `lv2:microVersion 4;` |
+| 2 | FAIL (5 runs) | Run 1: `prise : un rappel PENDANT la prise ne la coupe pas` and `écoute : la DI est rendue…`. Run 2: **engine crash** `FAIL le moteur est resté vivant — luasession exited with code 3221226356 (0xC0000374)` (heap corruption) right after section `standard` (all its checks ok), before `tuner`; `engine.log` lost (run without `--keep`). Runs 3–5 (`--keep`): `écoute : la DI est rendue…` each time — the file lasts 2.22–2.24 s for 2.0 s + 0.6 s of tail (the bench wants 2.3–3.6); the 220 Hz check passes. The watcher ends the render on the wall clock from `request_roll` (`P.until_s`), so the transport's late start eats ~0.4 s of tail. Run 4 also: `backing : boucle A/B — la lecture reste entre 20 et 21,5 s — [… 20.3, 0, 21.0 …]` (one 0 sample). No earlier full Windows run to say whether `écoute` is new with g12 |
+| 3 | PASS | `check-rig-materialize.py --engine golem-engine --chain 30`: 30 `ok series`, `53 patches materialized, 0 failed, 0 skipped`. **Tool fix needed first** (uncommitted on the box, `tools/check-rig-materialize.py`): it launched `bash run.sh`, and `bash` from Python on Windows is WSL's (`execvpe(/bin/bash) failed`); it now runs `run.py` with the current Python like the bridge, and its `--engine-dir` default falls back to `~/opt/golem-engine` |
+| 4 | FAIL once, then PASS ×2 | `--all --chain 30` (59 patches: factory + 6 of the box's): `FAIL series 9: factory-drums-studio-rock → scene C → factory-keys-cathedral-piano → scene D → factory-drums-lofi — REAPER died`. `engine.log`: `scène appliquée SANS rebuild (D)`, `fluidsynth: warning: No preset found on channel 9 [bank=128 prog=0]`, then `luasession exited with code 3221225477 (0xC0000005)` during the recall of `factory-drums-lofi` (no NAM in that patch); the bridge restarted the engine (`restart (crash)`). Replayed twice with the same seed (`--all --chain 10`): series 9 ok both times — intermittent |
+| 5 | NOT RUN | Needs the maintainer playing |
+| 6 | NOT RUN | Needs the maintainer; g11 not at hand |
+| 7 | NOT RUN | Needs the maintainer listening |
+
+Reading: no crash in the NAM bench itself (check 3, 30 series), but **two engine crashes in ~10 benches**, neither on
+a NAM recall: 0xC0000374 after the standards section of the adapter bench, 0xC0000005 recalling a fluidsynth drum
+patch. Not reproduced on demand. Whether g11 crashed the same way was not measured.

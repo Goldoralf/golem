@@ -467,9 +467,14 @@
       "id": "crush",
       "type": "bitcrusher",
       "params": {
-       "quant": 0.5,
-       "rate": 0.4,
-       "nonlin": 0.1
+       "bits": 10.0,
+       "quantizer": "Truncate",
+       "rate_hz": 8000.0,
+       "model": "Raw",
+       "nonlin_pct": 80.0,
+       "asym": 100.0,
+       "high_cut": 9300.0,
+       "tails": "Raw"
       }
      },
      {
@@ -770,9 +775,14 @@
       "id": "crush-2",
       "type": "bitcrusher",
       "params": {
-       "quant": 0.55,
-       "rate": 0.45,
-       "nonlin": 0.1
+       "bits": 10.0,
+       "quantizer": "Truncate",
+       "rate_hz": 24000.0,
+       "model": "Raw",
+       "nonlin_pct": 80.0,
+       "asym": 100.0,
+       "high_cut": 9300.0,
+       "tails": "Raw"
       }
      },
      {

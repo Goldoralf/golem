@@ -1,0 +1,49 @@
+{
+ "id": "chord-pad",
+ "type": "stretch",
+ "name": "Chord into pad",
+ "desc": "Stomp on, strum one chord, stomp off: the chord plays eight times slower as a seamless looped pad",
+ "inst": "guitar",
+ "genres": [
+  "rock",
+  "electronic"
+ ],
+ "subgenres": [
+  "post-rock",
+  "ambient"
+ ],
+ "gain": "clean",
+ "use": "ambient",
+ "level_db": 0,
+ "tags": [
+  "dreamy"
+ ],
+ "default": true,
+ "params": {
+  "amount": 8,
+  "fft_ms": 683,
+  "spread_ct": 0,
+  "vol": -6,
+  "mode": "Capture",
+  "capture": false,
+  "freeze": false,
+  "thru": true,
+  "pitch": 0,
+  "fshift": 0,
+  "compress": 0,
+  "maxlen": 10,
+  "cloud": 100,
+  "width": 100,
+  "xfade": 2000,
+  "hpf": 100,
+  "lpf": 20000,
+  "spread_on": true,
+  "comp_on": true,
+  "trails": true,
+  "bypass": false
+ },
+ "notes": "The intro pad: the pre-roll seam makes the loop invisible; the 100 Hz cut keeps the pad off the bass",
+ "factory": true,
+ "golem_fx_seed": "gfx-stretch",
+ "golem_fx": true
+}

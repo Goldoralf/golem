@@ -1,0 +1,51 @@
+{
+ "id": "zero-swirl",
+ "type": "surge-freqshift",
+ "name": "Through-zero swirl",
+ "desc": "The shift swings ±3 Hz around zero: the phasing slows, stops and reverses on a slow cycle",
+ "inst": "guitar",
+ "genres": [
+  "rock",
+  "electronic"
+ ],
+ "subgenres": [
+  "psychedelic-rock",
+  "ambient"
+ ],
+ "gain": "any",
+ "use": "texture",
+ "level_db": 0,
+ "tags": [
+  "dreamy"
+ ],
+ "default": false,
+ "params": {
+  "shift_hz": 0,
+  "fbk_pct": 0,
+  "time_ms": 0,
+  "mix_pct": 50,
+  "shift_r_pct": 100,
+  "loop": "Delay",
+  "sideband": 100,
+  "zero_cut": true,
+  "dry_match": false,
+  "time_sync": "Off",
+  "low_cut": 20,
+  "high_cut": 20000,
+  "lfo_depth": 3,
+  "rate": 0.15,
+  "sync": "Off",
+  "lfo_shape": "Sine",
+  "stereo_phase": 0,
+  "env_depth": 0,
+  "env_sens": 50,
+  "env_att": 5,
+  "env_rel": 250,
+  "bypass": false,
+  "trails": true
+ },
+ "notes": "The oscillator's phase is continuous, so crossing 0 Hz never steps",
+ "factory": true,
+ "golem_fx_seed": "gfx-freqshift",
+ "golem_fx": true
+}

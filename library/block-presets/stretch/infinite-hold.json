@@ -1,0 +1,49 @@
+{
+ "id": "infinite-hold",
+ "type": "stretch",
+ "name": "Infinite hold",
+ "desc": "Capture a chord, then Freeze holds one instant of it forever while you play over it",
+ "inst": "guitar",
+ "genres": [
+  "rock",
+  "electronic"
+ ],
+ "subgenres": [
+  "post-rock",
+  "ambient"
+ ],
+ "gain": "clean",
+ "use": "ambient",
+ "level_db": -2,
+ "tags": [
+  "dreamy"
+ ],
+ "default": false,
+ "params": {
+  "amount": 4,
+  "fft_ms": 683,
+  "spread_ct": 0,
+  "vol": -6,
+  "mode": "Capture",
+  "capture": false,
+  "freeze": false,
+  "thru": true,
+  "pitch": 0,
+  "fshift": 0,
+  "compress": 0,
+  "maxlen": 10,
+  "cloud": 100,
+  "width": 100,
+  "xfade": 4000,
+  "hpf": 20,
+  "lpf": 20000,
+  "spread_on": true,
+  "comp_on": true,
+  "trails": true,
+  "bypass": false
+ },
+ "notes": "The hold-machine gesture: Freeze on the footswitch; a 4 s crossfade lets the next take arrive slowly",
+ "factory": true,
+ "golem_fx_seed": "gfx-stretch",
+ "golem_fx": true
+}

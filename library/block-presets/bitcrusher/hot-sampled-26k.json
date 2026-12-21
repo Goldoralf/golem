@@ -1,0 +1,55 @@
+{
+ "id": "hot-sampled-26k",
+ "type": "bitcrusher",
+ "name": "Hot-sampled 26k",
+ "desc": "Drum-machine 12-bit at 26 kHz, sampled with no input filter: ringing aliases, softened images",
+ "inst": "drums",
+ "genres": [
+  "hip-hop",
+  "electronic"
+ ],
+ "subgenres": [
+  "boom-bap",
+  "east-coast-hip-hop"
+ ],
+ "gain": "any",
+ "use": "rhythm",
+ "level_db": 0,
+ "tags": [
+  "vintage",
+  "lo-fi",
+  "aggressive"
+ ],
+ "default": true,
+ "params": {
+  "bits": 12,
+  "rate_hz": 26040,
+  "nonlin_pct": 0,
+  "mix": 100,
+  "model": "Drum Machine",
+  "law": "Linear",
+  "quantizer": "Tread",
+  "dither": 0,
+  "tails": "Clean",
+  "input": 0,
+  "level": 0,
+  "low_cut": 20,
+  "high_cut": 20000,
+  "asym": 0,
+  "ladder": 0,
+  "rate_shift": 0,
+  "jitter": 0,
+  "track": false,
+  "mod": "Off",
+  "mod_depth": 0,
+  "mod_rate": 0.5,
+  "sync": "Off",
+  "env_sens": 50,
+  "env_att": 5,
+  "env_rel": 200
+ },
+ "notes": "Aliasing kept on purpose, a 4-pole ladder on the output: the drum-machine voicing [to tune by ear]",
+ "factory": true,
+ "golem_fx_seed": "gfx-crusher",
+ "golem_fx": true
+}

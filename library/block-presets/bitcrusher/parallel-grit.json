@@ -1,0 +1,51 @@
+{
+ "id": "parallel-grit",
+ "type": "bitcrusher",
+ "name": "Parallel grit",
+ "desc": "Six-bit crush at 6 kHz blended under the dry: grit on top, the low end kept",
+ "inst": "bass",
+ "genres": [
+  "rock",
+  "electronic",
+  "hip-hop"
+ ],
+ "gain": "any",
+ "use": "rhythm",
+ "level_db": 0,
+ "tags": [
+  "aggressive",
+  "lo-fi"
+ ],
+ "default": true,
+ "params": {
+  "bits": 6,
+  "rate_hz": 6000,
+  "nonlin_pct": 0,
+  "mix": 40,
+  "model": "Raw",
+  "law": "Linear",
+  "quantizer": "Tread",
+  "dither": 0,
+  "tails": "Raw",
+  "input": 0,
+  "level": 0,
+  "low_cut": 20,
+  "high_cut": 20000,
+  "asym": 0,
+  "ladder": 0,
+  "rate_shift": 0,
+  "jitter": 0,
+  "track": false,
+  "mod": "Off",
+  "mod_depth": 0,
+  "mod_rate": 0.5,
+  "sync": "Off",
+  "env_sens": 50,
+  "env_att": 5,
+  "env_rel": 200
+ },
+ "notes": "The dry runs through the kernels' own response: no comb in the blend below the rate",
+ "factory": true,
+ "golem_fx_seed": "gfx-crusher",
+ "golem_fx": true
+}

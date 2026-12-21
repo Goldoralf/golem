@@ -1,0 +1,51 @@
+{
+ "id": "spiral-phaser",
+ "type": "surge-freqshift",
+ "name": "Spiral phaser",
+ "desc": "A dense barber-pole phaser: the shifted wet fed back through a twelve-stage all-pass chain",
+ "inst": "guitar",
+ "genres": [
+  "rock",
+  "electronic"
+ ],
+ "subgenres": [
+  "psychedelic-rock",
+  "space-rock"
+ ],
+ "gain": "any",
+ "use": "texture",
+ "level_db": 0,
+ "tags": [
+  "dreamy"
+ ],
+ "default": false,
+ "params": {
+  "shift_hz": 0.5,
+  "fbk_pct": 70,
+  "time_ms": 0,
+  "mix_pct": 50,
+  "shift_r_pct": 100,
+  "loop": "Phaser",
+  "sideband": 100,
+  "zero_cut": true,
+  "dry_match": false,
+  "time_sync": "Off",
+  "low_cut": 20,
+  "high_cut": 20000,
+  "lfo_depth": 0,
+  "rate": 0.5,
+  "sync": "Off",
+  "lfo_shape": "Sine",
+  "stereo_phase": 0,
+  "env_depth": 0,
+  "env_sens": 50,
+  "env_att": 5,
+  "env_rel": 250,
+  "bypass": false,
+  "trails": true
+ },
+ "notes": "Costello's recipe: a dispersive loop around the shifter; more feedback, sharper notches",
+ "factory": true,
+ "golem_fx_seed": "gfx-freqshift",
+ "golem_fx": true
+}

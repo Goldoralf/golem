@@ -1,0 +1,50 @@
+{
+ "id": "vocal-outro",
+ "type": "stretch",
+ "name": "Voice into the outro",
+ "desc": "The last sung line captured and stretched twenty times: the vowels hang over the outro",
+ "inst": "voice",
+ "genres": [
+  "pop",
+  "rock"
+ ],
+ "subgenres": [
+  "ambient-pop",
+  "post-rock"
+ ],
+ "gain": "any",
+ "use": "ambient",
+ "level_db": -3,
+ "tags": [
+  "dreamy",
+  "wide"
+ ],
+ "default": true,
+ "params": {
+  "amount": 20,
+  "fft_ms": 341,
+  "spread_ct": 0,
+  "vol": -6,
+  "mode": "Capture",
+  "capture": false,
+  "freeze": false,
+  "thru": true,
+  "pitch": 0,
+  "fshift": 0,
+  "compress": 0,
+  "maxlen": 10,
+  "cloud": 100,
+  "width": 100,
+  "xfade": 2000,
+  "hpf": 20,
+  "lpf": 9000,
+  "spread_on": true,
+  "comp_on": true,
+  "trails": true,
+  "bypass": false
+ },
+ "notes": "A 341 ms window keeps the vowels readable; the tone at 9 kHz tames the stretched sibilants",
+ "factory": true,
+ "golem_fx_seed": "gfx-stretch",
+ "golem_fx": true
+}

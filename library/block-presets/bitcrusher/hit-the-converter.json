@@ -1,0 +1,51 @@
+{
+ "id": "hit-the-converter",
+ "type": "bitcrusher",
+ "name": "Hit the converter",
+ "desc": "Input pushed 12 dB into a 10-bit converter: hard digital clipping, level compensated",
+ "inst": "guitar",
+ "genres": [
+  "rock",
+  "metal",
+  "electronic"
+ ],
+ "gain": "crunch",
+ "use": "lead",
+ "level_db": 0,
+ "tags": [
+  "aggressive",
+  "extreme"
+ ],
+ "default": false,
+ "params": {
+  "bits": 10,
+  "rate_hz": 48000,
+  "nonlin_pct": 0,
+  "mix": 100,
+  "model": "Raw",
+  "law": "Linear",
+  "quantizer": "Tread",
+  "dither": 0,
+  "tails": "Clean",
+  "input": 12,
+  "level": 0.5,
+  "low_cut": 20,
+  "high_cut": 20000,
+  "asym": 0,
+  "ladder": 0,
+  "rate_shift": 0,
+  "jitter": 0,
+  "track": false,
+  "mod": "Off",
+  "mod_depth": 0,
+  "mod_rate": 0.5,
+  "sync": "Off",
+  "env_sens": 50,
+  "env_att": 5,
+  "env_rel": 200
+ },
+ "notes": "Rate Off: the clip runs at the host rate, as a real overloaded ADC",
+ "factory": true,
+ "golem_fx_seed": "gfx-crusher",
+ "golem_fx": true
+}

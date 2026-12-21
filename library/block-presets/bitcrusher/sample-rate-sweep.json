@@ -1,0 +1,50 @@
+{
+ "id": "sample-rate-sweep",
+ "type": "bitcrusher",
+ "name": "Sample-rate sweep",
+ "desc": "Expression-pedal sweep of the clock from 48 kHz down to 750 Hz: a glide, no zipper",
+ "inst": "guitar",
+ "genres": [
+  "electronic",
+  "rock"
+ ],
+ "gain": "any",
+ "use": "texture",
+ "level_db": 0,
+ "tags": [
+  "lo-fi",
+  "extreme"
+ ],
+ "default": false,
+ "params": {
+  "bits": 8,
+  "rate_hz": 48000,
+  "nonlin_pct": 0,
+  "mix": 100,
+  "model": "Raw",
+  "law": "Linear",
+  "quantizer": "Tread",
+  "dither": 0,
+  "tails": "Clean",
+  "input": 0,
+  "level": 0,
+  "low_cut": 20,
+  "high_cut": 20000,
+  "asym": 0,
+  "ladder": 0,
+  "rate_shift": 0,
+  "jitter": 0,
+  "track": false,
+  "mod": "Off",
+  "mod_depth": 0,
+  "mod_rate": 0.5,
+  "sync": "Off",
+  "env_sens": 50,
+  "env_att": 5,
+  "env_rel": 200
+ },
+ "notes": "Assign EXP to rate_shift (0 → −72 st): pitch-like travel, the fractional clock glides between every rate",
+ "factory": true,
+ "golem_fx_seed": "gfx-crusher",
+ "golem_fx": true
+}

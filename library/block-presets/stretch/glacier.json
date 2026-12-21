@@ -1,0 +1,50 @@
+{
+ "id": "glacier",
+ "type": "stretch",
+ "name": "Glacier",
+ "desc": "Five hundred times slower, spread and compressed: a note becomes a still, minutes-long glacier",
+ "inst": "guitar",
+ "genres": [
+  "experimental",
+  "electronic"
+ ],
+ "subgenres": [
+  "drone",
+  "dark-ambient"
+ ],
+ "gain": "any",
+ "use": "ambient",
+ "level_db": -6,
+ "tags": [
+  "extreme",
+  "dark"
+ ],
+ "default": false,
+ "params": {
+  "amount": 500,
+  "fft_ms": 683,
+  "spread_ct": 300,
+  "vol": -8,
+  "mode": "Capture",
+  "capture": false,
+  "freeze": false,
+  "thru": true,
+  "pitch": 0,
+  "fshift": 0,
+  "compress": 70,
+  "maxlen": 10,
+  "cloud": 100,
+  "width": 100,
+  "xfade": 2000,
+  "hpf": 80,
+  "lpf": 20000,
+  "spread_on": true,
+  "comp_on": true,
+  "trails": true,
+  "bypass": false
+ },
+ "notes": "Above ×100: golem's catalogue knob stops at 100, so this preset needs its maximum raised (README §3.1)",
+ "factory": true,
+ "golem_fx_seed": "gfx-stretch",
+ "golem_fx": true
+}

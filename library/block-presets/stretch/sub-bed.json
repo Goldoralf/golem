@@ -1,0 +1,49 @@
+{
+ "id": "sub-bed",
+ "type": "stretch",
+ "name": "Sub bed",
+ "desc": "A bass note captured, stretched thirty times and dropped an octave: a mono sub bed under the band",
+ "inst": "bass",
+ "genres": [
+  "electronic",
+  "rock"
+ ],
+ "subgenres": [
+  "ambient",
+  "post-rock"
+ ],
+ "gain": "any",
+ "use": "ambient",
+ "level_db": -3,
+ "tags": [
+  "dark"
+ ],
+ "default": true,
+ "params": {
+  "amount": 30,
+  "fft_ms": 683,
+  "spread_ct": 0,
+  "vol": -3,
+  "mode": "Capture",
+  "capture": false,
+  "freeze": false,
+  "thru": true,
+  "pitch": -12,
+  "fshift": 0,
+  "compress": 0,
+  "maxlen": 10,
+  "cloud": 100,
+  "width": 0,
+  "xfade": 2000,
+  "hpf": 20,
+  "lpf": 1500,
+  "spread_on": true,
+  "comp_on": true,
+  "trails": true,
+  "bypass": false
+ },
+ "notes": "Width 0 keeps the low end mono; the tone at 1.5 kHz leaves only the sub",
+ "factory": true,
+ "golem_fx_seed": "gfx-stretch",
+ "golem_fx": true
+}

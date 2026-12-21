@@ -1,6 +1,7 @@
 {
  "_comment": "FX blocks = building bricks of GoleM chains. `plugin` = name for TrackFX_AddByName on the Reaper side (adjust to the install). `engine`: 'plugin' (FX in the chain) or 'midi' (Whammy DT driven over MIDI out, not a plugin). Params are normalized 0..1 on the Reaper side (we store an indicative default).",
- "catalog_version": 53,
+ "catalog_version": 54,
+ "_gfx_units_v54_comment": "v54 (2026-12-21) — bitcrusher, surge-freqshift and stretch are played by gfx-crusher, gfx-freqshift and gfx-stretch, golem-fx only (like grit, v51). Their settings on a third-party 0-1 scale changed unit, so they changed id (`was`): bitcrusher quant/rate/nonlin -> bits/rate_hz/nonlin_pct; surge-freqshift shift/shift_r/time/fbk/mix -> shift_hz/shift_r_pct/time_ms/fbk_pct/mix_pct; stretch spread/fft -> spread_ct/fft_ms. bridge/option_renames.py converts a saved document faithfully with golem-fx's formulas (gfx-crusher, gfx-freqshift, gfx-stretch READMEs, section 3.4 or the MDA table); block presets are re-authored by intent and come from golem-fx. docs/golem-fx-migration.md section 4.",
  "_gfx_ranges_comment": "v53 (2026-12-21) — the bounds of 14 params follow the golem-fx pedal that plays the block (chorus rate/depth, delay mix/feedback, eq midfreq/lowcut, pitch shift, pitch-correct filter, reverb decay/size/mix, reverb-shimmer decay, tremolo rate, wah volume): they still carried the ranges of the plugins golem-fx replaced, and the compile clamped presets that are valid on the pedal. Widening moves no existing value: under golem-fx the value is written in the pedal's units (map pow over the pedal's range), and on an original plugin an in-range value stays where it was. delay.feedback stops at 100 (the pedal goes to 110: no runaway from the Designer). bitcrusher, surge-freqshift and stretch keep their 0..1 ranges: golem-fx does not play them on the rack (effects-golem-engine.json), their original plugins do.",
  "_ir_fx_comment": "v46 — `ir-fx` (2026-11-14, docs/library-tones.md §8): a stereo convolver that plays a whole impulse response (outboard IR packs: springs, echoes, reverb boxes). The compile never cuts its IR before a late echo (the Cab block's guard); bridge/playable.py routes (outboard, ir) and long (pedal, ir) packs to it.",
  "_golem_fx_only_comment": "v43/v44/v45 — blocks that ONLY golem-fx plays (met, emet, shem; golem-double, v44, 2026-11-13; glitch, v45, 2026-11-14; v47, 2026-11-15: swell, transient, mb-comp, ducker, widener, bass-di, tape, dist, fuzz, radio, vocoder, acoustic-sim, sustainer, polysynth): no original plugin exists. Their `quarantine` says so: bridge/rig.py lifts a quarantine wherever golem-fx plays the type (Golem Engine; REAPER with the plugin installed), so the drawer, the AI vocabulary and the compile see them there and nowhere else. Their params are the pedal's front panel; the expert groups come from golem-fx's descriptor (docs/golem-fx-sheet.md).",
@@ -4594,117 +4595,119 @@
    "name": "Bitcrusher",
    "category": "lofi",
    "engine": "plugin",
-   "plugin": "MDA Degrade",
+   "plugin": "VST3: GoleM FX Crusher (GoleM)",
    "params": [
     {
-     "id": "quant",
+     "id": "bits",
      "name": "Quant",
-     "min": 0,
-     "max": 1,
-     "default": 0.5,
-     "map": {
-      "mode": "raw"
-     }
+     "label": "Bits",
+     "min": 1,
+     "max": 16,
+     "default": 8,
+     "unit": "bits",
+     "fmt": 1,
+     "was": "quant"
     },
     {
-     "id": "rate",
+     "id": "rate_hz",
      "name": "Rate",
-     "min": 0,
-     "max": 1,
-     "default": 0.5,
-     "map": {
-      "mode": "raw"
-     }
+     "label": "Rate",
+     "min": 50,
+     "max": 48000,
+     "default": 16000,
+     "unit": "Hz",
+     "fmt": 0,
+     "was": "rate"
     },
     {
-     "id": "nonlin",
+     "id": "nonlin_pct",
      "name": "Non-Lin",
+     "label": "Non-Lin",
      "min": 0,
-     "max": 1,
+     "max": 100,
      "default": 0,
-     "map": {
-      "mode": "raw"
-     }
+     "unit": "%",
+     "fmt": 0,
+     "was": "nonlin"
     }
    ],
-   "note": "mda Degrade (mda-lv2) — bitcrusher / sample-rate reducer (lo-fi). Quant=bits, Rate=SR. Chantier 2. A VERIFIER sur le rig.",
+   "note": "golem-fx bitcrusher and sample-rate reducer (gfx-crusher, catalogue v54): a virtual converter simulated exactly, band-limited, with its word format, model filters and tails. Was MDA Degrade: its 0-1 settings became bits, Hz and % (new ids, `was`), converted when a document is loaded.",
    "short": "Bitcrush",
    "color": "#8a94a3",
-   "glyph": "▚"
+   "glyph": "▚",
+   "quarantine": "golem-fx only (catalogue v54): its settings are in the pedal's units, which no original plugin reads. Offered where golem-fx plays it (Golem Engine, or REAPER with the plugin installed); elsewhere out of the drawer, the AI vocabulary and the compile.",
+   "bench": "pending"
   },
   {
    "type": "surge-freqshift",
    "name": "Frequency Shifter",
    "category": "pitch",
    "engine": "plugin",
-   "plugin": "Surge XT Effects",
+   "plugin": "VST3: GoleM FX Freqshift (GoleM)",
    "params": [
     {
-     "id": "shift",
-     "name": "FX Parameter 0",
+     "id": "shift_hz",
+     "name": "Shift L",
      "label": "Shift L",
-     "min": 0,
-     "max": 1,
-     "default": 0.5,
-     "map": {
-      "mode": "raw"
-     },
-     "fmt": 2,
-     "size": 2
+     "min": -2000,
+     "max": 2000,
+     "default": 2,
+     "unit": "Hz",
+     "fmt": 1,
+     "size": 2,
+     "was": "shift"
     },
     {
-     "id": "shift_r",
-     "name": "FX Parameter 1",
+     "id": "shift_r_pct",
+     "name": "Shift R",
      "label": "Shift R",
-     "min": 0,
-     "max": 1,
-     "default": 0.5,
-     "map": {
-      "mode": "raw"
-     },
-     "fmt": 2
+     "min": -100,
+     "max": 100,
+     "default": 100,
+     "unit": "%",
+     "fmt": 0,
+     "was": "shift_r"
     },
     {
-     "id": "time",
-     "name": "FX Parameter 2",
+     "id": "time_ms",
+     "name": "Time",
      "label": "Time",
      "min": 0,
-     "max": 1,
-     "default": 0.3,
-     "map": {
-      "mode": "raw"
-     },
-     "fmt": 2
+     "max": 2000,
+     "default": 0,
+     "unit": "ms",
+     "fmt": 1,
+     "was": "time"
     },
     {
-     "id": "fbk",
-     "name": "FX Parameter 3",
+     "id": "fbk_pct",
+     "name": "Feedback",
      "label": "Feedback",
      "min": 0,
-     "max": 1,
-     "default": 0.0,
-     "map": {
-      "mode": "raw"
-     },
-     "fmt": 2
+     "max": 110,
+     "default": 0,
+     "unit": "%",
+     "fmt": 0,
+     "was": "fbk"
     },
     {
-     "id": "mix",
-     "name": "Wet",
+     "id": "mix_pct",
+     "name": "Mix",
      "label": "Mix",
      "min": 0,
-     "max": 1,
-     "default": 0.5,
-     "map": {
-      "mode": "raw"
-     },
-     "fmt": 2
+     "max": 100,
+     "default": 50,
+     "unit": "%",
+     "fmt": 0,
+     "was": "mix"
     }
    ],
-   "note": "Surge XT Frequency Shifter (FX Type 7) — NOT a pitch shifter : shifts ALL partials by N Hz (inharmonic). Small shift + feedback = barberpole. 0.5 = no shift. Indexes verified against Surge source.",
+   "note": "golem-fx frequency shifter (gfx-freqshift, catalogue v54) — NOT a pitch shifter: shifts every partial by N Hz (inharmonic). Small shift = barber-pole phasing; a delay or phaser loop with feedback = spirals. Was Surge XT: its 0-1 settings became Hz, % and ms (new ids, `was`), converted when a document is loaded.",
    "short": "FreqShift",
    "color": "#b06cf0",
-   "glyph": "⇅"
+   "glyph": "⇅",
+   "quarantine": "golem-fx only (catalogue v54): its settings are in the pedal's units, which no original plugin reads. Offered where golem-fx plays it (Golem Engine, or REAPER with the plugin installed); elsewhere out of the drawer, the AI vocabulary and the compile.",
+   "bench": "pending"
   },
   {
    "type": "surge-treemonster",
@@ -5248,7 +5251,7 @@
    "name": "Stretch",
    "category": "reverb",
    "engine": "plugin",
-   "plugin": "CLAP: PaulXStretch (Sonosaurus)",
+   "plugin": "VST3: GoleM FX Stretch (GoleM)",
    "icon": "≈",
    "glyph": "≈",
    "short": "Strch",
@@ -5267,9 +5270,6 @@
      "label": "Capture",
      "type": "bool",
      "default": false,
-     "map": {
-      "mode": "raw"
-     },
      "size": 2,
      "note": "ON: the input is recorded (up to Max length). OFF: the recording is committed and played back, looped and stretched. A stomp on this = a spectral looper"
     },
@@ -5279,9 +5279,6 @@
      "label": "Freeze",
      "type": "bool",
      "default": false,
-     "map": {
-      "mode": "raw"
-     },
      "note": "holds the playback position: the sound stays on one instant of the capture"
     },
     {
@@ -5290,9 +5287,6 @@
      "label": "Dry thru",
      "type": "bool",
      "default": true,
-     "map": {
-      "mode": "raw"
-     },
      "note": "lets the direct signal through the block. OFF = only the stretched playback (the plugin's own default — an insert that swallows the direct is a silence you would chase all night, hence ON here)"
     },
     {
@@ -5300,16 +5294,10 @@
      "name": "Stretch amount",
      "label": "Stretch",
      "min": 0.1,
-     "max": 100,
+     "max": 1024,
      "default": 4,
      "unit": "×",
      "fmt": 1,
-     "map": {
-      "mode": "pow",
-      "min": 0.1,
-      "max": 1024,
-      "exp": 0.25
-     },
      "note": "how much slower the capture plays: ×1 = real time, ×4 = a pad, ×50+ = a drone. Up to ×1024 inside the plugin"
     },
     {
@@ -5320,13 +5308,7 @@
      "max": 24,
      "default": 0,
      "unit": "st",
-     "fmt": 1,
-     "map": {
-      "mode": "pow",
-      "min": -24,
-      "max": 24,
-      "exp": 1
-     }
+     "fmt": 1
     },
     {
      "id": "fshift",
@@ -5337,29 +5319,30 @@
      "default": 0,
      "unit": "Hz",
      "fmt": 0,
-     "map": {
-      "mode": "pow",
-      "min": -1000,
-      "max": 1000,
-      "exp": 1
-     },
      "note": "linear shift of every partial — inharmonic, bell-like at small values"
     },
     {
-     "id": "spread",
+     "id": "mode",
+     "name": "Mode",
+     "label": "Mode",
+     "type": "enum",
+     "options": [
+      "Capture",
+      "Rolling"
+     ],
+     "default": "Capture",
+     "note": "v54: Capture = the stomp records, then plays the capture back stretched (what PaulXStretch did, pinned for this block and the default of a saved chain); Rolling = the stretch reads the last seconds of the input continuously"
+    },
+    {
+     "id": "spread_ct",
      "name": "Frequency spread",
      "label": "Spread",
      "min": 0,
-     "max": 100,
+     "max": 2400,
      "default": 0,
-     "unit": "%",
+     "unit": "¢",
      "fmt": 0,
-     "map": {
-      "mode": "pow",
-      "min": 0,
-      "max": 100,
-      "exp": 1
-     },
+     "was": "spread",
      "note": "smears the partials into a wash (enables the spread module in the plugin when > 0)"
     },
     {
@@ -5371,12 +5354,6 @@
      "default": 0,
      "unit": "%",
      "fmt": 0,
-     "map": {
-      "mode": "pow",
-      "min": 0,
-      "max": 100,
-      "exp": 1
-     },
      "note": "spectral compression of the stretched sound: evens the partials, louder tail"
     },
     {
@@ -5387,29 +5364,18 @@
      "max": 60,
      "default": 10,
      "unit": "s",
-     "fmt": 0,
-     "map": {
-      "mode": "pow",
-      "min": 1,
-      "max": 120,
-      "exp": 1
-     }
+     "fmt": 0
     },
     {
-     "id": "fft",
+     "id": "fft_ms",
      "name": "FFT size",
      "label": "Grain",
-     "min": 0,
-     "max": 100,
-     "default": 70,
-     "unit": "%",
+     "min": 5,
+     "max": 5500,
+     "default": 683,
+     "unit": "ms",
      "fmt": 0,
-     "map": {
-      "mode": "pow",
-      "min": 0,
-      "max": 100,
-      "exp": 1
-     },
+     "was": "fft",
      "note": "window size: low = tight and rhythmic, high = smooth and smeared"
     },
     {
@@ -5420,13 +5386,7 @@
      "max": 12,
      "default": -3,
      "unit": "dB",
-     "fmt": 1,
-     "map": {
-      "mode": "pow",
-      "min": -24,
-      "max": 12,
-      "exp": 1
-     }
+     "fmt": 1
     },
     {
      "id": "spread_on",
@@ -5434,9 +5394,6 @@
      "label": "Spread on",
      "type": "bool",
      "default": true,
-     "map": {
-      "mode": "raw"
-     },
      "note": "the plugin's spread module switch — on, so the Spread knob does something"
     },
     {
@@ -5445,15 +5402,14 @@
      "label": "Comp on",
      "type": "bool",
      "default": true,
-     "map": {
-      "mode": "raw"
-     },
      "note": "the plugin's spectral compressor module switch — on, so the Compress knob does something"
     }
    ],
-   "note": "PaulXStretch (Jesse Chappell / Sonosaurus, GPL-3, after Nasca Octavian Paul's Paulstretch — built from source by provision/install-spectral.sh, docs/spectral.md). Not a continuous effect: a CAPTURE-AND-STRETCH instrument. Capture ON records the input, Capture OFF commits it and plays it back looped, stretched through the spectral modules (pitch, frequency shift, spread, compress); Freeze holds one instant. What it is for: the pad of an intro pulled from one chord, a drone under a verse, a voice stretched into the outro. Latency 0 on the direct; the stretched sound is by nature seconds behind. Placement: last in the lane, before or after reverb. Capture and Freeze are the two foot gestures (a stomp on Capture = a spectral looper). Knobs are written in NORMALIZED with the plugin's own tapers (map.mode pow): these plugins apply a parameter on the audio thread, a read-back in the same call is stale, so no display dichotomy here. `defaults: compile` — the catalog defaults are written at compile time when a preset omits them (the plugin's own defaults would leave Spectral Comp at 1:1 and Stretch with the direct signal cut).",
+   "note": "golem-fx Stretch (gfx-stretch, catalogue v54; was PaulXStretch: Spread is now in cents and Grain in ms, new ids with `was`, converted when a document is loaded). Not a continuous effect: a CAPTURE-AND-STRETCH instrument. Capture ON records the input, Capture OFF commits it and plays it back looped, stretched through the spectral modules (pitch, frequency shift, spread, compress); Freeze holds one instant. What it is for: the pad of an intro pulled from one chord, a drone under a verse, a voice stretched into the outro. Latency 0 on the direct; the stretched sound is by nature seconds behind. Placement: last in the lane, before or after reverb. Capture and Freeze are the two foot gestures (a stomp on Capture = a spectral looper). Knobs are written in NORMALIZED with the plugin's own tapers (map.mode pow): these plugins apply a parameter on the audio thread, a read-back in the same call is stale, so no display dichotomy here. `defaults: compile` — the catalog defaults are written at compile time when a preset omits them (the plugin's own defaults would leave Spectral Comp at 1:1 and Stretch with the direct signal cut).",
    "_validation": "2026-09-25 : VALIDÉ au banc — fxadd sous « CLAP: PaulXStretch (Sonosaurus) », pdc=0, check-block-stall : aucun gel (max 2 ms), deux reconstructions, les 13 potards relus à la valeur affichée attendue (map.mode pow ; Stretch amount suit le skew 0,25 de JUCE), interrupteurs de module (spread/compress) posés par la compile, direct laissé passer par défaut. Pas encore joué à l'oreille ; le geste Capture au pied reste à valider.",
-   "defaults": "compile"
+   "defaults": "compile",
+   "quarantine": "golem-fx only (catalogue v54): its settings are in the pedal's units, which no original plugin reads. Offered where golem-fx plays it (Golem Engine, or REAPER with the plugin installed); elsewhere out of the drawer, the AI vocabulary and the compile.",
+   "bench": "pending"
   },
   {
    "type": "guitar-drive",

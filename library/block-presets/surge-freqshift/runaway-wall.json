@@ -1,0 +1,51 @@
+{
+ "id": "runaway-wall",
+ "type": "surge-freqshift",
+ "name": "Runaway wall",
+ "desc": "Feedback past 100 %: the loop builds into a bounded, ever-rising wall; lower it to recover",
+ "inst": "guitar",
+ "genres": [
+  "rock",
+  "experimental"
+ ],
+ "subgenres": [
+  "noise-rock",
+  "drone"
+ ],
+ "gain": "any",
+ "use": "texture",
+ "level_db": -3,
+ "tags": [
+  "extreme"
+ ],
+ "default": false,
+ "params": {
+  "shift_hz": 7,
+  "fbk_pct": 105,
+  "time_ms": 80,
+  "mix_pct": 50,
+  "shift_r_pct": 100,
+  "loop": "Delay",
+  "sideband": 100,
+  "zero_cut": true,
+  "dry_match": false,
+  "time_sync": "Off",
+  "low_cut": 20,
+  "high_cut": 4000,
+  "lfo_depth": 0,
+  "rate": 0.5,
+  "sync": "Off",
+  "lfo_shape": "Sine",
+  "stereo_phase": 0,
+  "env_depth": 0,
+  "env_sens": 50,
+  "env_att": 5,
+  "env_rel": 250,
+  "bypass": false,
+  "trails": true
+ },
+ "notes": "Meant for an EXP pedal on Feedback; the soft clip on the return keeps it bounded",
+ "factory": true,
+ "golem_fx_seed": "gfx-freqshift",
+ "golem_fx": true
+}

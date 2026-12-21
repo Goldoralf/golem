@@ -209,14 +209,19 @@ def test_les_bornes_des_potards_viennent_du_livemap(slot):
 
 def test_dans_le_designer_un_type_sans_plugin_ici_est_pas_encore():
     from bridge import blockstatus, engine
-    prev = engine.use(A.ArdourEngine(link=object()))
+    # depuis le catalogue v54 (décaleur de fréquence joué par golem-fx), chaque type d'effet a un plugin dans la table :
+    # on retire Treemonster de ce que le moteur sait jouer pour voir le « pas encore »
+    eng = A.ArdourEngine(link=object())
+    real = eng.plays
+    eng.plays = lambda t: t != "surge-treemonster" and real(t)
+    prev = engine.use(eng)
     try:
         gate = blockstatus.engine_gate()
-        st = blockstatus.block_state({"type": "surge-freqshift"})
+        st = blockstatus.block_state({"type": "surge-treemonster"})
     finally:
         engine.use(prev)
     assert "amp-nam" not in gate and "cab" not in gate                  # dans la table : ils jouent
-    assert gate["surge-freqshift"] == ("planned", "Golem Engine")           # Surge XT : pas sur ce moteur
+    assert gate["surge-treemonster"] == ("planned", "Golem Engine")      # pas sur ce moteur
     assert "looper" not in gate and "compo" not in gate                  # leurs fonctions sont déclarées : ils jouent
     assert st["reason"] == "engine" and st["why"] == "not available on Golem Engine yet"
 
@@ -638,7 +643,7 @@ def test_un_bloc_de_service_joue_quand_sa_fonction_est_declaree_et_un_bloc_midi_
     assert eng.plays("rec") is True                      # pas de plugin dans la table : sa fonction le porte
     assert eng.plays("looper") is False and eng.plays("standard") is False
     assert eng.plays("whammy-dt") is True                # joué par le bridge (MIDI matériel) : sur tous les moteurs
-    assert eng.plays("amp-nam") is True and eng.plays("stretch") is False
+    assert eng.plays("amp-nam") is True and eng.plays("stretch") is True    # gfx-stretch depuis le catalogue v54
     blk, skipped = P.plan_block({"id": "w", "type": "whammy-dt"}, {"whammy-dt": {"type": "whammy-dt", "engine": "midi"}}, TABLE)
     assert blk is None and skipped == []                 # rien à poser dans le moteur, et rien à signaler
 

@@ -162,14 +162,14 @@ Generated from the catalogue by `tools/golem-fx-progress.py` (the test suite che
 catalogue change).
 
 <!-- golem-fx-progress:begin -->
-**57 of 62 effect blocks** are played by golem-fx; 5 are ready in golem-fx and not wired yet; 0 have no golem-fx counterpart yet.
+**60 of 62 effect blocks** are played by golem-fx; 2 are ready in golem-fx and not wired yet; 0 have no golem-fx counterpart yet.
 
 | Status | Blocks |
 |---|---|
 | Played by golem-fx, replacing an open-source plugin (33) | `gate`, `comp`, `eq`, `chorus`, `flanger-js`, `phaser-js`, `tremolo`, `killswitch`, `wah`, `wah-color`, `autowah`, `delay`, `reverb`, `pitch-shift-js`, `pitch`, `volume`, `clean-boost`, `reverb-plate`, `reverb-room`, `reverb-shimmer`, `rotary`, `eq-graphic`, `limiter`, `deesser`, `granular`, `octaver`, `vibrato`, `pitch-correct`, `detune`, `ringmod`, `surge-treemonster`, `spectral-comp`, `guitar-drive` |
-| Played by golem-fx, new blocks with no open-source original (24) | `grit`, `golem-double`, `glitch`, `met`, `emet`, `shem`, `swell`, `transient`, `mb-comp`, `ducker`, `widener`, `bass-di`, `tape`, `dist`, `fuzz`, `radio`, `morph`, `formant`, `vocoder`, `acoustic-sim`, `sustainer`, `polysynth`, `guitar-organ`, `octafuzz` |
-| … of which the engine-stall bench is still pending (1) | `grit` |
-| Ready in golem-fx, not wired yet (5) | `cab` (gfx-cab, today x42 - IR Convolver Mono), `bitcrusher` (gfx-crusher, today MDA Degrade), `surge-freqshift` (gfx-freqshift, today Surge XT Effects), `ir-fx` (gfx-irfx, today x42 - IR Convolver Stereo), `stretch` (gfx-stretch, today PaulXStretch (Sonosaurus)) |
+| Played by golem-fx, new blocks with no open-source original (27) | `grit`, `bitcrusher`, `surge-freqshift`, `golem-double`, `glitch`, `met`, `stretch`, `emet`, `shem`, `swell`, `transient`, `mb-comp`, `ducker`, `widener`, `bass-di`, `tape`, `dist`, `fuzz`, `radio`, `morph`, `formant`, `vocoder`, `acoustic-sim`, `sustainer`, `polysynth`, `guitar-organ`, `octafuzz` |
+| … of which the engine-stall bench is still pending (4) | `grit`, `bitcrusher`, `surge-freqshift`, `stretch` |
+| Ready in golem-fx, not wired yet (2) | `cab` (gfx-cab, today x42 - IR Convolver Mono), `ir-fx` (gfx-irfx, today x42 - IR Convolver Stereo) |
 | No golem-fx counterpart yet (0) |  |
 | Out of scope — Captures (the sound is the file) (5) | `pedal-nam`, `preamp-nam`, `comp-nam`, `amp`, `amp-nam` |
 | Out of scope — Instruments (6) | `vital`, `pads`, `drumkit`, `organ`, `piano`, `ep` |
@@ -214,12 +214,42 @@ catalogue change).
 - One case is not converted: an old document that names a module type and no amount for it played Prisma's amount 0,
   which for Bit crush was already 7.6 bits; it now plays gfx-grit's 0 (16 bits, clean). No factory content does this.
 - **Not done yet**: the stall bench (`bench: pending`, so golem.fm's AI does not propose the block until
-  `tools/check-block-stall.py` has run on the rack), a listening pass of the converted presets on the rack, and
-  the same rule for `bitcrusher`, `surge-freqshift` and `stretch`.
+  `tools/check-block-stall.py` has run on the rack), a listening pass of the converted presets on the rack.
+
+**`bitcrusher`, `surge-freqshift` and `stretch` are wired (catalogue v54, 2026-12-21):**
+
+- `bitcrusher` → **gfx-crusher** (`GoleMFxCrusher01`), `surge-freqshift` → **gfx-freqshift** (`GoleMFxFreqSh001`),
+  `stretch` → **gfx-stretch** (`GoleMFxStretch01`), asked by the maintainer. Like `grit`, they are golem-fx-only
+  blocks now: MDA Degrade, Surge XT's frequency shifter and PaulXStretch no longer play them, because no original
+  plugin reads the new units. Where golem-fx is not installed the blocks are out of the drawer and of the compile.
+- The settings on a third-party 0 – 1 scale changed unit, so they changed id (`was`):
+
+  | Block | Old id (0 – 1 or %) | New id (unit) | Formula (golem-fx) |
+  |---|---|---|---|
+  | `bitcrusher` | `quant` | `bits` (1 – 16) | 4 + ⌊12 q⌋; at block level `quantizer` Truncate |
+  | | `rate` | `rate_hz` (50 – 48,000) | 48,000 / ⌊e^(18·\|r − 0.5\|)⌋, 0.5 = 48,000; `model` Raw below 0.5, Average above |
+  | | `nonlin` | `nonlin_pct` (0 – 100) | 200·\|p − 0.5\|; at block level `asym` 100 below 0.5, else 0 |
+  | `surge-freqshift` | `shift`, `shift_r` | `shift_hz` (±2,000), `shift_r_pct` (±100) | 200 n − 100 |
+  | | `time` | `time_ms` (0 – 2,000) | min(2,000, 1,000 · 2^(13 n − 8)) |
+  | | `fbk`, `mix` | `fbk_pct` (0 – 110), `mix_pct` (0 – 100) | 100 n³, 100 n |
+  | `stretch` | `spread` (%) | `spread_ct` (0 – 2,400 ¢) | gfx-stretch README §3.4 (factor 0.59) |
+  | | `fft` (%) | `fft_ms` (5 – 5,500) | 2,000 · B / 48,000, B the nearest 2^a 3^b 5^c 7^d 11^e to ⌊2^(7 + 10 n)⌋ |
+
+  A saved chain is converted **faithfully** (what the old plugin really played, at 48 kHz): a converted bitcrusher
+  block also gets MDA's implicit post filter (`high_cut` 9,300 Hz) and `tails` Raw. A scene or lane-state override only
+  gets what it changes (and the `model` its `rate` implies). `stretch` gains a catalogue `mode`, Capture by default
+  (pinned for this block by gfx-stretch §3.4; golem-fx's own default is Rolling), and `maxlen` is clamped to 60 s.
+- **Block presets are golem-fx's, re-authored by intent** (gfx-crusher's rule): `tools/sync-golem-fx-presets.py`
+  seeds 18 + 16 + 15 of them; the rack's own `barberpole`, `metal-smear`, `radio-ghost` and `am-radio` are replaced
+  by golem-fx's versions of the same id, `broken-speaker` is re-authored with gfx-crusher's recommended values, and
+  `8-bit` and `standard` are removed (gfx-crusher: both are its `eight-bit-lead`).
+- Factory content (5 files) is converted on disk and `tools/make-factory.py` writes the new ids. Tested in
+  `tests/test_gfx_units_v54.py`.
+- **Not done yet**: the stall bench (`bench: pending`) and a listening pass on the rack.
 
 1. `pitch-correct` (catalogue fixes: Live by default, Hard tune's filter, key and scale as real settings), `ringmod` and
    `surge-treemonster`, `granular`, `eq-graphic`.
-2. The unit conversions, with saved patches and presets converted once: `bitcrusher`, `surge-freqshift`, `grit`
-   (**wired**, catalogue v51, below), `stretch`.
+2. The unit conversions, with saved patches and presets converted once: `grit` (**wired**, catalogue v51, above),
+   `bitcrusher`, `surge-freqshift` and `stretch` (**wired**, catalogue v54, above).
 3. `tuner` (a new runtime: one gfx-tuner per lane), then `cab` and `ir-fx` (the IR slot registry; the level of
    converted cabs, +14 dB or 0 dB, is the maintainer's call).

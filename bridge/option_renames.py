@@ -459,19 +459,143 @@ def _grit_units(pm, base=None):
     return n
 
 
+# ── CATALOGUE v54 (2026-12-21) : bitcrusher, surge-freqshift et stretch joués par gfx-crusher / gfx-freqshift /
+# gfx-stretch. Leurs réglages sur une échelle 0-1 de tiers (MDA Degrade, Surge XT, PaulXStretch) changent d'unité, donc
+# d'id (`was`). Conversion FIDÈLE — ce que le plugin d'origine jouait vraiment, à 48 kHz — avec les formules de golem-fx
+# (gfx-crusher/README « Conversion from MDA », gfx-freqshift et gfx-stretch/README §3.4). Les réglages que seule la
+# pédale a (modèle, quantificateur, asymétrie…) ne s'écrivent qu'au niveau du BLOC : une surcharge de scène ne dit que ce
+# qu'elle change, sauf le modèle qu'un `rate` de part et d'autre de 0,5 décide.
+_FS = 48000.0
+
+
+def crusher_rate(r):
+    """`rate` MDA (0-1) -> (Hz, modèle) : 0,5 = pas de réduction ; sinon un diviseur entier e^(18·|r-0,5|)."""
+    r = float(r)
+    if abs(r - 0.5) < 1e-9:
+        return _FS, None
+    div = max(1, math.floor(math.exp(18.0 * abs(r - 0.5))))
+    return max(50.0, round(_FS / div, 2)), ("Raw" if r < 0.5 else "Average")
+
+
+def _crusher_units(pm, base=None, block=False):
+    if not isinstance(pm, dict):
+        return 0
+    n = 0
+    if "quant" in pm:
+        v = pm.pop("quant"); n += 1
+        if "bits" not in pm and _num(v):
+            pm["bits"] = float(min(16, 4 + math.floor(12.0 * min(1.0, max(0.0, float(v))))))
+            if block:
+                pm.setdefault("quantizer", "Truncate")
+    if "rate" in pm:
+        v = pm.pop("rate"); n += 1
+        if "rate_hz" not in pm and _num(v):
+            hz, model = crusher_rate(v)
+            pm["rate_hz"] = hz
+            if model:
+                pm.setdefault("model", model)
+    if "nonlin" in pm:
+        v = pm.pop("nonlin"); n += 1
+        if "nonlin_pct" not in pm and _num(v):
+            p = min(1.0, max(0.0, float(v)))
+            pm["nonlin_pct"] = round(200.0 * abs(p - 0.5), 2)
+            if block:
+                pm.setdefault("asym", 100.0 if p < 0.5 else 0.0)
+    if block and n:
+        pm.setdefault("high_cut", 9300.0)           # le post-filtre de MDA laissé à son défaut (0,9) : -3 dB vers 9,3 kHz
+        pm.setdefault("tails", "Raw")
+    return n
+
+
+def freqshift_time(n):
+    """`time` Surge (0-1, ct_envtime) -> ms : 2^(13 n - 8) s, borné à 2 s par la pédale."""
+    return round(min(2000.0, 1000.0 * 2.0 ** (13.0 * float(n) - 8.0)), 2)
+
+
+def _freqshift_units(pm, base=None, block=False):
+    if not isinstance(pm, dict):
+        return 0
+    n = 0
+    conv = (("shift", "shift_hz", lambda x: round(200.0 * x - 100.0, 3)),
+            ("shift_r", "shift_r_pct", lambda x: round(200.0 * x - 100.0, 2)),
+            ("time", "time_ms", freqshift_time),
+            ("fbk", "fbk_pct", lambda x: round(100.0 * x ** 3, 2)),
+            ("mix", "mix_pct", lambda x: round(100.0 * x, 2)))
+    for old, new, f in conv:
+        if old in pm:
+            v = pm.pop(old); n += 1
+            if new not in pm and _num(v):
+                pm[new] = f(min(1.0, max(0.0, float(v))))
+    return n
+
+
+def _smooth(b):
+    """L'entier 2^a 3^b 5^c 7^d 11^e le plus proche de b (la taille FFT que PaulXStretch arrondit pour FFTW)."""
+    best, x = 1, 1
+    cands = set()
+    def gen(v, primes):
+        if v > 2 * b:
+            return
+        if not primes:
+            cands.add(v); return
+        p = primes[0]
+        while v <= 2 * b:
+            gen(v, primes[1:]); v *= p
+    gen(1, (2, 3, 5, 7, 11))
+    for c in cands:
+        if abs(c - b) < abs(best - b) or (abs(c - b) == abs(best - b) and c < best):
+            best = c
+    return best
+
+
+def stretch_fft(pct):
+    """`fft` PaulXStretch (%) -> ms : fenêtre 2B, B = le lisse le plus proche de ⌊2^(7 + 10 n)⌋, à 48 kHz."""
+    b = _smooth(math.floor(2.0 ** (7.0 + 10.0 * min(1.0, max(0.0, float(pct) / 100.0)))))
+    return round(2000.0 * b / _FS, 1)
+
+
+def stretch_spread(pct):
+    """`spread` PaulXStretch (%) -> cents (gfx-stretch §3.4, facteur 0,59 : la puissance, pas l'amplitude)."""
+    n = min(1.0, max(0.0, float(pct) / 100.0))
+    if n <= 0:
+        return 0.0
+    ct = 0.59 * 2400.0 * math.log2(_FS / 40.0) / (16384.0 * (-math.log(1.0 - 2.0 ** (-10.0 * n * n))))
+    return round(min(2400.0, ct), 1)
+
+
+def _stretch_units(pm, base=None, block=False):
+    if not isinstance(pm, dict):
+        return 0
+    n = 0
+    for old, new, f in (("spread", "spread_ct", stretch_spread), ("fft", "fft_ms", stretch_fft)):
+        if old in pm:
+            v = pm.pop(old); n += 1
+            if new not in pm and _num(v):
+                pm[new] = f(v)
+    if _num(pm.get("maxlen")) and pm["maxlen"] > 60:
+        pm["maxlen"] = 60; n += 1
+    return n
+
+
+_UNITS = {"grit": lambda pm, base=None, block=False: _grit_units(pm, base),
+          "bitcrusher": _crusher_units, "surge-freqshift": _freqshift_units, "stretch": _stretch_units}
+
+
 def _units(doc):
-    """Convertit les blocs grit d'un document (et leurs réglages rangés sous leur id : scènes, états de lane)."""
+    """Convertit les blocs dont un réglage a changé d'unité (grit v51 ; bitcrusher, surge-freqshift, stretch v54), et leurs
+    réglages rangés sous leur id (scènes, états de lane)."""
     n = 0
     ids = {}
 
     def blocks(o):
         nonlocal n
         if isinstance(o, dict):
-            if o.get("type") == "grit":
+            fn = _UNITS.get(o.get("type")) if isinstance(o.get("type"), str) else None
+            if fn:
                 before = dict(o["params"]) if isinstance(o.get("params"), dict) else {}
-                n += _grit_units(o.get("params"))
+                n += fn(o.get("params"), None, True)
                 if o.get("id") is not None:
-                    ids[str(o["id"])] = before
+                    ids[str(o["id"])] = (fn, before)
             for v in o.values():
                 blocks(v)
         elif isinstance(o, list):
@@ -483,8 +607,8 @@ def _units(doc):
         if isinstance(o, dict):
             ps = o.get("params")
             if isinstance(ps, dict):
-                for bid, before in ids.items():
-                    n += _grit_units(ps.get(bid), before)
+                for bid, (fn, before) in ids.items():
+                    n += fn(ps.get(bid), before)
             for v in o.values():
                 keyed(v)
         elif isinstance(o, list):
@@ -504,7 +628,7 @@ def apply(doc, tbl=None):
         return 0
     retired = _retire(doc) if tbl is None else 0           # un type retiré d'abord : ses renommages sont ceux du type qui reste
     if tbl is None:
-        retired += _units(doc)                    # un réglage qui a changé d'unité (grit, catalogue v51)
+        retired += _units(doc)                    # un réglage qui a changé d'unité (grit v51 ; bitcrusher, freqshift, stretch v54)
     tbl = table() if tbl is None else tbl
     if not tbl:
         return retired

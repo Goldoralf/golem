@@ -1,0 +1,50 @@
+{
+ "id": "spiral-flanger-down",
+ "type": "surge-freqshift",
+ "name": "Falling flanger",
+ "desc": "Comb teeth that glide down for ever: a 3 ms loop shifted −0.4 Hz on every pass",
+ "inst": "guitar",
+ "genres": [
+  "rock"
+ ],
+ "subgenres": [
+  "psychedelic-rock",
+  "shoegaze"
+ ],
+ "gain": "any",
+ "use": "texture",
+ "level_db": 0,
+ "tags": [
+  "extreme"
+ ],
+ "default": false,
+ "params": {
+  "shift_hz": -0.4,
+  "fbk_pct": 75,
+  "time_ms": 3,
+  "mix_pct": 50,
+  "shift_r_pct": 100,
+  "loop": "Delay",
+  "sideband": 100,
+  "zero_cut": true,
+  "dry_match": false,
+  "time_sync": "Off",
+  "low_cut": 20,
+  "high_cut": 8000,
+  "lfo_depth": 0,
+  "rate": 0.5,
+  "sync": "Off",
+  "lfo_shape": "Sine",
+  "stereo_phase": 0,
+  "env_depth": 0,
+  "env_sens": 50,
+  "env_att": 5,
+  "env_rel": 250,
+  "bypass": false,
+  "trails": true
+ },
+ "notes": "A short delay in the loop turns the barber-pole phaser into a flanger; the loop high cut keeps the teeth smooth",
+ "factory": true,
+ "golem_fx_seed": "gfx-freqshift",
+ "golem_fx": true
+}

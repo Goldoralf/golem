@@ -1,0 +1,49 @@
+{
+ "id": "verse-drone",
+ "type": "stretch",
+ "name": "Drone under a verse",
+ "desc": "One low note captured and stretched sixty times into a level, widened drone under the verse",
+ "inst": "guitar",
+ "genres": [
+  "rock",
+  "experimental"
+ ],
+ "subgenres": [
+  "post-rock",
+  "drone"
+ ],
+ "gain": "clean",
+ "use": "ambient",
+ "level_db": -4,
+ "tags": [
+  "dark"
+ ],
+ "default": false,
+ "params": {
+  "amount": 60,
+  "fft_ms": 683,
+  "spread_ct": 120,
+  "vol": -10,
+  "mode": "Capture",
+  "capture": false,
+  "freeze": false,
+  "thru": true,
+  "pitch": 0,
+  "fshift": 0,
+  "compress": 60,
+  "maxlen": 10,
+  "cloud": 100,
+  "width": 100,
+  "xfade": 2000,
+  "hpf": 80,
+  "lpf": 6000,
+  "spread_on": true,
+  "comp_on": true,
+  "trails": true,
+  "bypass": false
+ },
+ "notes": "Compress 60 % holds the drone level through the note's decay; spread 120 cents widens each partial",
+ "factory": true,
+ "golem_fx_seed": "gfx-stretch",
+ "golem_fx": true
+}

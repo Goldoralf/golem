@@ -1,0 +1,51 @@
+{
+ "id": "spiral-echo-rise",
+ "type": "surge-freqshift",
+ "name": "Rising spiral echoes",
+ "desc": "Quarter-second echoes that climb 12 Hz per repeat and darken as they go",
+ "inst": "guitar",
+ "genres": [
+  "rock",
+  "electronic"
+ ],
+ "subgenres": [
+  "post-rock",
+  "ambient"
+ ],
+ "gain": "any",
+ "use": "ambient",
+ "level_db": 0,
+ "tags": [
+  "dreamy"
+ ],
+ "default": false,
+ "params": {
+  "shift_hz": 12,
+  "fbk_pct": 85,
+  "time_ms": 250,
+  "mix_pct": 50,
+  "shift_r_pct": 100,
+  "loop": "Delay",
+  "sideband": 100,
+  "zero_cut": true,
+  "dry_match": false,
+  "time_sync": "Off",
+  "low_cut": 20,
+  "high_cut": 5000,
+  "lfo_depth": 0,
+  "rate": 0.5,
+  "sync": "Off",
+  "lfo_shape": "Sine",
+  "stereo_phase": 0,
+  "env_depth": 0,
+  "env_sens": 50,
+  "env_att": 5,
+  "env_rel": 250,
+  "bypass": false,
+  "trails": true
+ },
+ "notes": "A shifter in a delay loop; Zero Cut also removes what climbs past Nyquist",
+ "factory": true,
+ "golem_fx_seed": "gfx-freqshift",
+ "golem_fx": true
+}

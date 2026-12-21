@@ -1,0 +1,56 @@
+{
+ "id": "rack-sampler-12",
+ "type": "bitcrusher",
+ "name": "Rack sampler 12-bit",
+ "desc": "Warm 12-bit grit at 26 kHz through steep anti-alias and reconstruction filters",
+ "inst": "keys",
+ "genres": [
+  "hip-hop",
+  "electronic"
+ ],
+ "subgenres": [
+  "boom-bap",
+  "lo-fi-hip-hop",
+  "instrumental-hip-hop"
+ ],
+ "gain": "clean",
+ "use": "rhythm",
+ "level_db": 0,
+ "tags": [
+  "warm",
+  "vintage",
+  "lo-fi"
+ ],
+ "default": true,
+ "params": {
+  "bits": 12,
+  "rate_hz": 26040,
+  "nonlin_pct": 0,
+  "mix": 100,
+  "model": "Sampler",
+  "law": "Linear",
+  "quantizer": "Tread",
+  "dither": 0,
+  "tails": "Clean",
+  "input": 0,
+  "level": 0,
+  "low_cut": 20,
+  "high_cut": 20000,
+  "asym": 0,
+  "ladder": 0,
+  "rate_shift": 0,
+  "jitter": 0,
+  "track": false,
+  "mod": "Off",
+  "mod_depth": 0,
+  "mod_rate": 0.5,
+  "sync": "Off",
+  "env_sens": 50,
+  "env_att": 5,
+  "env_rel": 200
+ },
+ "notes": "The rack sampler's warmth is its filters, not its bits: 6th-order Butterworth either side of the converter",
+ "factory": true,
+ "golem_fx_seed": "gfx-crusher",
+ "golem_fx": true
+}

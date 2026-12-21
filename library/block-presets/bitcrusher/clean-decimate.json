@@ -1,0 +1,51 @@
+{
+ "id": "clean-decimate",
+ "type": "bitcrusher",
+ "name": "Clean decimate",
+ "desc": "Bandwidth only: 16-bit at 8 kHz through elliptic filters, no foldover",
+ "inst": "any",
+ "genres": [
+  "pop",
+  "rock",
+  "electronic"
+ ],
+ "gain": "any",
+ "use": "texture",
+ "level_db": 0,
+ "tags": [
+  "lo-fi",
+  "dark"
+ ],
+ "default": false,
+ "params": {
+  "bits": 16,
+  "rate_hz": 8000,
+  "nonlin_pct": 0,
+  "mix": 100,
+  "model": "Clean",
+  "law": "Linear",
+  "quantizer": "Tread",
+  "dither": 0,
+  "tails": "Clean",
+  "input": 0,
+  "level": 0,
+  "low_cut": 20,
+  "high_cut": 20000,
+  "asym": 0,
+  "ladder": 0,
+  "rate_shift": 0,
+  "jitter": 0,
+  "track": false,
+  "mod": "Off",
+  "mod_depth": 0,
+  "mod_rate": 0.5,
+  "sync": "Off",
+  "env_sens": 50,
+  "env_att": 5,
+  "env_rel": 200
+ },
+ "notes": "A brick-wall \"small speaker\": the Clean model removes every alias",
+ "factory": true,
+ "golem_fx_seed": "gfx-crusher",
+ "golem_fx": true
+}

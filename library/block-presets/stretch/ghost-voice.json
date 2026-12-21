@@ -1,0 +1,50 @@
+{
+ "id": "ghost-voice",
+ "type": "stretch",
+ "name": "Ghost voice",
+ "desc": "Hands-free on a vocal lane: a dark, quiet ghost of the last phrase, three times slower",
+ "inst": "voice",
+ "genres": [
+  "electronic",
+  "pop"
+ ],
+ "subgenres": [
+  "ambient",
+  "ambient-pop"
+ ],
+ "gain": "any",
+ "use": "ambient",
+ "level_db": -4,
+ "tags": [
+  "dark",
+  "subtle"
+ ],
+ "default": false,
+ "params": {
+  "amount": 3,
+  "fft_ms": 683,
+  "spread_ct": 0,
+  "vol": -14,
+  "mode": "Rolling",
+  "capture": false,
+  "freeze": false,
+  "thru": true,
+  "pitch": 0,
+  "fshift": 0,
+  "compress": 0,
+  "maxlen": 10,
+  "cloud": 100,
+  "width": 100,
+  "xfade": 2000,
+  "hpf": 20,
+  "lpf": 5000,
+  "spread_on": true,
+  "comp_on": true,
+  "trails": true,
+  "bypass": false
+ },
+ "notes": "Rolling on a voice: the ghost follows the song in snapshots; the 5 kHz tone keeps it behind the singer",
+ "factory": true,
+ "golem_fx_seed": "gfx-stretch",
+ "golem_fx": true
+}

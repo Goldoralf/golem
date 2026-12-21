@@ -1,0 +1,55 @@
+{
+ "id": "one-bit-fuzz",
+ "type": "bitcrusher",
+ "name": "1-bit fuzz",
+ "desc": "A one-bit square of the input, gated cleanly as the note decays",
+ "inst": "guitar",
+ "genres": [
+  "rock",
+  "electronic",
+  "experimental"
+ ],
+ "subgenres": [
+  "noise-rock",
+  "chiptune"
+ ],
+ "gain": "clean",
+ "use": "lead",
+ "level_db": 0,
+ "tags": [
+  "extreme",
+  "aggressive"
+ ],
+ "default": false,
+ "params": {
+  "bits": 1,
+  "rate_hz": 48000,
+  "nonlin_pct": 0,
+  "mix": 100,
+  "model": "Raw",
+  "law": "Linear",
+  "quantizer": "Riser",
+  "dither": 0,
+  "tails": "Gate",
+  "input": 24,
+  "level": 8.5,
+  "low_cut": 20,
+  "high_cut": 6000,
+  "asym": 0,
+  "ladder": 0,
+  "rate_shift": 0,
+  "jitter": 0,
+  "track": false,
+  "mod": "Off",
+  "mod_depth": 0,
+  "mod_rate": 0.5,
+  "sync": "Off",
+  "env_sens": 50,
+  "env_att": 5,
+  "env_rel": 200
+ },
+ "notes": "Riser at 1 bit is a square whatever the level; input +24 dB sets where the gate closes (about −18 dBFS of DI)",
+ "factory": true,
+ "golem_fx_seed": "gfx-crusher",
+ "golem_fx": true
+}

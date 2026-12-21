@@ -1,0 +1,50 @@
+{
+ "id": "swell-beat",
+ "type": "surge-freqshift",
+ "name": "Whole-band swell",
+ "desc": "The whole chord swells and fades four times a second: the dry matched to the wet's phase",
+ "inst": "guitar",
+ "genres": [
+  "rock",
+  "pop"
+ ],
+ "subgenres": [
+  "indie-rock"
+ ],
+ "gain": "clean",
+ "use": "rhythm",
+ "level_db": 0,
+ "tags": [
+  "vintage"
+ ],
+ "default": false,
+ "params": {
+  "shift_hz": 4,
+  "fbk_pct": 0,
+  "time_ms": 0,
+  "mix_pct": 50,
+  "shift_r_pct": 100,
+  "loop": "Delay",
+  "sideband": 100,
+  "zero_cut": true,
+  "dry_match": true,
+  "time_sync": "Off",
+  "low_cut": 20,
+  "high_cut": 20000,
+  "lfo_depth": 0,
+  "rate": 0.5,
+  "sync": "Off",
+  "lfo_shape": "Sine",
+  "stereo_phase": 0,
+  "env_depth": 0,
+  "env_sens": 50,
+  "env_att": 5,
+  "env_rel": 250,
+  "bypass": false,
+  "trails": true
+ },
+ "notes": "Dry Match puts every partial's beat in phase: a tremolo made of beating, not a phaser",
+ "factory": true,
+ "golem_fx_seed": "gfx-freqshift",
+ "golem_fx": true
+}

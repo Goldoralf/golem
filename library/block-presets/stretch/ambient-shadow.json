@@ -1,0 +1,50 @@
+{
+ "id": "ambient-shadow",
+ "type": "stretch",
+ "name": "Ambient shadow",
+ "desc": "Hands-free: a slow ghost of what you just played, six times slower, refreshed every twelve seconds",
+ "inst": "guitar",
+ "genres": [
+  "rock",
+  "electronic"
+ ],
+ "subgenres": [
+  "post-rock",
+  "ambient"
+ ],
+ "gain": "clean",
+ "use": "ambient",
+ "level_db": -4,
+ "tags": [
+  "dreamy",
+  "wide"
+ ],
+ "default": false,
+ "params": {
+  "amount": 6,
+  "fft_ms": 683,
+  "spread_ct": 0,
+  "vol": -10,
+  "mode": "Rolling",
+  "capture": false,
+  "freeze": false,
+  "thru": true,
+  "pitch": 0,
+  "fshift": 0,
+  "compress": 0,
+  "maxlen": 12,
+  "cloud": 100,
+  "width": 100,
+  "xfade": 2000,
+  "hpf": 120,
+  "lpf": 20000,
+  "spread_on": true,
+  "comp_on": true,
+  "trails": true,
+  "bypass": false
+ },
+ "notes": "Rolling needs no footswitch: each resync takes a new snapshot of the playing and crossfades to it",
+ "factory": true,
+ "golem_fx_seed": "gfx-stretch",
+ "golem_fx": true
+}

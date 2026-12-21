@@ -1,0 +1,49 @@
+{
+ "id": "live-smear",
+ "type": "stretch",
+ "name": "Live spectral smear",
+ "desc": "The present, smeared through random phases: a diffuse halo a fifth of a second behind the playing",
+ "inst": "guitar",
+ "genres": [
+  "rock",
+  "electronic"
+ ],
+ "subgenres": [
+  "shoegaze",
+  "ambient"
+ ],
+ "gain": "any",
+ "use": "texture",
+ "level_db": -2,
+ "tags": [
+  "dreamy"
+ ],
+ "default": false,
+ "params": {
+  "amount": 1,
+  "fft_ms": 171,
+  "spread_ct": 0,
+  "vol": -6,
+  "mode": "Rolling",
+  "capture": false,
+  "freeze": false,
+  "thru": true,
+  "pitch": 0,
+  "fshift": 0,
+  "compress": 0,
+  "maxlen": 10,
+  "cloud": 100,
+  "width": 100,
+  "xfade": 2000,
+  "hpf": 20,
+  "lpf": 20000,
+  "spread_on": true,
+  "comp_on": true,
+  "trails": true,
+  "bypass": false
+ },
+ "notes": "At ×1 Rolling reads the present: the wet is the input with fresh phases, late by window + hop (213 ms)",
+ "factory": true,
+ "golem_fx_seed": "gfx-stretch",
+ "golem_fx": true
+}

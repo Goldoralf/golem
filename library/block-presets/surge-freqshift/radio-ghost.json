@@ -1,13 +1,50 @@
 {
- "name": "Radio ghost",
+ "id": "radio-ghost",
  "type": "surge-freqshift",
- "inst": "any",
- "factory": true,
+ "name": "Radio ghost",
+ "desc": "A 24 Hz shift with a short, faint loop and a nearly dry right side: a voice between stations",
+ "inst": "guitar",
+ "genres": [
+  "experimental",
+  "rock"
+ ],
+ "subgenres": [
+  "art-rock"
+ ],
+ "gain": "any",
+ "use": "texture",
+ "level_db": 0,
+ "tags": [
+  "lo-fi"
+ ],
+ "default": false,
  "params": {
-  "shift": 0.62,
-  "shift_r": 0.58,
-  "time": 0.2,
-  "fbk": 0.3,
-  "mix": 0.5
- }
+  "shift_hz": 24,
+  "fbk_pct": 2.7,
+  "time_ms": 23.7,
+  "mix_pct": 50,
+  "shift_r_pct": 16,
+  "loop": "Delay",
+  "sideband": 100,
+  "zero_cut": true,
+  "dry_match": false,
+  "time_sync": "Off",
+  "low_cut": 20,
+  "high_cut": 20000,
+  "lfo_depth": 0,
+  "rate": 0.5,
+  "sync": "Off",
+  "lfo_shape": "Sine",
+  "stereo_phase": 0,
+  "env_depth": 0,
+  "env_sens": 50,
+  "env_att": 5,
+  "env_rel": 250,
+  "bypass": false,
+  "trails": true
+ },
+ "notes": "The catalogue's radio-ghost converted to real units (README §3.4)",
+ "factory": true,
+ "golem_fx_seed": "gfx-freqshift",
+ "golem_fx": false
 }

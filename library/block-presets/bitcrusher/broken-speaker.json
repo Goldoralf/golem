@@ -4,8 +4,12 @@
  "inst": "any",
  "factory": true,
  "params": {
-  "quant": 0.4,
-  "rate": 0.3,
-  "nonlin": 0.6
+  "bits": 6,
+  "rate_hz": 6000,
+  "nonlin_pct": 60,
+  "model": "Raw",
+  "tails": "Raw",
+  "asym": 40,
+  "ladder": 50
  }
 }

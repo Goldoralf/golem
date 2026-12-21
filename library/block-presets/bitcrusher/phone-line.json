@@ -1,0 +1,50 @@
+{
+ "id": "phone-line",
+ "type": "bitcrusher",
+ "name": "Phone line",
+ "desc": "Telephone voice: µ-law 8-bit at 8 kHz, band-limited 300 – 3,400 Hz",
+ "inst": "voice",
+ "genres": [
+  "pop",
+  "hip-hop",
+  "rock"
+ ],
+ "gain": "any",
+ "use": "texture",
+ "level_db": 0,
+ "tags": [
+  "lo-fi"
+ ],
+ "default": false,
+ "params": {
+  "bits": 8,
+  "rate_hz": 8000,
+  "nonlin_pct": 0,
+  "mix": 100,
+  "model": "Clean",
+  "law": "µ-law",
+  "quantizer": "Tread",
+  "dither": 0,
+  "tails": "Clean",
+  "input": 0,
+  "level": 1.0,
+  "low_cut": 300,
+  "high_cut": 3400,
+  "asym": 0,
+  "ladder": 0,
+  "rate_shift": 0,
+  "jitter": 0,
+  "track": false,
+  "mod": "Off",
+  "mod_depth": 0,
+  "mod_rate": 0.5,
+  "sync": "Off",
+  "env_sens": 50,
+  "env_att": 5,
+  "env_rel": 200
+ },
+ "notes": "G.711's word and band; Clean decimation so nothing folds back into the voice",
+ "factory": true,
+ "golem_fx_seed": "gfx-crusher",
+ "golem_fx": true
+}

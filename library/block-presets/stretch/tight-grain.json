@@ -1,0 +1,49 @@
+{
+ "id": "tight-grain",
+ "type": "stretch",
+ "name": "Tight grain",
+ "desc": "A riff captured and stretched three times through a 21 ms window: a rhythmic, grainy flutter",
+ "inst": "guitar",
+ "genres": [
+  "rock",
+  "electronic"
+ ],
+ "subgenres": [
+  "noise-rock",
+  "ambient"
+ ],
+ "gain": "any",
+ "use": "texture",
+ "level_db": 0,
+ "tags": [
+  "lo-fi"
+ ],
+ "default": false,
+ "params": {
+  "amount": 3,
+  "fft_ms": 21,
+  "spread_ct": 0,
+  "vol": -3,
+  "mode": "Capture",
+  "capture": false,
+  "freeze": false,
+  "thru": true,
+  "pitch": 0,
+  "fshift": 0,
+  "compress": 0,
+  "maxlen": 10,
+  "cloud": 100,
+  "width": 100,
+  "xfade": 2000,
+  "hpf": 20,
+  "lpf": 20000,
+  "spread_on": true,
+  "comp_on": true,
+  "trails": true,
+  "bypass": false
+ },
+ "notes": "Short windows keep the riff's rhythm and add a flutter: the low end of PaulXStretch's grain",
+ "factory": true,
+ "golem_fx_seed": "gfx-stretch",
+ "golem_fx": true
+}

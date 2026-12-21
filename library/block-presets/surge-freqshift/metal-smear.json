@@ -1,13 +1,50 @@
 {
- "name": "Metal smear",
+ "id": "metal-smear",
  "type": "surge-freqshift",
+ "name": "Metal smear",
+ "desc": "Partials moved up 40 Hz on the left, 16 Hz on the right, smeared by a 15 ms loop",
  "inst": "guitar",
- "factory": true,
+ "genres": [
+  "rock",
+  "experimental"
+ ],
+ "subgenres": [
+  "noise-rock"
+ ],
+ "gain": "any",
+ "use": "texture",
+ "level_db": 0,
+ "tags": [
+  "wide"
+ ],
+ "default": false,
  "params": {
-  "shift": 0.7,
-  "shift_r": 0.7,
-  "time": 0.15,
-  "fbk": 0.5,
-  "mix": 0.4
- }
+  "shift_hz": 40,
+  "fbk_pct": 12.5,
+  "time_ms": 15.1,
+  "mix_pct": 40,
+  "shift_r_pct": 40,
+  "loop": "Delay",
+  "sideband": 100,
+  "zero_cut": true,
+  "dry_match": false,
+  "time_sync": "Off",
+  "low_cut": 20,
+  "high_cut": 20000,
+  "lfo_depth": 0,
+  "rate": 0.5,
+  "sync": "Off",
+  "lfo_shape": "Sine",
+  "stereo_phase": 0,
+  "env_depth": 0,
+  "env_sens": 50,
+  "env_att": 5,
+  "env_rel": 250,
+  "bypass": false,
+  "trails": true
+ },
+ "notes": "The catalogue's metal-smear converted to real units (README §3.4)",
+ "factory": true,
+ "golem_fx_seed": "gfx-freqshift",
+ "golem_fx": false
 }

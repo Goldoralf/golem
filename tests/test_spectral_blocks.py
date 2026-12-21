@@ -21,10 +21,11 @@ def test_les_deux_blocs_sont_au_catalogue_avec_des_tapers_connus():
     cat = _catalog()
     assert cat["catalog_version"] >= 23
     sc, px = _block("spectral-comp"), _block("stretch")      # freeze (GoleM Freeze) : retiré au catalogue v48
-    assert sc["plugin"].startswith("CLAP: Spectral Compressor") and px["plugin"].startswith("CLAP: PaulXStretch")
+    # stretch joué par gfx-stretch depuis le catalogue v54 : vraies unités, plus de taper de PaulXStretch
+    assert sc["plugin"].startswith("CLAP: Spectral Compressor") and px["plugin"].startswith("VST3: GoleM FX Stretch")
     assert sc["category"] == "dynamics" and px["category"] == "reverb"
     assert sc.get("defaults") == "compile" and px.get("defaults") == "compile"
-    for b in (sc, px):
+    for b in (sc,):
         for p in b["params"]:
             m = p.get("map") or {}
             assert m.get("mode") in ("pow", "raw"), (b["type"], p["id"])          # jamais « norm » (dichotomie)
@@ -52,8 +53,8 @@ def test_les_defauts_du_catalogue_s_ecrivent_a_la_compile_pour_ces_blocs_seuleme
 
 
 def test_les_interrupteurs_de_module_de_stretch_suivent_leurs_potards():
-    blocks = [{"id": "b2", "type": "stretch", "params": {"spread": 30}},
-              {"id": "b4", "type": "stretch", "params": {"spread": 0, "compress": 10, "spread_on": True}}]
+    blocks = [{"id": "b2", "type": "stretch", "params": {"spread_ct": 30}},
+              {"id": "b4", "type": "stretch", "params": {"spread_ct": 0, "compress": 10, "spread_on": True}}]
     CR._expand_stretch(blocks)
     assert blocks[0]["params"]["spread_on"] is True and blocks[0]["params"]["comp_on"] is False
     assert blocks[1]["params"]["spread_on"] is True and blocks[1]["params"]["comp_on"] is True   # explicite : gardé

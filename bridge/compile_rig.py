@@ -222,7 +222,7 @@ def _clamp_params(blocks):
 
 
 def _expand_stretch(blocks):
-    """Bloc `stretch` (PaulXStretch, docs/spectral.md) : ses modules spectraux ont chacun un INTERRUPTEUR
+    """Bloc `stretch` (gfx-stretch depuis le catalogue v54 ; PaulXStretch avant, docs/spectral.md) : ses modules spectraux ont chacun un INTERRUPTEUR
     dans le plugin (« Enable spread », « Enable compressor »), éteint par défaut. Un potard Spread ou
     Compress tourné sans son interrupteur ne fait RIEN — et un preset écrit à la main ou par l'IA de
     golem.fm ne porte pas nos défauts d'UI. L'interrupteur SUIT donc le potard : > 0 = allumé."""
@@ -230,7 +230,7 @@ def _expand_stretch(blocks):
         if b.get("type") != "stretch":
             continue
         pm = b.setdefault("params", {})
-        for knob, sw in (("spread", "spread_on"), ("compress", "comp_on")):
+        for knob, sw in (("spread_ct", "spread_on"), ("compress", "comp_on")):
             if sw not in pm:
                 try:
                     pm[sw] = float(pm.get(knob) or 0) > 0

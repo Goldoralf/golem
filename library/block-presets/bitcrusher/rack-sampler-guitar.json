@@ -1,0 +1,54 @@
+{
+ "id": "rack-sampler-guitar",
+ "type": "bitcrusher",
+ "name": "Sampled guitar 12-bit",
+ "desc": "Clean guitar through a 12-bit sampler at 26 kHz: softened top, grainy tails",
+ "inst": "guitar",
+ "genres": [
+  "hip-hop",
+  "rnb"
+ ],
+ "subgenres": [
+  "boom-bap",
+  "lo-fi-hip-hop"
+ ],
+ "gain": "clean",
+ "use": "rhythm",
+ "level_db": 0,
+ "tags": [
+  "warm",
+  "vintage"
+ ],
+ "default": false,
+ "params": {
+  "bits": 12,
+  "rate_hz": 26040,
+  "nonlin_pct": 0,
+  "mix": 100,
+  "model": "Sampler",
+  "law": "Linear",
+  "quantizer": "Tread",
+  "dither": 0,
+  "tails": "Clean",
+  "input": 0,
+  "level": 0,
+  "low_cut": 20,
+  "high_cut": 20000,
+  "asym": 0,
+  "ladder": 0,
+  "rate_shift": 0,
+  "jitter": 0,
+  "track": false,
+  "mod": "Off",
+  "mod_depth": 0,
+  "mod_rate": 0.5,
+  "sync": "Off",
+  "env_sens": 50,
+  "env_att": 5,
+  "env_rel": 200
+ },
+ "notes": "Rack Sampler 12 for a clean guitar part played as if sampled from a record",
+ "factory": true,
+ "golem_fx_seed": "gfx-crusher",
+ "golem_fx": true
+}

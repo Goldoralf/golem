@@ -1,0 +1,50 @@
+{
+ "id": "glass-octave",
+ "type": "stretch",
+ "name": "Glass octave drone",
+ "desc": "A captured chord stretched forty times and lifted an octave into a thin, glassy drone",
+ "inst": "guitar",
+ "genres": [
+  "electronic",
+  "rock"
+ ],
+ "subgenres": [
+  "ambient",
+  "post-rock"
+ ],
+ "gain": "clean",
+ "use": "ambient",
+ "level_db": -6,
+ "tags": [
+  "bright",
+  "dreamy"
+ ],
+ "default": false,
+ "params": {
+  "amount": 40,
+  "fft_ms": 683,
+  "spread_ct": 40,
+  "vol": -12,
+  "mode": "Capture",
+  "capture": false,
+  "freeze": false,
+  "thru": true,
+  "pitch": 12,
+  "fshift": 0,
+  "compress": 0,
+  "maxlen": 10,
+  "cloud": 100,
+  "width": 100,
+  "xfade": 2000,
+  "hpf": 20,
+  "lpf": 10000,
+  "spread_on": true,
+  "comp_on": true,
+  "trails": true,
+  "bypass": false
+ },
+ "notes": "The pitch remap keeps the power; 40 cents of spread softens the octave's partials",
+ "factory": true,
+ "golem_fx_seed": "gfx-stretch",
+ "golem_fx": true
+}

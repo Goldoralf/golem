@@ -1,0 +1,49 @@
+{
+ "id": "chord-bells",
+ "type": "stretch",
+ "name": "Bells from a chord",
+ "desc": "A captured chord shifted up 70 Hz: inharmonic, bell-like partials stretched twelve times",
+ "inst": "guitar",
+ "genres": [
+  "experimental",
+  "electronic"
+ ],
+ "subgenres": [
+  "drone",
+  "ambient"
+ ],
+ "gain": "clean",
+ "use": "texture",
+ "level_db": -2,
+ "tags": [
+  "extreme"
+ ],
+ "default": false,
+ "params": {
+  "amount": 12,
+  "fft_ms": 683,
+  "spread_ct": 0,
+  "vol": -3,
+  "mode": "Capture",
+  "capture": false,
+  "freeze": false,
+  "thru": true,
+  "pitch": 0,
+  "fshift": 70,
+  "compress": 0,
+  "maxlen": 10,
+  "cloud": 100,
+  "width": 100,
+  "xfade": 2000,
+  "hpf": 20,
+  "lpf": 20000,
+  "spread_on": true,
+  "comp_on": true,
+  "trails": true,
+  "bypass": false
+ },
+ "notes": "A frequency shift moves every partial by the same Hz: the harmonic series becomes bells",
+ "factory": true,
+ "golem_fx_seed": "gfx-stretch",
+ "golem_fx": true
+}

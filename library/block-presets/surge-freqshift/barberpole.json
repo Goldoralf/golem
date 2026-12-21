@@ -1,14 +1,49 @@
 {
- "name": "Barberpole",
+ "id": "barberpole",
  "type": "surge-freqshift",
- "inst": "any",
- "factory": true,
+ "name": "Barber pole",
+ "desc": "A 4 Hz shift in a 144 ms loop: echoes that each beat faster, a slow spinning pole",
+ "inst": "guitar",
+ "genres": [
+  "rock"
+ ],
+ "subgenres": [
+  "psychedelic-rock"
+ ],
+ "gain": "any",
+ "use": "texture",
+ "level_db": 0,
+ "tags": [
+  "vintage"
+ ],
+ "default": false,
  "params": {
-  "shift": 0.52,
-  "shift_r": 0.52,
-  "time": 0.4,
-  "fbk": 0.65,
-  "mix": 0.45
+  "shift_hz": 4,
+  "fbk_pct": 27.5,
+  "time_ms": 143.6,
+  "mix_pct": 45,
+  "shift_r_pct": 100,
+  "loop": "Delay",
+  "sideband": 100,
+  "zero_cut": true,
+  "dry_match": false,
+  "time_sync": "Off",
+  "low_cut": 20,
+  "high_cut": 20000,
+  "lfo_depth": 0,
+  "rate": 0.5,
+  "sync": "Off",
+  "lfo_shape": "Sine",
+  "stereo_phase": 0,
+  "env_depth": 0,
+  "env_sens": 50,
+  "env_att": 5,
+  "env_rel": 250,
+  "bypass": false,
+  "trails": true
  },
- "default": true
+ "notes": "The catalogue's barberpole in real units, with Shift R at +100 % (R = L) as its author meant",
+ "factory": true,
+ "golem_fx_seed": "gfx-freqshift",
+ "golem_fx": false
 }

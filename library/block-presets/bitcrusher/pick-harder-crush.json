@@ -1,0 +1,50 @@
+{
+ "id": "pick-harder-crush",
+ "type": "bitcrusher",
+ "name": "Pick-harder crush",
+ "desc": "The rate drops as the attack rises: harder picking crunches more",
+ "inst": "guitar",
+ "genres": [
+  "rock",
+  "electronic"
+ ],
+ "gain": "clean",
+ "use": "rhythm",
+ "level_db": 0,
+ "tags": [
+  "lo-fi",
+  "aggressive"
+ ],
+ "default": false,
+ "params": {
+  "bits": 8,
+  "rate_hz": 16000,
+  "nonlin_pct": 0,
+  "mix": 100,
+  "model": "Raw",
+  "law": "Linear",
+  "quantizer": "Tread",
+  "dither": 0,
+  "tails": "Clean",
+  "input": 0,
+  "level": 0,
+  "low_cut": 20,
+  "high_cut": 20000,
+  "asym": 0,
+  "ladder": 0,
+  "rate_shift": 0,
+  "jitter": 0,
+  "track": false,
+  "mod": "Envelope",
+  "mod_depth": -60,
+  "mod_rate": 0.5,
+  "sync": "Off",
+  "env_sens": 50,
+  "env_att": 5,
+  "env_rel": 200
+ },
+ "notes": "Envelope on the clock, negative depth: dynamics play the crush",
+ "factory": true,
+ "golem_fx_seed": "gfx-crusher",
+ "golem_fx": true
+}

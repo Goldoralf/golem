@@ -767,7 +767,7 @@ def k_dark_pad():
           S("D", "Crushed", {"crush": True})]
     return keys_patch("factory-keys-dark-pad", "Dark Pad", ["metal", "pad", "dark"],
                       [B("vital", "vital", preset="Dark_Ambient", fcut=0.5, rmix=0.3, dmix=0.15, vol=0.55),
-                       B("crush", "bitcrusher", foot=6, quant=0.75, rate=0.45, nonlin=0.1), verb("Hall", mix=24, decay=3)], st, "#6a040f", "half-time", 140,
+                       B("crush", "bitcrusher", foot=6, bits=13.0, quantizer='Truncate', rate_hz=24000.0, model='Raw', nonlin_pct=80.0, asym=100.0, high_cut=9300.0, tails='Raw'), verb("Hall", mix=24, decay=3)], st, "#6a040f", "half-time", 140,
                       service="compo")
 
 
@@ -784,7 +784,7 @@ def k_electro_pads():
     st = [S("A", "Beat", {"crush": False}), S("B", "Crushed Beat", {"crush": True}), S("C", "Tape Beat", {"tape": True}),
           S("D", "Dub Beat", {"dly": True}, level=-1)]
     return keys_patch("factory-keys-electro-pads", "Electro Pads", ["ambient", "electronic", "pads"],
-                      [B("pads", "pads", kit="pads-lofi"), B("crush", "bitcrusher", foot=6, quant=0.5, rate=0.4, nonlin=0.1),
+                      [B("pads", "pads", kit="pads-lofi"), B("crush", "bitcrusher", foot=6, bits=10.0, quantizer='Truncate', rate_hz=8000.0, model='Raw', nonlin_pct=80.0, asym=100.0, high_cut=9300.0, tails='Raw'),
                        B("tape", "tape", foot=7, model="Portable Cassette", wear=40, mix=100), dly(foot=8, time="1/8•", feedback=40, mix=18),
                        comp("Bus", thresh=-20, ratio=3, makeup=2)], st, "#118ab2", None, 84, role="keys-pads")
 
@@ -998,7 +998,7 @@ def d_metal():
 
 def d_lofi():
     return drums_patch("factory-drums-lofi", "Lo-Fi Kit", ["ambient", "electronic", "indie", "drums"], "drums-black-pearl",
-                       [B("tape", "tape", foot=6, model="Cassette", wear=35, mix=100), B("crush", "bitcrusher", foot=7, quant=0.55, rate=0.45, nonlin=0.1),
+                       [B("tape", "tape", foot=6, model="Cassette", wear=35, mix=100), B("crush", "bitcrusher", foot=7, bits=10.0, quantizer='Truncate', rate_hz=24000.0, model='Raw', nonlin_pct=80.0, asym=100.0, high_cut=9300.0, tails='Raw'),
                         room(mix=14)],
                        [S("A", "Tape Kit", {"tape": True, "crush": False}), S("B", "Crushed", {"tape": False, "crush": True}),
                         S("C", "Dry", {"tape": False, "crush": False}), S("D", "Dusty", {"tape": True, "crush": True}, level=-1)], "#118ab2", 84)

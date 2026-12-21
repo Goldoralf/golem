@@ -1,0 +1,50 @@
+{
+ "id": "pick-zap",
+ "type": "surge-freqshift",
+ "name": "Pick zap",
+ "desc": "Each pick attack pushes the shift up to 600 Hz and lets it fall back: a zap on every note",
+ "inst": "guitar",
+ "genres": [
+  "electronic",
+  "rnb"
+ ],
+ "subgenres": [
+  "funk"
+ ],
+ "gain": "clean",
+ "use": "rhythm",
+ "level_db": 0,
+ "tags": [
+  "aggressive"
+ ],
+ "default": false,
+ "params": {
+  "shift_hz": 0,
+  "fbk_pct": 0,
+  "time_ms": 0,
+  "mix_pct": 50,
+  "shift_r_pct": 100,
+  "loop": "Delay",
+  "sideband": 100,
+  "zero_cut": true,
+  "dry_match": false,
+  "time_sync": "Off",
+  "low_cut": 20,
+  "high_cut": 20000,
+  "lfo_depth": 0,
+  "rate": 0.5,
+  "sync": "Off",
+  "lfo_shape": "Sine",
+  "stereo_phase": 0,
+  "env_depth": 600,
+  "env_sens": 50,
+  "env_att": 5,
+  "env_rel": 150,
+  "bypass": false,
+  "trails": true
+ },
+ "notes": "The envelope drives the shift in Hz; play staccato for separate zaps",
+ "factory": true,
+ "golem_fx_seed": "gfx-freqshift",
+ "golem_fx": true
+}

@@ -54,19 +54,7 @@
    "param_mode": "norm"
   },
   "surge-freqshift": {
-   "plugin": "VST3: Surge XT Effects (Surge Synth Team)",
-   "param_mode": "norm",
-   "params": {
-    "shift": "Shift Left",
-    "shift_r": "Shift Right",
-    "time": "Delay Time",
-    "fbk": "Delay Feedback"
-   },
-   "fx_init": {
-    "FX Type": 0.214286
-   },
-   "late_params": true,
-   "note": "2026-10-22 : Surge XT Effects VST3, Frequency Shifter = 6/28 (voir surge-spring)."
+   "unsupported": "golem-fx only (catalogue v54): the golem-fx plugin is not installed on this computer, and no original plugin reads this block's settings"
   },
   "surge-treemonster": {
    "plugin": "VST3: Surge XT Effects (Surge Synth Team)",
@@ -89,13 +77,13 @@
    "plugin": "VST3: Spectral Compressor (Robbert van der Helm)"
   },
   "stretch": {
-   "plugin": "VST3: PaulXStretch (Sonosaurus) (18ch)"
+   "unsupported": "golem-fx only (catalogue v54): the golem-fx plugin is not installed on this computer, and no original plugin reads this block's settings"
   },
   "ringmod": {
    "plugin": "LV2: MDA RingMod"
   },
   "bitcrusher": {
-   "plugin": "LV2: MDA Degrade"
+   "unsupported": "golem-fx only (catalogue v54): the golem-fx plugin is not installed on this computer, and no original plugin reads this block's settings"
   },
   "limiter": {
    "plugin": "JS:golem/golem_limiter",

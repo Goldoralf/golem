@@ -1,0 +1,50 @@
+{
+ "id": "old-ladder-dac",
+ "type": "bitcrusher",
+ "name": "Old ladder DAC",
+ "desc": "12-bit sampler whose ladder DAC mis-steps at mid-scale: crossover grit on quiet notes",
+ "inst": "guitar",
+ "genres": [
+  "rock",
+  "pop"
+ ],
+ "gain": "clean",
+ "use": "rhythm",
+ "level_db": 0,
+ "tags": [
+  "vintage",
+  "subtle"
+ ],
+ "default": false,
+ "params": {
+  "bits": 12,
+  "rate_hz": 16000,
+  "nonlin_pct": 0,
+  "mix": 100,
+  "model": "Sampler",
+  "law": "Linear",
+  "quantizer": "Tread",
+  "dither": 0,
+  "tails": "Clean",
+  "input": 0,
+  "level": 0,
+  "low_cut": 20,
+  "high_cut": 20000,
+  "asym": 0,
+  "ladder": 70,
+  "rate_shift": 0,
+  "jitter": 0,
+  "track": false,
+  "mod": "Off",
+  "mod_depth": 0,
+  "mod_rate": 0.5,
+  "sync": "Off",
+  "env_sens": 50,
+  "env_att": 5,
+  "env_rel": 200
+ },
+ "notes": "R-2R bit-weight errors: quiet signals cross the wrong-sized mid-scale step [magnitude to tune by ear]",
+ "factory": true,
+ "golem_fx_seed": "gfx-crusher",
+ "golem_fx": true
+}

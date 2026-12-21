@@ -7716,7 +7716,10 @@ button.linkish{white-space:nowrap}
 .brw-ri.on .brw-n{color:var(--text)}
 .brw-ri.ghost{box-shadow:inset 3px 0 0 color-mix(in srgb, var(--sect, #3d9be9) 40%, transparent)}   /* la setlist d'avant la recherche */
 .brw-ri.zero{opacity:.35}
-.brw-rh{font-size:10px; font-weight:800; letter-spacing:.1em; color:var(--muted); padding:8px 12px 2px}
+.brw-rh{font-size:10px; font-weight:800; letter-spacing:.1em; color:var(--muted); padding:8px 12px 2px; display:flex; align-items:center; gap:6px}
+.brw-rpg{margin-left:auto; display:flex; align-items:center; gap:4px; letter-spacing:0; font:12px ui-monospace,monospace}
+.brw-rpg button{width:36px; height:30px; border-radius:8px; border:1px solid var(--line); background:var(--panel2); color:var(--text); font-size:16px; cursor:pointer}
+.brw-rpg button:disabled{opacity:.3; cursor:default}
 .brw-sep{height:1px; background:var(--line); margin:6px}
 .brw-main{flex:1; min-width:0; display:flex; flex-direction:column; padding:10px 12px}
 .brw-grid{display:grid; grid-template-columns:1fr 1fr; grid-template-rows:repeat(var(--rows), 48px); grid-auto-flow:column; gap:6px 10px}

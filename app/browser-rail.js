@@ -16,6 +16,7 @@ export function useSetlists() {
 // `sel` = ce que la grille montre ; `remembered` = la setlist choisie, montrée en pointillé pendant une recherche.
 // `hideEmpty` : un autre filtre est posé (l'instrument des patches, 2026-10-17) — une setlist qui n'a RIEN pour lui
 // disparaît au lieu d'être grisée : « Voice » puis « Factory Guitar » menait à une liste vide par construction.
+const RAIL_PAGE = 5;
 export function SetlistRail({ kind, lists, active, pool, sel, remembered, onSel, hideEmpty }) {
   const item = (id, label, extra) => {
     const n = railCount(id, pool, lists);
@@ -24,10 +25,22 @@ export function SetlistRail({ kind, lists, active, pool, sel, remembered, onSel,
   };
   const keep = id => !hideEmpty || id === sel || railCount(id, pool, lists) > 0;
   const shownLists = lists.filter(s => keep(s.id));
+  // DES PAGES, PAS UN DÉBORDEMENT (2026-12-21) : le rail coupe ce qui dépasse (overflow:hidden, pas de scroll sur
+  // l'écran tactile) — au-delà de six setlists, les suivantes étaient simplement invisibles. RAIL_PAGE par page,
+  // ‹ n/N › sous la liste ; on ouvre sur la page de la setlist montrée.
+  const [pg0, setPg] = useState(null);
+  const paged = shownLists.length > RAIL_PAGE + 1;
+  const nPg = paged ? Math.ceil(shownLists.length / RAIL_PAGE) : 1;
+  const at = shownLists.findIndex(s => s.id === sel);
+  const pg = Math.min(nPg - 1, pg0 != null ? pg0 : (at >= 0 ? Math.floor(at / RAIL_PAGE) : 0));
+  const pageLists = paged ? shownLists.slice(pg * RAIL_PAGE, (pg + 1) * RAIL_PAGE) : shownLists;
   return html`<nav class="brw-rail">
     ${item('all', html`<span class="brw-t"><b>All ${kind}</b></span>`)}
-    ${shownLists.length ? html`<div class="brw-rh">${kind === 'presets' ? 'SETLISTS' : 'SOUND SETLISTS'}</div>` : ''}
-    ${shownLists.map(s => s.id === active
+    ${shownLists.length ? html`<div class="brw-rh">${kind === 'presets' ? 'SETLISTS' : 'SOUND SETLISTS'}${paged ? html`<span class="brw-rpg">
+      <button disabled=${pg === 0} onClick=${() => setPg(pg - 1)} aria-label="previous setlists">‹</button>
+      <span>${pg + 1}/${nPg}</span>
+      <button disabled=${pg >= nPg - 1} onClick=${() => setPg(pg + 1)} aria-label="next setlists">›</button></span>` : ''}</div>` : ''}
+    ${pageLists.map(s => s.id === active
       ? item(s.id, html`<span class="brw-t"><b>${esc(s.name || s.id)}</b><small>ON THE FOOT</small></span>`, html`<span class="brw-foot">⚑</span>`)
       : item(s.id, html`<span class="brw-t"><b>${esc(s.name || s.id)}</b></span>`))}
     ${keep('none') ? html`<div class="brw-sep"></div>

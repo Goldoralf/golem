@@ -1858,6 +1858,18 @@ async def _poll_hotplug():
                         events.append({"at": time.strftime("%Y-%m-%dT%H:%M:%S"), "ev": "reinit",
                                        "name": ", ".join(held), "kind": "midi",
                                        "label": "REAPER reopened its MIDI devices"})
+            # ── LES PORTS USB SUIVENT LE BRANCHEMENT (2026-12-21) ──
+            # Les liaisons usbN sont DÉRIVÉES de la présence (bridge/devices.py) : la compile les relit à chaque
+            # recall, mais la copie `state.inputmap` que lit le Designer datait du démarrage — un AKAI branché
+            # après restait « USB 1 has no device bound » alors que le moteur montait sa lane. On la refait à
+            # chaque arrivée/départ hors carte son ; rien n'est rejoué ici (le prochain recall lit le fichier).
+            if any(hotplug.identify(d, ctx)["kind"] != "soundcard" for d in arrivals + departures):
+                with contextlib.suppress(Exception):
+                    from . import inputmap as _im
+                    fresh = _im.current()
+                    if fresh != state.inputmap:
+                        state.inputmap = fresh
+                        state.touch(); await _broadcast()
             del events[:-hotplug.EVENTS_MAX]
             cur = hotplug.snapshot(watch["present"], events, ctx)
             if cur != last:

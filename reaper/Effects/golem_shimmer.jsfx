@@ -24,7 +24,7 @@ desc:GoleM Shimmer -- the reverb-shimmer block on Windows and macOS (GxShimmizit
 // a une, sans gros effacement sur le fil audio : on remet les ages a zero, une lecture plus vieille rend 0).
 
 slider1:sh_mix=0.5<0,1,0.01>DRYWET
-slider2:sh_t60=2<1,8,0.1>T60M
+slider2:sh_t60=2<0.5,20,0.1>T60M
 slider3:sh_ps=0.5<0,1,0.01>PSDRYWET
 slider4:sh_shift=0<-24,24,0.1>SHIFT
 slider5:sh_f2=6000<1500,23520,1>F2

@@ -47,7 +47,10 @@ def build(src):
     for crate in sorted(desc):
         for pr in desc[crate].get("presets") or []:
             t, pid = pr.get("type"), pr.get("id")
-            if t not in cat:
+            # un type que golem-fx ne JOUE PAS sur le rack (pas de ligne golem_fx dans effects-golem-engine.json :
+            # bitcrusher = MDA Degrade, surge-freqshift = Surge, stretch = PaulXStretch, 2026-12-21) : ses presets sont
+            # en unités de la pédale, faux sur le plugin d'origine — sautés, même quand une valeur tombe dans la plage
+            if t not in cat or golem_fx.descriptor_for(t)[0] is None:
                 skipped.add(t)
                 continue
             params, bad = golem_fx.preset_params(t, pr.get("params") or {}, cat[t].get("params"))

@@ -21,7 +21,7 @@ desc:GoleM Multi Chorus -- the chorus block on Windows and macOS (Calf Multi Cho
 // la casse ; pas de litteral exponentiel ; ligne taillee pour 192 kHz une fois pour toutes.
 
 slider1:ch_mindel=5<0.1,10,0.01>Min Delay
-slider2:ch_depth=6<0.1,10,0.01>Mod Depth
+slider2:ch_depth=6<0.1,12,0.01>Mod Depth
 slider3:ch_rate=0.1<0.01,20,0.01>Mod Rate
 slider4:ch_stereo=180<0,360,1>Stereo Phase
 slider5:ch_voices=4<1,8,1>Voices

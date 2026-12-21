@@ -1,6 +1,7 @@
 {
  "_comment": "FX blocks = building bricks of GoleM chains. `plugin` = name for TrackFX_AddByName on the Reaper side (adjust to the install). `engine`: 'plugin' (FX in the chain) or 'midi' (Whammy DT driven over MIDI out, not a plugin). Params are normalized 0..1 on the Reaper side (we store an indicative default).",
- "catalog_version": 52,
+ "catalog_version": 53,
+ "_gfx_ranges_comment": "v53 (2026-12-21) — the bounds of 14 params follow the golem-fx pedal that plays the block (chorus rate/depth, delay mix/feedback, eq midfreq/lowcut, pitch shift, pitch-correct filter, reverb decay/size/mix, reverb-shimmer decay, tremolo rate, wah volume): they still carried the ranges of the plugins golem-fx replaced, and the compile clamped presets that are valid on the pedal. Widening moves no existing value: under golem-fx the value is written in the pedal's units (map pow over the pedal's range), and on an original plugin an in-range value stays where it was. delay.feedback stops at 100 (the pedal goes to 110: no runaway from the Designer). bitcrusher, surge-freqshift and stretch keep their 0..1 ranges: golem-fx does not play them on the rack (effects-golem-engine.json), their original plugins do.",
  "_ir_fx_comment": "v46 — `ir-fx` (2026-11-14, docs/library-tones.md §8): a stereo convolver that plays a whole impulse response (outboard IR packs: springs, echoes, reverb boxes). The compile never cuts its IR before a late echo (the Cab block's guard); bridge/playable.py routes (outboard, ir) and long (pedal, ir) packs to it.",
  "_golem_fx_only_comment": "v43/v44/v45 — blocks that ONLY golem-fx plays (met, emet, shem; golem-double, v44, 2026-11-13; glitch, v45, 2026-11-14; v47, 2026-11-15: swell, transient, mb-comp, ducker, widener, bass-di, tape, dist, fuzz, radio, vocoder, acoustic-sim, sustainer, polysynth): no original plugin exists. Their `quarantine` says so: bridge/rig.py lifts a quarantine wherever golem-fx plays the type (Golem Engine; REAPER with the plugin installed), so the drawer, the AI vocabulary and the compile see them there and nowhere else. Their params are the pedal's front panel; the expert groups come from golem-fx's descriptor (docs/golem-fx-sheet.md).",
  "_index_fallback_comment": "v36 — per-param `index_fallback: false`: golem_rig.lua never falls back to the parameter's numeric rank when its name is not found on the plugin (the default fallback, which some blocks rely on). autowah's Wah does not exist on GxAutoWah (Linux): its rank 0 landed on the plugin's BYPASS port and 0.45 switched the effect off (measured 2026-11-12, preset bench on two engines).",
@@ -1619,16 +1620,16 @@
     {
      "id": "midfreq",
      "name": "Freq-Band 3",
-     "min": 300,
-     "max": 2500,
+     "min": 100,
+     "max": 8000,
      "default": 800,
      "unit": "Hz"
     },
     {
      "id": "lowcut",
      "name": "Freq-High Pass",
-     "min": 20,
-     "max": 200,
+     "min": 10,
+     "max": 500,
      "default": 80,
      "unit": "Hz"
     },
@@ -1657,8 +1658,8 @@
     {
      "id": "rate",
      "name": "Mod Rate",
-     "min": 0.1,
-     "max": 3,
+     "min": 0.05,
+     "max": 10,
      "default": 0.6,
      "unit": "Hz",
      "map": {
@@ -1669,8 +1670,8 @@
     {
      "id": "depth",
      "name": "Mod Depth",
-     "min": 1,
-     "max": 8,
+     "min": 0.1,
+     "max": 12,
      "default": 4,
      "unit": "ms",
      "map": {
@@ -1743,8 +1744,8 @@
     {
      "id": "rate",
      "name": "Frequency",
-     "min": 2,
-     "max": 12,
+     "min": 0.5,
+     "max": 15,
      "default": 5,
      "unit": "Hz",
      "map": {
@@ -1947,7 +1948,7 @@
      "name": "Volume",
      "unit": "dB",
      "min": -20,
-     "max": 4,
+     "max": 16,
      "default": 0,
      "map": {
       "mode": "raw"
@@ -2120,7 +2121,7 @@
      "id": "feedback",
      "name": "1: Feedback",
      "min": 0,
-     "max": 75,
+     "max": 100,
      "default": 35,
      "unit": "%",
      "map": {
@@ -2132,7 +2133,7 @@
      "id": "mix",
      "name": "Wet",
      "min": 0,
-     "max": 50,
+     "max": 100,
      "default": 25,
      "unit": "%",
      "map": {
@@ -2158,7 +2159,7 @@
      "id": "mix",
      "name": "Late Level",
      "min": 0,
-     "max": 60,
+     "max": 100,
      "default": 30,
      "unit": "%",
      "map": {
@@ -2170,8 +2171,8 @@
     {
      "id": "decay",
      "name": "Decay",
-     "min": 0.4,
-     "max": 4,
+     "min": 0.1,
+     "max": 60,
      "default": 1.3,
      "unit": "s",
      "map": {
@@ -2182,8 +2183,8 @@
     {
      "id": "size",
      "name": "Size",
-     "min": 10,
-     "max": 50,
+     "min": 5,
+     "max": 60,
      "default": 24,
      "unit": "m",
      "map": {
@@ -2237,8 +2238,8 @@
     {
      "id": "shift",
      "name": "1: Shift (semitones)",
-     "min": -12,
-     "max": 12,
+     "min": -24,
+     "max": 24,
      "default": 12,
      "unit": "st",
      "size": 2,
@@ -3392,8 +3393,8 @@
     {
      "id": "decay",
      "name": "T60M",
-     "min": 1,
-     "max": 8,
+     "min": 0.5,
+     "max": 20,
      "default": 4,
      "unit": "s",
      "map": {
@@ -4335,8 +4336,8 @@
     {
      "id": "filter",
      "name": "Filter",
-     "min": 0.02,
-     "max": 0.5,
+     "min": 0,
+     "max": 1,
      "default": 0.1,
      "map": {
       "mode": "raw"

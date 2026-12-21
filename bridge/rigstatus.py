@@ -281,18 +281,39 @@ def keys_instruments():
         # les variantes du PIANO seulement (2026-11-14) : library/sfz/ range aussi la guitare pompe des Standards et
         # Shinyguitar, qui partaient ici comme des pianos — et `piano:<item>` est l'adresse d'un son chez golem.fm
         from .sound_preview import piano_variants
-        sfz = list(piano_variants())
+        # `choices` (2026-12-21, audit des claviers du Store) : la VALEUR exacte à écrire dans le bloc, son par son —
+        # l'IA de golem.fm laissait vital.preset / piano.sfz / ep.bank vides faute de menu, et le moteur jouait alors
+        # ses défauts (init Vital, rien, premier patch DX7). `items` reste tel quel : c'est l'adresse d'un son là-bas.
+        from .sound_preview import dx7_names
+        pv = piano_variants()
+        sfz = list(pv)
         out.append({"type": "piano", "name": "Piano", "engine": "sfizz", "factory": True, "count": len(sfz),
-                    "items": sfz})
-        from .store import _read_json
-        banks = []
+                    "items": sfz, "param": "sfz",
+                    "choices": [{"sfz": C.rel(path), "name": stem,
+                                 "title": stem.replace("+20200602", "").replace("-V3", "").replace("SalamanderGrandPiano", "Salamander Grand Piano ").strip()}
+                                for stem, path in pv.items()]})
+        banks, ep_choices = [], []
         for f in sorted(glob.glob(os.path.join(C.ROOT, "library", "dx7", "*.syx"))):
-            banks.append(os.path.splitext(os.path.basename(f))[0])
+            stem = os.path.splitext(os.path.basename(f))[0]
+            banks.append(stem)
+            ep_choices.append({"bank": C.rel(f), "name": stem,
+                               "patches": [str(n).replace("\x00", "").strip() for n in (dx7_names(stem) or [])]})
         out.append({"type": "ep", "name": "E-Piano", "engine": "dexed", "factory": True, "count": len(banks),
-                    "sounds": 32 * len(banks), "items": banks})
+                    "sounds": 32 * len(banks), "items": banks, "param": "bank+patch", "choices": ep_choices})
         out.append({"type": "organ", "name": "Organ", "engine": "b3", "factory": True, "count": 1, "items": ["setBfree tonewheel"]})
     except Exception as e:
         log.warning(f"keys_instruments : {e}")
+    # VITAL : les presets .vital INSTALLÉS sur ce rack (usine + ceux de l'utilisateur), `preset` = l'id à écrire
+    try:
+        from . import vital as _vital
+        vp = _vital.list_presets()
+        out.append({"type": "vital", "name": "Vital", "engine": "vital", "factory": False, "count": len(vp),
+                    "items": [x["id"] for x in vp], "param": "preset",
+                    "choices": [{"preset": x["id"], "name": x["name"], "author": x.get("author") or "",
+                                 "style": x.get("style") or "", "pack": x.get("pack") or "",
+                                 "macros": x.get("macros") or []} for x in vp]})
+    except Exception as e:
+        log.warning(f"keys_instruments (vital) : {e}")
     return out
 
 

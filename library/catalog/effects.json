@@ -1481,8 +1481,7 @@
     }
    ],
    "note": "golem-fx multiband distortion (gfx-grit, catalogue v51): four bands split by phase-coherent crossovers, two dirt modules per band (Soft / Hard clip, Heavy, Fold, Bit crush, Sample divide, Lowpass, Ring mod, Cabinet, Tube, Fuzz…), a level and a mix per band, and four knobs to play it from: Drive pushes every module, Focus leans it to the lows or the highs, Level, Mix. The Trash-style tool: dirty the mids, keep the lows clean, no fizz on top. VOICE: after the de-esser (saturation multiplies sibilance), before the compressor; a preset on a footswitch. No latency, Quality on or off (on = 4x oversampling, more CPU).",
-   "quarantine": "golem-fx only: no original plugin plays this block. Offered where golem-fx plays it (Golem Engine, or REAPER with the plugin installed); elsewhere out of the drawer, the AI vocabulary and the compile.",
-   "bench": "pending"
+   "quarantine": "golem-fx only: no original plugin plays this block. Offered where golem-fx plays it (Golem Engine, or REAPER with the plugin installed); elsewhere out of the drawer, the AI vocabulary and the compile."
   },
   {
    "type": "amp",
@@ -4635,8 +4634,7 @@
    "short": "Bitcrush",
    "color": "#8a94a3",
    "glyph": "▚",
-   "quarantine": "golem-fx only (catalogue v54): its settings are in the pedal's units, which no original plugin reads. Offered where golem-fx plays it (Golem Engine, or REAPER with the plugin installed); elsewhere out of the drawer, the AI vocabulary and the compile.",
-   "bench": "pending"
+   "quarantine": "golem-fx only (catalogue v54): its settings are in the pedal's units, which no original plugin reads. Offered where golem-fx plays it (Golem Engine, or REAPER with the plugin installed); elsewhere out of the drawer, the AI vocabulary and the compile."
   },
   {
    "type": "surge-freqshift",
@@ -4706,8 +4704,7 @@
    "short": "FreqShift",
    "color": "#b06cf0",
    "glyph": "⇅",
-   "quarantine": "golem-fx only (catalogue v54): its settings are in the pedal's units, which no original plugin reads. Offered where golem-fx plays it (Golem Engine, or REAPER with the plugin installed); elsewhere out of the drawer, the AI vocabulary and the compile.",
-   "bench": "pending"
+   "quarantine": "golem-fx only (catalogue v54): its settings are in the pedal's units, which no original plugin reads. Offered where golem-fx plays it (Golem Engine, or REAPER with the plugin installed); elsewhere out of the drawer, the AI vocabulary and the compile."
   },
   {
    "type": "surge-treemonster",
@@ -5408,8 +5405,7 @@
    "note": "golem-fx Stretch (gfx-stretch, catalogue v54; was PaulXStretch: Spread is now in cents and Grain in ms, new ids with `was`, converted when a document is loaded). Not a continuous effect: a CAPTURE-AND-STRETCH instrument. Capture ON records the input, Capture OFF commits it and plays it back looped, stretched through the spectral modules (pitch, frequency shift, spread, compress); Freeze holds one instant. What it is for: the pad of an intro pulled from one chord, a drone under a verse, a voice stretched into the outro. Latency 0 on the direct; the stretched sound is by nature seconds behind. Placement: last in the lane, before or after reverb. Capture and Freeze are the two foot gestures (a stomp on Capture = a spectral looper). Knobs are written in NORMALIZED with the plugin's own tapers (map.mode pow): these plugins apply a parameter on the audio thread, a read-back in the same call is stale, so no display dichotomy here. `defaults: compile` — the catalog defaults are written at compile time when a preset omits them (the plugin's own defaults would leave Spectral Comp at 1:1 and Stretch with the direct signal cut).",
    "_validation": "2026-09-25 : VALIDÉ au banc — fxadd sous « CLAP: PaulXStretch (Sonosaurus) », pdc=0, check-block-stall : aucun gel (max 2 ms), deux reconstructions, les 13 potards relus à la valeur affichée attendue (map.mode pow ; Stretch amount suit le skew 0,25 de JUCE), interrupteurs de module (spread/compress) posés par la compile, direct laissé passer par défaut. Pas encore joué à l'oreille ; le geste Capture au pied reste à valider.",
    "defaults": "compile",
-   "quarantine": "golem-fx only (catalogue v54): its settings are in the pedal's units, which no original plugin reads. Offered where golem-fx plays it (Golem Engine, or REAPER with the plugin installed); elsewhere out of the drawer, the AI vocabulary and the compile.",
-   "bench": "pending"
+   "quarantine": "golem-fx only (catalogue v54): its settings are in the pedal's units, which no original plugin reads. Offered where golem-fx plays it (Golem Engine, or REAPER with the plugin installed); elsewhere out of the drawer, the AI vocabulary and the compile."
   },
   {
    "type": "guitar-drive",

@@ -168,7 +168,7 @@ catalogue change).
 |---|---|
 | Played by golem-fx, replacing an open-source plugin (33) | `gate`, `comp`, `eq`, `chorus`, `flanger-js`, `phaser-js`, `tremolo`, `killswitch`, `wah`, `wah-color`, `autowah`, `delay`, `reverb`, `pitch-shift-js`, `pitch`, `volume`, `clean-boost`, `reverb-plate`, `reverb-room`, `reverb-shimmer`, `rotary`, `eq-graphic`, `limiter`, `deesser`, `granular`, `octaver`, `vibrato`, `pitch-correct`, `detune`, `ringmod`, `surge-treemonster`, `spectral-comp`, `guitar-drive` |
 | Played by golem-fx, new blocks with no open-source original (27) | `grit`, `bitcrusher`, `surge-freqshift`, `golem-double`, `glitch`, `met`, `stretch`, `emet`, `shem`, `swell`, `transient`, `mb-comp`, `ducker`, `widener`, `bass-di`, `tape`, `dist`, `fuzz`, `radio`, `morph`, `formant`, `vocoder`, `acoustic-sim`, `sustainer`, `polysynth`, `guitar-organ`, `octafuzz` |
-| … of which the engine-stall bench is still pending (4) | `grit`, `bitcrusher`, `surge-freqshift`, `stretch` |
+| … of which the engine-stall bench is still pending (0) | — |
 | Ready in golem-fx, not wired yet (2) | `cab` (gfx-cab, today x42 - IR Convolver Mono), `ir-fx` (gfx-irfx, today x42 - IR Convolver Stereo) |
 | No golem-fx counterpart yet (0) |  |
 | Out of scope — Captures (the sound is the file) (5) | `pedal-nam`, `preamp-nam`, `comp-nam`, `amp`, `amp-nam` |
@@ -213,8 +213,8 @@ catalogue change).
   for the new type. Tested against golem-fx's converted presets (`tests/test_grit_block.py`).
 - One case is not converted: an old document that names a module type and no amount for it played Prisma's amount 0,
   which for Bit crush was already 7.6 bits; it now plays gfx-grit's 0 (16 bits, clean). No factory content does this.
-- **Not done yet**: the stall bench (`bench: pending`, so golem.fm's AI does not propose the block until
-  `tools/check-block-stall.py` has run on the rack), a listening pass of the converted presets on the rack.
+- The stall bench passed on 2026-12-21 (no freeze, max 2 ms; see v54 below). **Not done yet**: a listening pass of the
+  converted presets on the rack.
 
 **`bitcrusher`, `surge-freqshift` and `stretch` are wired (catalogue v54, 2026-12-21):**
 
@@ -245,7 +245,9 @@ catalogue change).
   `8-bit` and `standard` are removed (gfx-crusher: both are its `eight-bit-lead`).
 - Factory content (5 files) is converted on disk and `tools/make-factory.py` writes the new ids. Tested in
   `tests/test_gfx_units_v54.py`.
-- **Not done yet**: the stall bench (`bench: pending`) and a listening pass on the rack.
+- Engine-stall bench (2026-12-21, REAPER, 8 switch-ons each on a live guitar lane): **no freeze** on Crusher
+  (max 3 ms), Freqshift (3 ms), Stretch (2 ms), nor Grit (2 ms), whose `bench: pending` from v51 is lifted too.
+- **Not done yet**: a listening pass on the rack.
 
 1. `pitch-correct` (catalogue fixes: Live by default, Hard tune's filter, key and scale as real settings), `ringmod` and
    `surge-treemonster`, `granular`, `eq-graphic`.

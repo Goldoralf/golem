@@ -28,7 +28,10 @@ class EngineDied(Exception):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--engine-dir", default=os.path.expanduser("~/golem-engine"))
+    # la règle du bridge (bridge/engine/ardour.py _engine_dir) : un arbre de dev, sinon le paquet installé
+    dev = os.path.expanduser("~/golem-engine")
+    ap.add_argument("--engine-dir", default=dev if os.path.isfile(os.path.join(dev, "golem", "engine", "run.sh"))
+                    else os.path.expanduser("~/opt/golem-engine"))
     ap.add_argument("--keep", action="store_true", help="garder la racine jetable")
     ap.add_argument("--only", help="ne jouer que ces sections, séparées par des virgules (rig, rec, click, clock, drums, "
                                    "standard, tuner, backing, preview, sample, looper, host, riff, trial, miditake, "
@@ -230,7 +233,13 @@ def _cached(name, prefix):
     if os.path.isfile(exact):
         return exact
     import glob
-    found = sorted(glob.glob(os.path.join(glob.escape(CACHE), "*_" + glob.escape(name))))
+    import re
+    # « <empreinte>_<nom> » EXACT (2026-12-21) : « *_<nom> » prenait aussi la copie normalisée « <empreinte>_0dB_<nom> »
+    # que le rack pose au premier rappel (IR à un seul niveau), triée avant l'originale — la lane du banc sortait 12 dB
+    # plus bas, et le limiteur ne travaillait plus
+    pat = re.compile(r"[0-9a-f]+_" + re.escape(name) + r"\Z")
+    found = sorted(p for p in glob.glob(os.path.join(glob.escape(CACHE), "*_" + glob.escape(name)))
+                   if pat.match(os.path.basename(p)))
     return found[0] if found else exact
 
 

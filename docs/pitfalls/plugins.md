@@ -46,6 +46,19 @@ restore that arrives while an engine is pending is queued). Our own patch did th
 installed rack: run the install script, restart REAPER, check `/proc/<pid>/maps`. When a release carries
 the fix, pin the release and rerun the reproducer.
 
+**05405cb is not enough (2026-12-22, Windows, Golem Engine 9.9-g12).** The engine still died in `zeroconvolv.dll`'s
+`run()` (`clv_online->ready ()`, or a `memmove` to NULL in release builds) on every
+`check-rig-materialize.py --engine golem-engine --all --only hero --chain 30` run. gdb showed the worker thread in
+`CMD_FREE` deleting `clv_offline` while the audio thread's `work_response()` had just put that same new engine online.
+05405cb queues a restore that arrives while an engine is pending, but `CMD_FREE` still frees "whatever is in
+`clv_offline`". Ardour triggers it with every mono cab on a stereo route: the replicated copy gets two state restores.
+On Windows `Convproc::cleanup()` waits with `usleep()`, so the window is milliseconds wide. Our old
+`zconvo-retired-engines.patch` closes it and applies unchanged on 05405cb: 3 crashes in 3 runs → 0 in 3. The Windows
+engine now builds zeroconvo from source with that patch (golem-engine `golem/tools/win-lv2-deps.sh`,
+`golem/tools/windows/zconvo-retired-engines.patch`). **Linux is open**: `install-zconvo.sh` still pins 05405cb without
+the patch. The race is the same; only its window is narrower. Rerun the reproducer on the Linux engine before
+deciding whether to put the patch back there.
+
 **Detect.** `./tools/check-recall-stress.sh [N]` (expected: 0 crashes; it brings REAPER down when
 the bug bites — never while someone plays). Settings ▸ Licences ▸ Libraries shows
 `zeroconvo.lv2 (fixed build)`.

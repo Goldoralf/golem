@@ -52,7 +52,8 @@ of a subsystem before changing it.
 ## Plugins
 
 - REAPER dies, kernel log is empty → read REAPER's stderr (`/tmp/golem-reaper.log`) first, then apport → [plugins.md](plugins.md#read-reapers-stderr-first-when-it-dies)
-- Crash ~1 in 10 on quick preset changes (cab) → patched x42 zeroconvo via `install-zconvo.sh` → [plugins.md](plugins.md#x42-zeroconvo-double-state-restore-on-a-fresh-instance-crashes-reaper)
+- Crash ~1 in 10 on quick preset changes (cab) → patched x42 zeroconvo via `install-zconvo.sh` → [plugins.md](plugins.md#x42-zeroconvo-double-state-restore-on-a-fresh-instance-crashes-reaper) — upstream 05405cb alone still crashes the Windows engine: same section
+- Golem Engine on Windows dies on quick recalls (LV2 dll unloaded under a live instance; cab convolver freeing its new engine) → golem-engine `golem/tools/windows/README.md`, "Engine crashes, 2026-12-21/22"
 - Crash on quick patch changes (amp) → patched NAM LV2 via `install-nam.sh` → [plugins.md](plugins.md#nam-lv2-two-producers-on-the-lv2-work-queue-crash-reaper)
 - Linux: REAPER dies "Config parser already registered for: SlimmableContainer" when a capture module joins a NAM block → a plugin that embeds a library exports only its entry point → [plugins.md](plugins.md#linux-two-plugins-embedding-the-nam-core-share-one-registry)
 - Plugin state never seems to reload → LV2 ports override state; write state AND computed ports → [plugins.md](plugins.md#lv2-ports-belong-to-the-host-they-override-restored-state)

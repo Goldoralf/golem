@@ -1,3 +1,9 @@
 {
- "_comment": "Les RETARDS VOULUS (tools/golem_inventory.py, docs/release-checklist.md A1) : une épingle laissée derrière la dernière version publiée, avec sa raison. Clé = celle du composant (golem_fx, golem_engine.linux, golem_engine.windows, reaper, linux_plugins, factory_demos, dexed, nam_lv2, nam_vst3, surge, sfizz, paulxstretch ; et `shell` : pinned = le commit de la coquille servie par golem.fm, latest = la release). Valeur = {\"pinned\": \"la version épinglée\", \"latest\": \"la dernière publiée QUAND on a décidé\", \"reason\": \"pourquoi, en anglais (le snapshot l'affiche)\", \"date\": \"AAAA-MM-JJ\"}. La raison ne vaut que pour ce couple : dès qu'une version plus récente sort, la ligne redevient rouge."
+ "_comment": "Les RETARDS VOULUS (tools/golem_inventory.py, docs/release-checklist.md A1) : une épingle laissée derrière la dernière version publiée, avec sa raison. Clé = celle du composant (golem_fx, golem_engine.linux, golem_engine.windows, reaper, linux_plugins, factory_demos, dexed, nam_lv2, nam_vst3, surge, sfizz, paulxstretch ; et `shell` : pinned = le commit de la coquille servie par golem.fm, latest = la release). Valeur = {\"pinned\": \"la version épinglée\", \"latest\": \"la dernière publiée QUAND on a décidé\", \"reason\": \"pourquoi, en anglais (le snapshot l'affiche)\", \"date\": \"AAAA-MM-JJ\"}. La raison ne vaut que pour ce couple : dès qu'une version plus récente sort, la ligne redevient rouge.",
+ "nam_lv2": {
+  "pinned": "0.2.4",
+  "latest": "0.2.5",
+  "reason": "0.2.4 carries golem's crash patch (install-nam.sh) and was just tested on Windows with the 9.9-g13 engine; moving means rebasing the patch and testing again, left for a later release.",
+  "date": "2026-12-22"
+ }
 }

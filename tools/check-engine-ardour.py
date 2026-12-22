@@ -1621,7 +1621,11 @@ def host_bench(eng, check, wait, acked):
         with open(ardour_plan.rig_path(BENCH_ID), "w", encoding="utf-8") as f:
             json.dump(rig, f)
         s = eng.send({"action": "rig_recall", "preset": BENCH_ID, "scene": "A"})
-        wait(lambda: acked(s) and "hosted" in ((read(".livemap.json") or {}).get("blocks") or {}), 30)
+        # attendre le potard CHOISI, pas seulement le bloc : « hosted » est déjà dans le livemap du rappel précédent,
+        # et le relire trop tôt rendait l'ancien potard (p0 au lieu de p1, 3 passages sur 5 le 2026-12-22)
+        key = f"p{K[0]}"
+        wait(lambda: acked(s) and key in ((((read(".livemap.json") or {}).get("blocks") or {}).get("hosted") or {})
+                                          .get("params") or {}), 30)
         time.sleep(0.6)
         return (read(".livemap.json") or {}).get("blocks", {}).get("hosted") or {}
 

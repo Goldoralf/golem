@@ -11,7 +11,7 @@ signal much hotter than a guitar.
 - A **nearly linear** capture loses the whole gap. A clean Fender Twin (`metadata.gain` 0.01) played with a real DI sat
   **20 to 23 dB under** the distortions.
 
-The store patches made this obvious. Raph tested them on 2026-12-20 and reported "on n'entend rien des sons clairs" on
+The store patches made this obvious. The maintainer tested them on 2026-12-20 and reported "on n'entend rien des sons clairs" on
 eight patches out of fourteen.
 
 These are the levels with the rack's crunch DI, rendered through the real plugin:
@@ -61,8 +61,8 @@ inverse trim into each head's `output`, in the base and in scene or state overri
 the old level.
 
 - `--kept` covers every document already kept once in `presets/.nam-levels-kept.json`: the ones tuned by ear.
-- On Raph's rack this covered 35 documents (Cherub Rock, Sexy Chocolat, RATM, Steve Vai, the Deftones patches…). The
-  Cherub Rock render measured identical before and after, to the tenth of a dB.
+- On the maintainer's rack this covered 35 documents (the band patches). The
+  render of one of them measured identical before and after, to the tenth of a dB.
 - Factory content and store patches take the new level.
 - Another rack with documents tuned by ear runs `tools/keep-nam-levels.py --played --kept --apply` once.
 

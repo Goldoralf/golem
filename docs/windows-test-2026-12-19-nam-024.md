@@ -1,6 +1,6 @@
 # Windows test of NAM LV2 0.2.4 in the Golem Engine 9.9-g12 — handoff note (2026-12-19)
 
-> **Status: TO RUN.** Written on the Linux dev box for the agent session that opens on the Windows dev box (golem_3,
+> **Status: RESULTS IN (2026-12-22): the engine crashes are fixed in 9.9-g13, see the last section.** Written on the Linux dev box for the agent session that opens on the Windows dev box (golem_3,
 > the same PC in dual boot). The agent runs the checks below with the user, **fills in the "Results" section at the
 > end of this file** (and nothing else, unless a fix is needed: then say which commit), and the Linux session reads it
 > back. This test comes **before the next golem release**. Delete this file once its conclusion is copied into

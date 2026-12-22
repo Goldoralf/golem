@@ -58,9 +58,9 @@
   "sha256": "4ed1a25b56ea6b350f5080e63de7288a1a5d73735944ed07f79811cccfe769db"
  },
  "golem_engine": {
-  "_comment": "Le Golem Engine pour Windows (golem docs/ardour-plan.md §7e) : release golem-engine-9.9-g12 de Goldoralf/golem-binaries, construite par MSYS2 UCRT64 depuis le tag golem-engine-9.9-g12 du fork (4061ba79f : les cycles en retard que l'ASIO ne signale pas, late_cycles/late_starts, patch 16) et golem/tools/bundle.py ; empreinte recalculée sur l'archive téléchargée et comparée au SHA256SUMS de la release (2026-11-25). Posé par provision/golem_engine.py (provision/desktop.py setup) dans ~/opt/golem-engine, sans droits d'administrateur. Linux garde sa propre épingle (VERSION de golem_engine.py, provision/downloads.sha256).",
-  "version": "9.9-g12",
-  "url": "https://github.com/Goldoralf/golem-binaries/releases/download/golem-engine-9.9-g12/golem-engine-windows-x86_64.tar.gz",
-  "sha256": "b275ec227aad33c344b9126652c32010623db94ed00c3f722d4d5dfee4fd6e2e"
+  "_comment": "Le Golem Engine pour Windows (golem docs/ardour-plan.md §7e) : release golem-engine-9.9-g13 de Goldoralf/golem-binaries, construite par MSYS2 UCRT64 depuis le tag golem-engine-9.9-g13 du fork (4061ba79f : les cycles en retard que l'ASIO ne signale pas, late_cycles/late_starts, patch 16) et golem/tools/bundle.py ; empreinte recalculée sur l'archive téléchargée et comparée au SHA256SUMS de la release (2026-11-25). Posé par provision/golem_engine.py (provision/desktop.py setup) dans ~/opt/golem-engine, sans droits d'administrateur. Linux garde sa propre épingle (VERSION de golem_engine.py, provision/downloads.sha256).",
+  "version": "9.9-g13",
+  "url": "https://github.com/Goldoralf/golem-binaries/releases/download/golem-engine-9.9-g13/golem-engine-windows-x86_64.tar.gz",
+  "sha256": "a26dbbfee2d4d2f6d04b7b5a0a2e38d8f169b448d4e87c018ecf47339b0f7295"
  }
 }

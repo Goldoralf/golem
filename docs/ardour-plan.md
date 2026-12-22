@@ -1581,6 +1581,23 @@ to end on the dev box with g4). Linux stayed pinned to 9.9-g3 until the Linux pa
       `tools/bump.py` both handle it now).
     - Both systems pinned to g10 (`provision/golem_engine.py`, `provision/downloads.sha256`,
       `provision/windows/pins.json`, through `tools/bump.py`). macOS: still REAPER only ([platforms.md](platforms.md)).
+- **The Windows crashes on recall** (2026-12-22, `golem-engine-9.9-g13`, tag on `80b8a9ac6`, golem-binaries run
+  51004141911). g11 and g12 (tempo per section, NAM LV2 0.2.4) are described in their release notes; g13 fixes
+  the engine deaths that 3 of 4 `check-rig-materialize --all --chain 30` series hit under g12 on Windows. The full
+  story is in [windows-test-2026-12-19-nam-024.md](windows-test-2026-12-19-nam-024.md) and golem-engine
+  `golem/tools/windows/README.md` ("Engine crashes"):
+    - **An LV2 DLL was unloaded under a live instance.** lilv counts instances per library without a lock, and
+      Windows really unloads the DLL at zero. There are two fixes. Instance creation and destruction share one mutex
+      (`libs/ardour/lv2_plugin.cc`). The watcher also keeps one never-activated anchor instance per LV2 library
+      (`LV2PIN`, `golem_watch.lua`).
+    - **zeroconvolv freed the convolution engine it had just put online.** This happens when a mono cab is
+      replicated on a stereo route. Upstream `05405cb` is not enough ([pitfalls/plugins.md](pitfalls/plugins.md)).
+      The Windows package now builds zconvo `05405cb` with golem's `zconvo-retired-engines.patch`, and NAM 0.2.4
+      from source with the same thread-safe worker patch as Linux (each bundle carries a `golem-build.txt`).
+    - Measured on the dev box: 0 deaths in 4 × 30 chained recalls. The published Windows package was then run once
+      through `check-engine-ardour.py`: no crash, and only the known `écoute` failure (the render is ≈ 0.4 s short).
+    - Both systems are pinned to g13. **Open:** the Linux release bench on the published package, and whether Linux
+      zeroconvo needs the patch too. On Linux the race window is far narrower, so rerun the hero reproducer there.
 - **Open**: DSP load at 128
   (55–70 % at 256 for one dual-amp patch: the second NAM, golem-fx, and the engine's own 36 tracks); the Linux pass of
   these changes.

@@ -137,7 +137,9 @@ def t_preset_export(args):
         raise ValueError("id (string) is required")
     from . import preset_export
     try:
-        return preset_export.build_export(str(pid)) or {"found": False, "id": pid}
+        # build_export rend (payload, blobs) : seule l'enveloppe sort, jamais la table sha -> chemin local
+        out, _blobs = preset_export.build_export(str(pid))
+        return out or {"found": False, "id": pid}
     except FileNotFoundError:
         return {"found": False, "id": pid}
 

@@ -37,6 +37,8 @@ def rack(tmp_path, monkeypatch):
         state.preset_id = p["id"]; state.preset_name = p.get("name"); state.scene_id = scene
         return True
     monkeypatch.setattr(recall, "do_recall", _do_recall)
+    from bridge import commands
+    monkeypatch.setattr(commands, "wait_consumed", lambda timeout=10.0: True)   # le moteur a lu l'essai
     monkeypatch.setattr(state, "mode", {"id": "studio", "name": "Home", "ui": {"locked": False}}, raising=False)
     monkeypatch.setattr(state, "perf", {"recording": False}, raising=False)
     monkeypatch.setattr(state, "inputmap", {"card": "hw:V276", "inputs": [
@@ -121,6 +123,51 @@ def test_patch_try_refuse_avec_la_raison(rack, monkeypatch):
         J._patch_try({"action": "patch-try", "sha": "x", "role": "guitar"})
     assert not os.path.exists(rack["presets"] / ".sandbox.json")                                  # rien écrit sur refus
     assert state.sandbox_rev == 0
+
+
+def test_preset_install_dit_les_captures_absentes(rack, monkeypatch):
+    """L'ack comptait toujours 0 unresolved : build_export rend un tuple, `.get` levait et l'erreur était avalée
+    (test grandeur nature golem.fm, 2026-12-23 : 6 captures absentes, « 0 unresolved »)."""
+    from bridge import preset_export
+    miss = [{"what": "asset", "id": "amp-1", "type": "amp-nam", "reason": "missing", "ref": "t3k:379985"}]
+    monkeypatch.setattr(preset_export, "build_export", lambda pid: ({"preset": {"id": pid}, "unresolved": miss}, {}))
+    monkeypatch.setattr(J, "_republish_rig_state", lambda: None)
+    preset = {"id": "qa", "name": "QA", "lanes_v": 2, "scenes": [{"id": "A"}],
+              "lanes": [{"id": "guitar", "role": "guitar", "in_sel": "1", "chain": CHAIN}]}
+    _blob(monkeypatch, {"schema_version": 2, "preset": preset})
+    r = J._preset_install({"action": "preset-install", "sha": "x", "preset_id": "qa"})
+    assert r["unresolved"] == miss and "(1 unresolved)" in r["_log"]
+
+
+def test_patch_try_sans_moteur_ne_dit_pas_done(rack, monkeypatch):
+    """Sans moteur, la commande d'essai reste dans le slot : refus avec raison, brouillon d'avant rendu, pas de
+    sandbox_rev (test grandeur nature golem.fm, 2026-12-23 : « done » sans moteur)."""
+    from bridge import commands
+    monkeypatch.setattr(commands, "wait_consumed", lambda timeout=10.0: False)
+    json.dump({"preset": {"id": "draft", "name": "my draft"}}, open(rack["presets"] / ".sandbox.json", "w"))
+    _blob(monkeypatch, {"name": "Try me", "chain": CHAIN, "scenes": [{"id": "A"}]})
+    with pytest.raises(RuntimeError, match="audio engine did not take the trial patch"):
+        J._patch_try({"action": "patch-try", "sha": "x", "role": "guitar"})
+    assert json.load(open(rack["presets"] / ".sandbox.json"))["preset"]["id"] == "draft"
+    assert state.sandbox_rev == 0
+    os.remove(rack["presets"] / ".sandbox.json")                  # sans brouillon : rien laissé
+    with pytest.raises(RuntimeError, match="audio engine"):
+        J._patch_try({"action": "patch-try", "sha": "x", "role": "guitar"})
+    assert not os.path.exists(rack["presets"] / ".sandbox.json")
+
+
+def test_wait_consumed_suit_l_accuse_du_moteur(tmp_path, monkeypatch):
+    from bridge import commands
+    monkeypatch.setattr(C, "COMMAND_FILE", str(tmp_path / ".command.json"))
+    monkeypatch.setattr(commands, "ACK_FILE", str(tmp_path / ".command-ack.json"))
+    assert commands.wait_consumed(0.2) is True                    # slot vide : rien n'attend
+    json.dump({"action": "rig_recall", "seq": 7}, open(tmp_path / ".command.json", "w"))
+    monkeypatch.setattr(commands, "_reaper_up", lambda: False)
+    assert commands.wait_consumed(0.5) is False                   # moteur éteint : non, tout de suite
+    monkeypatch.setattr(commands, "_reaper_up", lambda: True)
+    assert commands.wait_consumed(0.2) is False                   # moteur muet : non, au bout du délai
+    json.dump({"seq": 7}, open(commands._ack_path(7), "w"))
+    assert commands.wait_consumed(0.2) is True                    # accusé : oui
 
 
 def test_la_table_des_jobs_connait_les_quatre_actions():

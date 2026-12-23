@@ -43,6 +43,8 @@ def status():
     return dict(_ST, log=list(_ST["log"])[-10:], inflight=sorted(_inflight, key=str))
 
 
+TRY_ACK_S = 10.0           # patch-try : délai pour que le moteur LISE la commande d'essai (un tick ≈ 30 ms ; REAPER
+                           # occupé par un rebuild peut tenir son fil quelques secondes)
 ACK_RETRY_S = (2.0, 5.0)    # deux reprises si golem.fm ne répond pas (redémarrage, coupure) : ~7 s au plus
 
 
@@ -393,7 +395,10 @@ def _preset_install(job):
     unresolved = []
     try:
         from . import preset_export
-        unresolved = (preset_export.build_export(pid) or {}).get("unresolved") or []
+        # build_export rend (payload, blobs) : lire `.get` sur le tuple levait, l'exception était avalée et l'ack
+        # disait toujours « 0 unresolved », même sans aucune capture sur le disque (test golem.fm, 2026-12-23)
+        out, _blobs = preset_export.build_export(pid)
+        unresolved = (out or {}).get("unresolved") or []
     except Exception as _e:
         _swallowed(_e)
     _republish_rig_state()
@@ -959,7 +964,8 @@ def _patch_try(job):
         raise RuntimeError(refused)
     buf = recall_mod.SANDBOX_BUF
     prev = buf.replace(".sandbox.json", ".sandbox.prev.json")
-    if os.path.exists(buf):
+    had_draft = os.path.exists(buf)
+    if had_draft:
         shutil.copyfile(buf, prev)                 # le brouillon d'avant n'est jamais perdu
     _write_json_atomic(buf, {"preset": preset, "scene": scene, "from": "golem.fm", "at": _time.strftime("%Y-%m-%d %H:%M:%S")})
     err = None
@@ -969,7 +975,17 @@ def _patch_try(job):
             err = "recall of the trial preset failed"
     except Exception as e:
         err = str(e)
+    # « écoute maintenant » n'est vrai que si le moteur a LU la commande : sans moteur (éteint, planté), la
+    # commande reste dans le slot et l'ack disait quand même « done » (test golem.fm, 2026-12-23)
+    from . import commands
+    if not err and not commands.wait_consumed(TRY_ACK_S):
+        err = "the audio engine did not take the trial patch (not running?) — the sound did not change"
     if err:
+        if had_draft:                              # un refus ne laisse pas l'essai à la place du brouillon
+            shutil.copyfile(prev, buf)
+        else:
+            with contextlib.suppress(OSError):
+                os.remove(buf)
         raise RuntimeError(err)
     state.sandbox_rev = int(getattr(state, "sandbox_rev", 0) or 0) + 1
     state.sandbox_from = "golem.fm"

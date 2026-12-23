@@ -183,6 +183,26 @@ import atexit
 atexit.register(flush)
 
 
+def wait_consumed(timeout=10.0):
+    """La DERNIÈRE commande posée a-t-elle été LUE par le moteur (son accusé) en ≤ timeout ? Rend True si oui, False
+    si le moteur ne tourne pas ou n'a rien acquitté à temps. Pour un job qui promet « écoute maintenant » (patch-try) :
+    sans moteur, la commande reste dans le slot et le job ne doit pas dire « done » (test golem.fm, 2026-12-23)."""
+    end = time.time() + timeout
+    if not flush(timeout):
+        return False
+    while time.time() < end:
+        try:
+            pending = json.load(open(C.COMMAND_FILE)).get("seq")
+        except Exception:
+            pending = None
+        if not pending or _acked_seq(pending) >= pending:
+            return True
+        if not _reaper_up():
+            return False
+        time.sleep(0.03)
+    return False
+
+
 def queued():
     """Les commandes en attente (diagnostic)."""
     with _qcv:

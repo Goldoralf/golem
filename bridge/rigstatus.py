@@ -34,12 +34,21 @@ _FIRST_PUSH = 15           # premier push peu après le boot (le temps que tout 
 
 # ── sondes (toutes tolérantes : None si indisponible) ────────────────────────
 def golem_version():
-    """Tag release du repo (v0.18…) = « firmware » GoleM. Fallback dev/inconnu."""
+    """Tag release du repo (v0.18…) = « firmware » GoleM : `git describe` dans un clone, sinon le tag que
+    l'installateur ou la mise à jour par archive a noté (.golem-release), sinon « dev ».
+    ⚠ Windows / macOS s'installent SANS .git (installer/desktop_steps) : ils disaient tous « dev » à golem.fm
+    (audit 2026-12-24). Et `git -C` remonte les dossiers parents : on ne le lance que si ROOT est un clone."""
+    if os.path.exists(os.path.join(C.ROOT, ".git")):
+        try:
+            r = subprocess.run(["git", "-C", C.ROOT, "describe", "--tags", "--always", "--dirty"],
+                               capture_output=True, text=True, timeout=3)
+            if r.stdout.strip():
+                return r.stdout.strip()
+        except Exception:
+            pass
     try:
-        r = subprocess.run(["git", "-C", C.ROOT, "describe", "--tags", "--always", "--dirty"],
-                           capture_output=True, text=True, timeout=3)
-        v = r.stdout.strip()
-        return v or "dev"
+        from .release_update import installed
+        return installed() or "dev"
     except Exception:
         return "dev"
 

@@ -133,6 +133,8 @@ WHITELIST = {
     "platform": ("os", "kernel", "rt", "arch", "cpu_model", "cpu_count", "ram_total_mb"),
     "golem": ("version", "branch", "dirty", "profile", "installed_at", "installer", "catalog_version"),
     "reaper": ("installed", "pinned", "running", "uptime_s", "rss_mb", "restarts"),
+    # LE MOTEUR ACTIF (audit 2026-12-24) : la section `reaper` parle de REAPER même quand le Golem Engine joue
+    "engine": ("id", "version", "running", "talking", "uptime_s", "restarts"),
     "audio": ("card", "bsize", "rate", "latency_ms", "governor", "boost", "alive", "xruns_total", "xruns_window"),
     "audio.card": ("usb", "inputs", "outputs", "midi"),
     "audio.card.midi": ("in", "out"),
@@ -178,8 +180,10 @@ FREE_MAPS = {"mode.services", "usage.takes.kinds", "usage.events", "previous_ses
 
 _DOC = {
     "platform": "the machine: OS, kernel (rt = PREEMPT_RT), CPU, RAM",
-    "golem": "golem version (git describe) and install profile",
-    "reaper": "the audio engine: versions, process, restarts during this session",
+    "golem": "golem version (git describe in a clone, else the installed release tag) and install profile",
+    "reaper": "REAPER: installed and pinned versions; process and restarts only when REAPER is the active engine",
+    "engine": "the ACTIVE audio engine (reaper | ardour = the Golem Engine): version, process, whether it answers, "
+              "uptime, restarts during this session",
     "audio": "sound card by USB VID:PID (never by name), buffer, latency, CPU governor; alive = the audio "
              "thread counter still advances; xruns_window = dropouts in the last 90 s",
     "midi": "MIDI devices by USB id, and the MIDI sentinel verdict",
@@ -381,7 +385,8 @@ def short_hash(data):
 EVENTS = {
     "boot": ("reason",),
     "shutdown": ("reason",),
-    "reaper": ("state", "pid_uptime_s", "why"),     # why = requested | settings | update ; absent = pas demandé
+    "reaper": ("state", "pid_uptime_s", "why", "engine"),   # why = requested | settings | update ; absent = pas demandé ;
+                                                            # engine = le moteur ACTIF (reaper | ardour), audit 2026-12-24
     "mode": ("from", "to", "locked"),
     "recall": ("preset_hash", "scene", "ms", "ok", "rebuild", "blocks"),
     "scene": ("to", "ms"),
@@ -626,6 +631,18 @@ def platform_info():
     m = re.search(r"^model name\s*:\s*(.+)$", cpuinfo, re.M)
     if m:
         out["cpu_model"] = m.group(1).strip()
+    # WINDOWS / macOS (audit 2026-12-24) : ni /etc/os-release ni /proc/cpuinfo — os et cpu_model partaient vides
+    if not out.get("os"):
+        if sys.platform == "win32":
+            out["os"] = f"windows {platform.release()} {platform.version()}".strip()
+        elif sys.platform == "darwin":
+            out["os"] = f"macos {platform.mac_ver()[0]}".strip()
+        else:
+            out["os"] = platform.system().lower() or None
+    if not out.get("cpu_model"):
+        with contextlib.suppress(Exception):
+            from . import serial
+            out["cpu_model"] = serial.machine().get("cpu")
     try:
         from . import rigstatus
         r = rigstatus.ram()
@@ -666,6 +683,28 @@ def _section_reaper(rows):
         _swallowed(e, "health")
     d["restarts"] = sum(1 for r in rows if r.get("type") == "reaper" and r.get("state") == "restart")
     return d
+
+
+def _proc_uptime_s(pid):
+    """Âge d'un process en secondes (Linux : /proc) ; None ailleurs — dit, pas inventé."""
+    try:
+        stat = open(f"/proc/{int(pid)}/stat").read()
+        start_ticks = int(stat.rsplit(")", 1)[1].split()[19])
+        up = float(open("/proc/uptime").read().split()[0])
+        return max(0, int(up - start_ticks / os.sysconf("SC_CLK_TCK")))
+    except Exception:
+        return None
+
+
+def _section_engine(rows):
+    """Le moteur ACTIF par son adaptateur (docs/ardour-plan.md §2) — les événements `reaper` de la chronologie sont
+    ceux du moteur actif, quel qu'il soit (monitors : le moniteur suit engine.get())."""
+    from . import engine
+    eng = engine.get()
+    pid = eng.pid()
+    return {"id": eng.id, "version": eng.version(), "running": pid is not None, "talking": eng.talking(),
+            "uptime_s": _proc_uptime_s(pid) if pid is not None else None,
+            "restarts": sum(1 for r in rows if r.get("type") == "reaper" and r.get("state") == "restart")}
 
 
 def _section_audio(st, rows):
@@ -803,6 +842,7 @@ def build_report(kind, event_=None, previous=None):
                       "report_id": str(uuid.uuid4()), "created_at": _now(), "up": _up(), "truncated": False}}
     missing = []
     probes = [("platform", platform_info), ("golem", _section_golem), ("reaper", lambda: _section_reaper(rows)),
+              ("engine", lambda: _section_engine(rows)),
               ("audio", lambda: _section_audio(st, rows)), ("midi", lambda: _section_midi(st)),
               ("pedalboard", lambda: _pick_pedalboard()), ("mode", _section_mode),
               ("preset", lambda: _section_preset(st)), ("libraries", _section_libraries),
@@ -908,7 +948,13 @@ def collect_logs(window_s, sc=None):
     if rc == 0 and txt.strip() and "No entries" not in txt:
         out["bridge.log"] = txt
     else:
-        missing.append("journald:user")
+        # HORS SYSTEMD (golem server / golem desktop lancés à la main, audit 2026-12-24) : rien dans journald — le
+        # bridge écrit son propre journal (provision/start.sh, provision/desktop.py) ; on le lit, et on le DIT
+        bl = _bridge_log_file()
+        if bl:
+            out["bridge.log"] = _tail(bl, LOG_BUDGET_BYTES // 2)
+        else:
+            missing.append("journald:user")
     rc, txt = _run(["journalctl", "-k", "--since", since, "-o", "short-iso", "--no-pager"])
     if rc == 0:
         lines = [ln for ln in txt.splitlines() if _KERNEL_RX.search(ln)]
@@ -918,8 +964,9 @@ def collect_logs(window_s, sc=None):
     rl = os.environ.get("GOLEM_REAPER_LOG", "/tmp/golem-reaper.log")
     if os.path.exists(rl):
         out["reaper.log"] = _tail(rl, LOG_BUDGET_BYTES // 3)
-    else:
+    elif _engine_id() == "reaper":
         missing.append("reaper.log")
+    _engine_log(out, missing)
     ap = "/var/log/apport.log"
     if os.path.exists(ap):
         try:
@@ -952,6 +999,7 @@ def _collect_desktop_logs(window_s, sc):
             out["bridge.log"] = _tail(bl, LOG_BUDGET_BYTES // 2)
     if "bridge.log" not in out:
         missing.append("bridge.log")
+    _engine_log(out, missing)
     if sys.platform == "darwin":
         home = os.path.expanduser("~")
         ll = os.path.join(home, "Library", "Logs", "GoleM-launcher.log")
@@ -972,6 +1020,36 @@ def _collect_desktop_logs(window_s, sc):
         if rc_ or hist:
             out["rig-check.json"] = json.dumps({"last": rc_, "history": hist}, ensure_ascii=False, indent=1)
     return {k: "\n".join(sc(ln) for ln in v.splitlines()) for k, v in out.items()}, missing
+
+
+def _bridge_log_file():
+    """Le journal que le bridge écrit lui-même quand il ne tourne pas sous systemd : provision/start.sh
+    (/tmp/golem-bridge.log, GOLEM_BRIDGE_LOG) ou golem desktop (dossier GoleM des ressources REAPER). Le plus récent."""
+    cands = [os.environ.get("GOLEM_BRIDGE_LOG") or "/tmp/golem-bridge.log"]
+    with contextlib.suppress(Exception):
+        cands.append(os.path.join(C.reaper_resource_dir(), "GoleM", "logs", "bridge.log"))
+    found = [c for c in cands if c and os.path.exists(c)]
+    return max(found, key=os.path.getmtime) if found else None
+
+
+def _engine_id():
+    with contextlib.suppress(Exception):
+        from . import engine
+        return engine.get().id
+    return None
+
+
+def _engine_log(out, missing):
+    """Le journal du GOLEM ENGINE (sa sortie, bridge/engine/ardour.RUN_LOG) quand c'est le moteur actif : ses
+    plantages n'arrivaient jamais à golem.fm, seul reaper.log partait (audit 2026-12-24)."""
+    if _engine_id() != "ardour":
+        return
+    with contextlib.suppress(Exception):
+        from .engine.ardour import RUN_LOG
+        if os.path.exists(RUN_LOG):
+            out["engine.log"] = _tail(RUN_LOG, LOG_BUDGET_BYTES // 3)
+            return
+    missing.append("engine.log")
 
 
 def _tail(path, max_bytes):

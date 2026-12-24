@@ -313,9 +313,17 @@ def _reaper_why(consume=False):
     try:
         from . import diag
         why = diag.peek_intent("reaper", clear=consume)
-        return {"why": why} if why else {}
+        out = {"why": why} if why else {}
     except Exception:
-        return {}
+        out = {}
+    # le MOTEUR qui est tombé ou revenu : ces événements s'appellent « reaper » pour golem.fm, mais c'est le moteur
+    # actif que ce moniteur suit — le Golem Engine compris (audit 2026-12-24)
+    try:
+        from . import engine
+        out["engine"] = engine.get().id
+    except Exception:
+        pass
+    return out
 
 
 def _diag_trigger(type_, **fields):

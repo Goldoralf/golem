@@ -54,9 +54,14 @@ golem-report.json   manifest: {golem_report: 2, kind, session_id, report_id, cre
 report.json         state + usage, whitelisted (§2.2)
 timeline.ndjson     one event per line (§2.3)
 samples.ndjson      measurements (§4.1); absent from boot unless previous_session
-logs/bridge.log     journald (user units golem-bridge, -reaper, -midi, -kiosk, -server)
+logs/bridge.log     journald (user units golem-bridge, -reaper, -midi, -kiosk, -server); outside systemd the
+                    bridge's own file, the newer of $GOLEM_BRIDGE_LOG (default /tmp/golem-bridge.log, start.sh)
+                    and <REAPER resources>/GoleM/logs/bridge.log (golem desktop) — 2026-12-24
 logs/kernel.log     kernel journal, lines matching xrun|snd_|usb |audio|ALSA
-logs/reaper.log     tail of $GOLEM_REAPER_LOG (default /tmp/golem-reaper.log)
+logs/reaper.log     tail of $GOLEM_REAPER_LOG (default /tmp/golem-reaper.log); listed missing only when REAPER
+                    is the active engine
+logs/engine.log     tail of the Golem Engine's output (bridge/engine/ardour.RUN_LOG) when it is the active
+                    engine, on every system — 2026-12-24
 logs/apport.log     lines mentioning reaper in /var/log/apport.log (plugin aborts, signal 6)
 logs/rig-check.json presets/.rig-check.json + the archived abnormal passes
 ```
@@ -77,8 +82,9 @@ fails leaves its section out and lists it in `_missing`.
 |---|---|
 | `report` | `schema`, `kind`, `session_id`, `report_id`, `created_at`, `up`, `truncated` |
 | `platform` | `os`, `kernel`, `rt` (PREEMPT_RT), `arch`, `cpu_model`, `cpu_count`, `ram_total_mb` |
-| `golem` | `version`, `branch`, `dirty`, `profile`, `installed_at`, `installer`, `catalog_version` |
+| `golem` | `version` (git describe in a clone, else the tag of `.golem-release`: Windows and macOS installs have no `.git`), `branch`, `dirty`, `profile`, `installed_at`, `installer`, `catalog_version` |
 | `reaper` | `installed`, `pinned`, `running`, `uptime_s`, `rss_mb`, `restarts` |
+| `engine` | the **active** engine (2026-12-24): `id` (`reaper` \| `ardour` = the Golem Engine), `version`, `running`, `talking`, `uptime_s` (Linux), `restarts` |
 | `audio` | `card` = `{usb: "VID:PID", inputs, outputs, midi{in, out}}` (**no name**), `bsize`, `rate`, `latency_ms`, `governor`, `boost`, `alive`, `xruns_total`, `xruns_window` |
 | `midi` | `devices[]` = `{usb, kernel}` (no name), `ok`, `issues` |
 | `pedalboard` | `id`, `source`, `stale` |
@@ -116,7 +122,7 @@ that can trigger a package.
 | `type` | Fields | Emitted by |
 |---|---|---|
 | `boot`, `shutdown` | `reason` | `open_session`, `close_session` |
-| `reaper` | `state` (`up` / `down` / `restart`), `pid_uptime_s`, `why` | `monitors` |
+| `reaper` | `state` (`up` / `down` / `restart`), `pid_uptime_s`, `why`, `engine` (the active engine the monitor follows: `reaper` \| `ardour`; the event keeps its name) | `monitors` |
 | `mode` | `from`, `to`, `locked` | `routes_modes.set_mode` |
 | `recall` | `preset_hash`, `scene`, `ms`, `ok`, `rebuild`, `blocks` (block TYPES) | `recall` |
 | `scene` | `to`, `ms` | `recall` |

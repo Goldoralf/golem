@@ -43,7 +43,7 @@ Wi-Fi settings, or the list of paired devices.
 ### Usage and bug reports (`diag.WHITELIST`)
 
 A zip built from an **allow-list**: a field not listed in `bridge/diag.py` `WHITELIST` cannot enter the
-report, and a report that violates the list is not built. It carries the platform, versions, sound card
+report, and a report that violates the list is not built. It carries the platform, versions, the active audio engine (REAPER or the Golem Engine: version, process, restarts), sound card
 by USB id only, buffer and latency, mode kind, block **types** and a short hash of the preset (never its
 name), component status, counts of captures, health, a timeline of events (recalls, scenes, stomps, chips,
 xruns, errors — the bridge's and the app's own JavaScript errors (page, message, file and line, never an address) —,

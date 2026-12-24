@@ -757,6 +757,9 @@ def do_recall(pid, scene, line=None):
         _shape0 = (_LAST_EMIT.get("pid"), _LAST_EMIT.get("shape"))
         err = emit_sandbox(state.preset_id, state.scene_id)
         state.rig_error = err or None
+        if err:
+            state.rig_error_at = time.time()           # golem.fm : QUAND le dernier rappel a été refusé (rigstatus)
+            state.rig_error_last = err                 # et pourquoi, gardé quand rig_error repasse à None
         # lot 8 : le recall dans la chronologie — hash (jamais l'id), scène, durée, rebuild ou non,
         # TYPES de blocs (pour `block_types_used`) ; un simple changement de scène = `scene`
         _rebuild = (_LAST_EMIT.get("pid"), _LAST_EMIT.get("shape")) != _shape0

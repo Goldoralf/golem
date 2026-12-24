@@ -72,7 +72,7 @@ Every field (any probe that fails is simply absent — the push still leaves):
 
 | Field | Meaning |
 |---|---|
-| `firmware` | golem version (`git describe`) |
+| `firmware` | golem version: `git describe` in a clone, else the tag of `.golem-release` (Windows and macOS installs have no `.git`; before 2026-12-24 they said `dev`) |
 | `reaper` | REAPER version |
 | `disk` | free / used disk |
 | `at` | UTC ISO-8601 time of the snapshot |
@@ -99,6 +99,13 @@ Every field (any probe that fails is simply absent — the push still leaves):
 | `controllers` | MIDI controllers, pedalboard, MIDI pedals `[{id, name, kind, usb, calibrated, connected, active, where, role}]` (max 24) |
 | `factory_edited` | (2026-11-21) the factory objects changed on this rack `[{kind, id}]` — a person's edit, not what the machine writes alone ([factory.md](factory.md) §3 bis); golem.fm keeps the original and offers `factory-reset` |
 | `factory_held` | (2026-11-21) the factory ids placed on this rack `{patches: [ids], presets: [ids], setlists: [ids]}` — ids only; what golem.fm reads "on rack" from once factory documents are no longer pushed ([factory.md](factory.md) §3 bis) |
+| `health_state` | (2026-12-24) the Settings ▸ Health verdict and what is open, **codes only, no free text**: `{level: ok\|wait\|warn\|bad, bad, warn, at, facts[{id, level}], incidents[{id, kind, code, stage, since}]}`. `facts` = the orange and red facts only, `id` = the fact's stable code (`engine`, `audio`, `dropouts`, `perf`, `midi`, `golemfm`, `environment`…, [health.md](health.md)); `incidents` = the open ones (max 20), `since` = UTC ISO-8601 (`rigstatus.health_state_doc`) |
+| `engine_state` | (2026-12-24) the active engine and the bridge: `{id: reaper\|ardour, version, running, talking, uptime_s (Linux, else null), restarts, crashes, bridge_up_s, rig_error?}`. `restarts` / `crashes` count this session's timeline (a crash = the engine went down with no announced intent); `rig_error` = the last refused recall `{code: unknown-preset\|nothing-to-play\|no-id\|compile, at, active}` — `active: false` once a later recall passed; absent if none since the bridge started (`rigstatus.engine_state_doc`) |
+| `xruns` | (2026-12-24) dropouts **over a window, the window in the data**: `{recent: {count, window_s: 600, covered_s}, day: {count, window_s: 86400, covered_s}, total, last}`. `covered_s` < `window_s` = this bridge has not seen the whole window (it started later): read `day.count` with it. `total` = since the bridge started (= `health.xruns_total`), `last` = UTC of the last dropout. A new app window resets all of it (`monitors.xruns_new_session`) |
+| `thermal` | (2026-12-24) CPU thermal throttling from the kernel counters (Linux, Intel): `{core_events, package_events, new}`, `new` = events since the previous heartbeat (`null` on the first). `null` when the machine does not say (AMD, Windows, macOS) |
+| `power` | (2026-12-24) the power profile: `{governor, performance, wanted, reason, on_battery, platform_profile, plan}`. `performance` = the CPU is in its performance governor/plan; `wanted` = golem wants it (a mode or the automatic setting); `platform_profile` = Linux ACPI (`quiet`, `balanced`, `performance`…); `plan` = the active Windows power plan name. A CPU saving power has been a real cause of dropouts |
+| `versions_hash` | (2026-12-24) short hash of `versions`, in **every** heartbeat |
+| `versions` | (2026-12-24) **only in the first heartbeat after boot and when `versions_hash` changes** (resent until a push is accepted): `{os, kernel, arch, cpu_model, golem, components[{id, installed, version}]}` — `components` from the public manifest (golem-engine, golem-fx, nam-lv2, x42…). Keep the last one you received per rack |
 | `caps` | `{os, engine, engine_version, inventory, inventory_at, unavailable[], quarantine[], nam_unreadable, compo_bed, jobs[], separation?}` (`blockstatus.caps`) `jobs` (2026-11-18): the jobs and recent job fields this rack understands (`patch-preview-scene`, `patch-preview-max-s`, `patch-preview-midi`, `patch-preview-di`, `kit-pad-set`, `groove-install-meta`, `groove-pack-meta`, `groove-render`, `kit-available`); a rack without the list is an older one — send it the earlier form. Entries are added, never removed |
 
 **Response fields the rack reads** (`rigstatus.push`): `serial` → `serial.record` (written once to

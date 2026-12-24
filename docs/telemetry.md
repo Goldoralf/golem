@@ -29,6 +29,11 @@ The full field list is in [`golemfm-protocol.md`](golemfm-protocol.md) §2. In s
 - **The machine**: golem and REAPER versions, disk, CPU/RAM/temperature gauges, xrun count, what the
   audio engine opened, `rack_id` (a salted hash of the machine id, never the id itself), and the machine
   record `{arch, cpu, cores, ram_mb, disk_gb, hostname, board}`.
+- **How it is doing** (2026-12-24): the Health verdict and the open incidents, as codes only; the active
+  engine (running, answering, uptime, restarts, crashes) and the code of the last refused recall; dropouts
+  over the last 10 min and 24 h; CPU thermal throttling counters (Linux, Intel); the power profile
+  (governor or Windows power plan, on battery). The OS and component versions go with the first
+  heartbeat after start and whenever they change.
 - **What plays**: mode, lock, whether a take is recording, the current preset's id and **name**, the
   scene, the active setlist id.
 - **What the rack can play**: installed captures (catalog id, type, family, title), keys instruments,

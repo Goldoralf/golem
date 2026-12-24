@@ -744,6 +744,13 @@ def facts(fresh=False):
     return doc
 
 
+def cached():
+    """Le dernier passage du fil, tel quel, ou None : jamais de calcul ici. compute() a des effets (incidents ouverts
+    et fermés, photo de l'environnement) — un lecteur de passage (le battement de golem.fm) ne doit pas en déclencher."""
+    with _lock:
+        return _cache["doc"]
+
+
 def brief():
     """Le point de santé de la barre du haut : O(1), jamais de sonde ici (appelé à chaque snapshot)."""
     with _lock:

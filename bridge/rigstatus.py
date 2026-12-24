@@ -692,6 +692,24 @@ def light(with_modes=False):
             st["separation_job"] = sj
     except Exception as e:
         log.warning(f"separation_job absent du push : {e}")
+    # CE QUE golem.fm DOIT SAVOIR D'UN GOLEM (audit 2026-12-24) : santé, moteur, décrochages, chaleur, énergie — en
+    # cadence ; chacun jamais fatal
+    for key, fn in (("health_state", health_state_doc), ("engine_state", engine_state_doc), ("xruns", xruns_doc),
+                    ("thermal", thermal_doc), ("power", power_doc)):
+        try:
+            st[key] = fn()
+        except Exception as e:
+            log.warning(f"{key} absent du push : {e}")
+    # les versions : au premier battement et quand elles changent (`versions_hash` part toujours : golem.fm voit
+    # qu'il a la bonne fiche). Marquées envoyées seulement par un push accepté (push()).
+    try:
+        v = versions_doc()
+        h = _versions_hash(v)
+        st["versions_hash"] = h
+        if with_modes or h != _versions_sent["hash"]:
+            st["versions"] = v
+    except Exception as e:
+        log.warning(f"versions absentes du push : {e}")
     return st
 
 
@@ -793,6 +811,147 @@ def health_doc():
             "temp_c": temp_c(), "xruns_total": getattr(_st, "xruns", None)}
 
 
+# ── ce que golem.fm veut savoir d'un golem appairé (audit 2026-12-24, docs/golemfm-protocol.md §2) ─────────────────
+# Des CODES et des nombres, jamais de texte libre : un message d'erreur peut porter un nom de preset ou un chemin.
+def _iso(t):
+    try:
+        return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(float(t)))
+    except (TypeError, ValueError):
+        return None
+
+
+def health_state_doc():
+    """Le verdict de Settings ▸ Health (son dernier passage, None avant le premier) et ce qui est ouvert : {level, bad, warn, at, facts[{id, level}], incidents[{id,
+    kind, code, stage, since}]}. `facts` : seulement les orange et rouge ; `id` est le code stable du fait (engine,
+    dropouts, perf…), `code` celui de l'incident (docs/health.md §3)."""
+    from . import health, incidents
+    doc = health.cached()                          # le dernier passage du fil de Health : jamais un calcul (effets)
+    if not doc:
+        return None                                # bridge qui démarre, ou hors bridge : absent, pas inventé
+    v = doc.get("verdict") or {}
+    counts = v.get("counts") or {}
+    return {"level": v.get("level"), "bad": counts.get("bad", 0), "warn": counts.get("warn", 0), "at": _iso(doc.get("at")),
+            "facts": [{"id": f.get("id"), "level": f.get("level")} for f in doc.get("facts") or []
+                      if f.get("level") in ("warn", "bad")],
+            "incidents": [{"id": i.get("id"), "kind": i.get("kind"), "code": i.get("code"), "stage": i.get("stage"),
+                           "since": _iso(i.get("opened_at"))}
+                          for i in incidents.items(30) if i.get("state") != "closed"][:20]}
+
+
+def _rig_error_code(err):
+    """Le refus d'un rappel en CODE (recall.emit_sandbox) — le texte reste à l'écran du rack."""
+    e = str(err or "")
+    if e.startswith("unknown preset"):
+        return "unknown-preset"
+    if e.startswith("nothing to play"):
+        return "nothing-to-play"
+    if e.startswith("preset sans id"):
+        return "no-id"
+    return "compile"
+
+
+def engine_state_doc():
+    """Le moteur ACTIF et le bridge : {id, version, running, talking, uptime_s, restarts, crashes, bridge_up_s, rig_error}.
+    restarts / crashes : depuis le début de la session (chronologie de diag) — un crash est une chute SANS intention
+    annoncée (diag.intent : redémarrage, réglages, mise à jour). rig_error : le dernier rappel refusé {code, at, active}
+    (`active` : encore refusé maintenant), absent si aucun."""
+    from . import diag, engine, health
+    from .state import state as _st
+    eng = engine.get()
+    pid = eng.pid()
+    rows = [r for r in diag._read_timeline() if r.get("type") == "reaper"]
+    out = {"id": eng.id, "version": eng.version(), "running": pid is not None, "talking": eng.talking(),
+           "uptime_s": diag._proc_uptime_s(pid) if pid is not None else None,
+           "restarts": sum(1 for r in rows if r.get("state") == "restart"),
+           "crashes": sum(1 for r in rows if r.get("state") == "down" and not r.get("why")),
+           "bridge_up_s": int(time.time() - health.START)}
+    if out["talking"] is None:                     # REAPER : le lien OSC le dit
+        out["talking"] = bool(getattr(_st, "reaper_connected", False)) if out["running"] else False
+    at = getattr(_st, "rig_error_at", None)
+    if at:
+        out["rig_error"] = {"code": _rig_error_code(getattr(_st, "rig_error_last", None)), "at": _iso(at),
+                            "active": bool(getattr(_st, "rig_error", None))}
+    return out
+
+
+def xruns_doc():
+    """Les décrochages sur une FENÊTRE (la durée est dans la donnée) : recent = 10 min (la tuile de Health), day = 24 h.
+    `covered_s` < `window_s` : ce bridge n'a pas vu toute la fenêtre (démarré depuis moins longtemps). total = le cumul
+    depuis le démarrage, comme health.xruns_total."""
+    from . import monitors
+    from .state import state as _st
+    return {"recent": monitors.xruns_window(monitors.XRUN_RECENT_S), "day": monitors.xruns_window(monitors.XRUN_DAY_S),
+            "total": int(getattr(_st, "xruns", 0) or 0), "last": _iso(getattr(_st, "xruns_last", None))}
+
+
+_THROTTLE_PREV = {}
+
+
+def thermal_doc():
+    """Le BRIDAGE THERMIQUE du CPU (Linux, compteurs du noyau Intel : thermal_throttle) : {core_events, package_events,
+    new} — `new` = événements depuis le battement précédent. None quand la machine ne le dit pas (AMD, Windows, macOS) :
+    dit, pas inventé."""
+    import glob as _g
+    core = pkg = None
+    for d in _g.glob("/sys/devices/system/cpu/cpu[0-9]*/thermal_throttle"):
+        try:
+            c = int(open(os.path.join(d, "core_throttle_count")).read())
+            k = int(open(os.path.join(d, "package_throttle_count")).read())
+        except (OSError, ValueError):
+            continue
+        core = (core or 0) + c
+        pkg = max(pkg or 0, k)                       # le compteur de paquet est le même sur chaque cœur du paquet
+    if core is None:
+        return None
+    prev = _THROTTLE_PREV.get("v")
+    _THROTTLE_PREV["v"] = (core, pkg)
+    return {"core_events": core, "package_events": pkg,
+            "new": None if prev is None else max(0, core - prev[0]) + max(0, pkg - prev[1])}
+
+
+def power_doc():
+    """Le PROFIL D'ÉNERGIE : {governor, performance, wanted, reason, on_battery, platform_profile, plan}. Un CPU en
+    économie a été la vraie cause de décrochages (2026-12-10). platform_profile : Linux (ACPI) ; plan : le plan
+    d'alimentation actif sous Windows."""
+    from . import routes_system as RS
+    from .state import state as _st
+    ps = RS.perf_status(getattr(_st, "mode", None))
+    out = {"governor": ps.get("governor"), "performance": ps.get("on"), "wanted": ps.get("wanted"),
+           "reason": ps.get("reason"), "on_battery": ps.get("on_battery"), "platform_profile": None, "plan": None}
+    if sys.platform.startswith("linux"):
+        try:
+            out["platform_profile"] = open("/sys/firmware/acpi/platform_profile").read().strip() or None
+        except OSError:
+            pass
+    elif sys.platform == "win32":
+        try:
+            from . import desktop_power
+            act = next((r for r in desktop_power.schemes() if r["active"]), None)
+            out["plan"] = (act or {}).get("name")
+        except Exception:
+            pass
+    return out
+
+
+_versions_sent = {"hash": None}
+
+
+def versions_doc():
+    """OS, noyau, CPU et VERSIONS DES COMPOSANTS (le manifeste public : golem-engine, golem-fx, nam-lv2, x42…). Part
+    au démarrage et quand ça change, jamais en cadence (demande golem.fm) — voir light()."""
+    from . import diag
+    p = diag.platform_info() or {}
+    lib = diag._section_libraries() or {}
+    return {"os": p.get("os"), "kernel": p.get("kernel"), "arch": p.get("arch"), "cpu_model": p.get("cpu_model"),
+            "golem": golem_version(), "components": lib.get("components") or []}
+
+
+def _versions_hash(v):
+    import hashlib
+    import json as _j
+    return hashlib.sha256(_j.dumps(v, sort_keys=True).encode()).hexdigest()[:16]
+
+
 def full():
     """Payload du job on-demand `rig-status` : tout, y compris les sondes actives."""
     st = light()
@@ -818,6 +977,13 @@ def push(payload=None, with_modes=False):
             status, blob = r.status, r.read()
     except Exception as e:
         return getattr(e, "code", 0), str(e)
+    if 200 <= status < 300:
+        try:
+            sent = _json.loads(req.data)
+            if sent.get("versions"):
+                _versions_sent["hash"] = sent.get("versions_hash")
+        except Exception:
+            pass
     # la réponse porte le numéro à vie (`{"ok": true, "serial": {...}|null}`) : gardé une fois, jamais réécrit
     try:
         ans = _json.loads(blob or b"null")

@@ -987,6 +987,21 @@ def _pedalboard_brief():
 # diagnostic calcule ses deltas dessus.
 XRUN_RECENT_S = 600
 _XRUN_EVENTS = []                                # [(epoch, nb)] des dropouts vus, purgé à la fenêtre
+# LA JOURNÉE, pour golem.fm (battement `xruns.day`, audit 2026-12-24) : la même chose sur 24 h, que l'acquittement de
+# la tuile ne vide pas ; `_XRUN_DAY_FROM` = depuis quand on compte (démarrage du bridge, ou nouvelle fenêtre)
+XRUN_DAY_S = 86400
+_XRUN_DAY = []
+_XRUN_DAY_FROM = [time.time()]
+
+
+def xruns_window(window_s):
+    """{count, window_s, covered_s} : les décrochages des `window_s` dernières secondes ; `covered_s` dit combien de
+    cette fenêtre ce bridge a vraiment vu (un démarrage d'il y a 2 h ne sait rien des 22 h d'avant)."""
+    now = time.time()
+    cut = now - window_s
+    _XRUN_DAY[:] = [e for e in _XRUN_DAY if e[0] >= now - XRUN_DAY_S]
+    return {"count": sum(n for t, n in _XRUN_DAY if t >= cut), "window_s": int(window_s),
+            "covered_s": int(min(window_s, now - _XRUN_DAY_FROM[0]))}
 
 
 def _xruns_decay():
@@ -1019,6 +1034,8 @@ def xruns_new_session():
     _ENGINE_XRUN["acc"] = 0                                    # le moteur : son compteur continue, la base avance
     _DESKTOP_XRUN["count"] = 0                                 # Windows/macOS : la télémétrie de REAPER
     _XRUN_EVENTS.clear()
+    _XRUN_DAY.clear()
+    _XRUN_DAY_FROM[0] = time.time()
     state.xruns, state.xruns_recent, state.xruns_last = 0, 0, None
     state.touch()
 
@@ -1150,6 +1167,7 @@ async def _monitor_audio():
             if xr > (state.xruns or 0):                  # lot 8 : le delta par tick, fenêtré par l'anneau
                 _diag_trigger("xrun", delta=xr - (state.xruns or 0), window_s=3)
                 _XRUN_EVENTS.append((time.time(), xr - (state.xruns or 0)))
+                _XRUN_DAY.append(_XRUN_EVENTS[-1])
             state.xruns = xr; changed = True
         changed = _xruns_decay() or changed
         if changed:

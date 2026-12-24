@@ -100,6 +100,8 @@ class RigState:
         self.rig_check = {}
         self.rig_unmounted = []          # lanes que la carte branchée ne peut pas prendre (scene_bake) — puce ⚠ LANES
         self.rig_error = None            # dernier recall REFUSÉ (compile, preset inconnu) — puce ⚠ RIG ; None = rien à dire
+        self.rig_error_last = None       # le texte de ce dernier refus (rigstatus n'en envoie que le code)
+        self.rig_error_at = None         # epoch du dernier refus (gardé quand rig_error repasse à None : golem.fm le date)
         # la LIGNE de setlist d'où vient le preset courant : {line, preset, title, slug, bpm} — None hors
         # ligne (rappel direct). C'est ce que Live affiche et ce que la découpe recopie (setlists.md §9).
         self.song = None

@@ -23,6 +23,11 @@ import urllib.error
 import urllib.request
 
 from . import config as C
+
+# « ASK GOLEM » DÉSACTIVÉ (décision du mainteneur, 2026-12-24) : on ne s'en sert pas pour l'instant. Le code reste ; cet
+# interrupteur seul le coupe : status() le dit indisponible, donc le bouton de Health ne s'affiche pas, ask() refuse et
+# rien ne part vers golem.fm. Un consentement déjà donné se retire toujours (Settings ▸ API). Remettre True pour rallumer.
+ENABLED = False
 from .golog import get
 from .golog import swallowed as _swallowed
 
@@ -63,7 +68,9 @@ def status():
     from .golemfm import _cfg
     base, token = _cfg()
     why = None
-    if not base or not token:
+    if not ENABLED:
+        why = "not available on this golem for now"
+    elif not base or not token:
         why = "pair this golem with golem.fm to ask questions"
     else:
         with contextlib.suppress(Exception):

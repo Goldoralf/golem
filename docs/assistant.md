@@ -1,6 +1,9 @@
 # The assistant — golem.fm in front of Health
 
-> **Status: PARTLY CODED (2026-10-20).** **CODED:** step 1 — §3 the action registry, Health ▸ Fix, `golem doctor`,
+> **Status: PARTLY CODED (2026-10-20). « Ask golem » is TURNED OFF since 2026-12-24** (maintainer's decision, not used
+> for now): `bridge/assistant.ENABLED = False` makes it unavailable, so Health shows no button and nothing is sent; the
+> code and its tests stay, and a consent already given can still be withdrawn from Settings ▸ API.
+> **CODED:** step 1 — §3 the action registry, Health ▸ Fix, `golem doctor`,
 > and §3.1 incidents with how they ended, sent in the diagnostic reports (`bridge/fixes.py`, `bridge/incidents.py`,
 > `tools/doctor.py`; the page in [health.md](health.md) §1.4); step 3 on the rack — §5–§6 « Ask golem »
 > (`bridge/assistant.py`, the drawer in `app/page-health.js`), against golem.fm's `POST /api/ext/assistant/ask`

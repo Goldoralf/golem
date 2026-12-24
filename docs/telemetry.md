@@ -19,7 +19,7 @@ rack pushes and pulls.
 |---|---|---|---|
 | **Heartbeat** | 15 s after start, every 5 min, and a few seconds after a change (preset, take, mode, card setup) | pairing | `bridge/rigstatus.py` `light()`, `push()` |
 | **Usage and bug reports** | at start, at shutdown, on an incident (at most one per kind every 10 min) | "Allow this golem to send usage and bug reports to golem.fm" (ticked by default) | `bridge/diag.py` |
-| **A question to « Ask golem »** | only when the musician sends one, after a one-time consent ("Stop sending" in the drawer withdraws it) | the consent in the drawer (`config/.assistant.json`) | `bridge/assistant.py` — the question, the Health facts **scrubbed** (no preset, song or person name), open incidents, block **types**, input roles, the action registry; golem.fm forwards it to its AI provider and keeps no text ([assistant.md](assistant.md) §6) |
+| **A question to « Ask golem »** (turned off since 2026-12-24: nothing is sent) | only when the musician sends one, after a one-time consent ("Stop sending" in the drawer withdraws it) | the consent in the drawer (`config/.assistant.json`) | `bridge/assistant.py` — the question, the Health facts **scrubbed** (no preset, song or person name), open incidents, block **types**, input roles, the action registry; golem.fm forwards it to its AI provider and keeps no text ([assistant.md](assistant.md) §6) |
 | **Presence** (where to find the rack on the network) | 15 s after start, every 5 min, within 30 s of an address change | "Let golem.fm find this rack" (ticked by default) | `bridge/connect.py` `presence_payload()` |
 
 ### Heartbeat (`rigstatus.light`)

@@ -101,7 +101,7 @@ The contract is [`assistant.md`](assistant.md) §3 and §3.1; the screen is `moc
   stage. "IN n CLIP" has no Health line and stays information.
 - **To golem.fm:** the events `incident`, `fix`, `resolution` and the session section `incidents` —
   [`diagnostics.md`](diagnostics.md). Titles and details stay on the machine.
-- **« Ask golem »** — a field in the verdict banner, present when the rack is paired and the mode allows the service
+- **« Ask golem »** (turned off since 2026-12-24, `bridge/assistant.ENABLED`: never shown) — a field in the verdict banner, present when the rack is paired and the mode allows the service
   `assistant`; a drawer on the right asks consent once, sends the question to golem.fm, shows the answer, the help
   pages cited (named, not linked yet) and at most one proposed fix, which opens the same sheet (`by: assistant`).
   Contract: [`assistant.md`](assistant.md) §5–§8.

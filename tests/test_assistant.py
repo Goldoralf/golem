@@ -24,6 +24,7 @@ def rack(tmp_path, monkeypatch):
     monkeypatch.setattr(diag, "_scrubber_at", 1e18)
     import bridge.golemfm as G
     monkeypatch.setattr(G, "_cfg", lambda: ("http://127.0.0.1:8000", "gmt_secret_token_123456"))
+    monkeypatch.setattr(A, "ENABLED", True)              # désactivé en vrai (2026-12-24) : le code reste testé
     monkeypatch.setattr(F, "_buffer_sizes", lambda: [64, 128, 192, 256])
     monkeypatch.setattr(F, "_bsize", lambda: 128)
     from bridge import reamp
@@ -99,3 +100,12 @@ def test_les_refus_de_golem_fm_sont_dits_tels_quels(rack, monkeypatch):
     rows = [r for r in diag._read_timeline() if r["type"] == "assist"]
     assert [r["error"] for r in rows] == ["repair", "rate_limited", "plan_required"]
     assert "hello" not in json.dumps(rows), "jamais le texte de la question dans les rapports"
+
+
+def test_desactive_rien_ne_part(rack, monkeypatch):
+    """« Ask golem » est coupé (décision du mainteneur, 2026-12-24) : indisponible, et une question ne part pas."""
+    monkeypatch.setattr(A, "ENABLED", False)
+    monkeypatch.setattr(A, "_post", lambda body: pytest.fail("rien ne doit partir vers golem.fm"))
+    A.consent(True)
+    assert A.status()["available"] is False and "not available" in A.status()["why"]
+    assert A.ask("why no sound?")["error"] == "unavailable"

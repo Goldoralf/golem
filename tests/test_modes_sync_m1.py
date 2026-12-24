@@ -99,8 +99,9 @@ def test_mode_set_refuse_tout_ou_rien_le_verrou_et_l_espace(rack):
     with pytest.raises(RuntimeError, match="belongs to space none"):
         tones_jobs._mode_set({"mode": "gig", "space": "b_night", "name": "Concert"})
     # l'enveloppe commune des jobs (id, device, action, created_at) n'est jamais un champ du mode
+    # `by_owner` compris : golem.fm le pose sur chaque job servi (rack partagé) — oublié, il faisait tout refuser
     r = tones_jobs._mode_set({"id": 87, "device": "golem-df", "action": "mode-set", "created_at": "2026-09-26T20:00:00Z",
-                              "mode": "rehearsal", "space": "b_night", "name": "Répète", "live_view": "timeline", "card": "XR18"})
+                              "by_owner": True, "mode": "rehearsal", "space": "b_night", "name": "Répète", "live_view": "timeline", "card": "XR18"})
     assert r["mode"]["name"] == "Répète" and r["mode"]["live_view"] == "timeline" and r["mode"]["card"] == "XR18"
     assert r["modes_version"] and any(m["id"] == "rehearsal" and m["label"] == "Répète" for m in r["modes"])
 
@@ -120,7 +121,7 @@ def test_mode_set_ne_touche_pas_au_mode_actif_pendant_une_prise_et_recorder_set_
         tones_jobs._recorder_set({"in1": True, "bogus": 1})
     with pytest.raises(RuntimeError, match="mode is one of"):
         tones_jobs._recorder_set({"mode": "stereo"})
-    r = tones_jobs._recorder_set({"id": 89, "device": "golem-df", "action": "recorder-set", "created_at": "x",
+    r = tones_jobs._recorder_set({"id": 89, "device": "golem-df", "action": "recorder-set", "created_at": "x", "by_owner": False,
                                   "in1": True, "in2": True, "mode": "tracks", "count_in": 5})
     assert r["recorder"]["in2"] is True and r["recorder"]["mode"] == "tracks" and r["recorder"]["count_in"] == 2
     state.perf = {"recording": True}

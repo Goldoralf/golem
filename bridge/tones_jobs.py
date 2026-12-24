@@ -23,7 +23,7 @@ _POLL_EVERY s, silencieux si non appairé) + POST /api/tones-jobs/run (manuel).
 Un seul passage à la fois (_lock) ; chaque job est TOUJOURS acquitté (ok ou
 erreur) — un job qui plante n'est jamais re-tenté en boucle (contrat).
 """
-import asyncio, contextlib, os, re, threading, time
+import asyncio, contextlib, hashlib, os, re, threading, time
 
 from . import config as C
 from .golog import get
@@ -119,17 +119,38 @@ def _download_raw(sha, dest):
     base, token = m_cfg()
     if not base or not token:
         raise RuntimeError("not paired")
+    # L'ADRESSE EST LE CONTENU (audit 2026-12-24) : on sautait tout fichier non vide déjà là, et on posait l'octet reçu
+    # sans le vérifier — un transfert tronqué s'installait tel quel, et un fichier mis à jour sur golem.fm sous le même
+    # chemin (groove, sample de kit) restait l'ancien pour toujours. On ne saute que le BON fichier, et on vérifie.
     if os.path.isfile(dest) and os.path.getsize(dest) > 0:
-        return "skip"
+        try:
+            if _file_sha(dest) == sha:
+                return "skip"
+        except OSError:
+            pass
     req = urllib.request.Request(base + f"/api/ext/tones/assets/{sha}")
     req.add_header("Authorization", "Bearer " + token)
     os.makedirs(os.path.dirname(dest), exist_ok=True)
     tmp = dest + ".tmp"
+    h = hashlib.sha256()
     with urllib.request.urlopen(req, timeout=300) as r, open(tmp, "wb") as f:
         while chunk := r.read(1 << 20):
+            h.update(chunk)
             f.write(chunk)
+    if h.hexdigest() != sha:
+        with contextlib.suppress(OSError):
+            os.remove(tmp)
+        raise RuntimeError(f"asset {sha[:12]}…: the file received does not match its sha256 — not installed")
     os.replace(tmp, dest)
     return "ok"
+
+
+def _file_sha(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for b in iter(lambda: f.read(1 << 20), b""):
+            h.update(b)
+    return h.hexdigest()
 
 
 def _entry_from_pack(pack, files):
@@ -1026,7 +1047,7 @@ def _patch_try(job):
         note += (" — ⚠ %d scene key(s) point at nothing: " % len(orphans)
                  + ", ".join(f"{o['scene']}.{o['where']}[{o['key']}]" for o in orphans[:6]))
     if missing:
-        note = " — ⚠ " + "; ".join(f"{m['block'] or m['type']}: {m['why']}" for m in missing)
+        note += " — ⚠ " + "; ".join(f"{m['block'] or m['type']}: {m['why']}" for m in missing)
         if drop:
             note += f" (dropped from the audition so the rest of the chain can be heard: {', '.join(sorted(drop))})"
     return {"_log": f"patch '{name}' auditioned on lane {lane['id']} (in {lane.get('in_sel')})" + note,
@@ -1496,7 +1517,9 @@ def _inputmap_set(job):
 
 # l'ENVELOPPE commune de tout job (`GET /api/ext/tones/jobs` → {id, device, action, created_at, **payload}) :
 # jamais des champs du mode. Trouvé au premier job réel (2026-09-26 : « device: unknown field »).
-JOB_ENVELOPE = ("id", "device", "action", "created_at", "created", "payload", "_job", "space")
+# `by_owner` (2026-12-08, rack partagé) : golem.fm le pose sur CHAQUE job servi — absent d'ici, mode-set et recorder-set
+# le prenaient pour un réglage inconnu et refusaient tout (audit 2026-12-24)
+JOB_ENVELOPE = ("id", "device", "action", "created_at", "created", "payload", "_job", "space", "by_owner")
 
 
 # ── UN JOB REÇU EST UN OBJET (audit 2026-12-03, lot A, R6) ─────────────────────────────────────────────────────
@@ -1960,8 +1983,14 @@ def _upload_di(job):
     uid = job.get("uid")
     if not isinstance(uid, str) or not uid:
         raise RuntimeError("upload-di: missing uid")
-    band = job.get("band")
-    out = uploader.queue_di(uid, band if isinstance(band, str) and band else None)
+    # L'ESPACE DU JOB D'ABORD (audit 2026-12-24) : golem.fm envoyait le SLUG du groupe dans `band`, alors que
+    # /api/ext/recordings ne connaît que son public_id (404 band_gone, DI jamais montée, ack « queued » quand même).
+    # L'enveloppe `space` est toujours le public_id ; sans elle, le tag de la prise (uploader) ; `band` en dernier.
+    band = job.get("space") or None
+    if not band:
+        b = job.get("band")
+        band = b if isinstance(b, str) and b.startswith("b_") else None
+    out = uploader.queue_di(uid, band)
     out["_log"] = f"DI of {uid} queued"
     return out
 

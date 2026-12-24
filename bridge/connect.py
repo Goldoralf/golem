@@ -255,11 +255,28 @@ def rack_id():
     return v
 
 
+# CE QUE golem.fm ACCEPTE (services/connect.clean_presence) — une seule adresse hors de ces plages, ou un nom qui
+# n'est pas un .local valide, et TOUTE la présence est refusée (422) : le rack restait invisible sur golem.fm/connect
+# (audit 2026-12-24). On ne garde donc que ce qu'il prend.
+_LOCAL_V4 = tuple(ipaddress.ip_network(n) for n in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10"))
+_LOCAL_NAME = re.compile(r"^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+local$")
+
+
+def _private_v4(ip):
+    try:
+        a = ipaddress.ip_address(ip)
+    except ValueError:
+        return False
+    return a.version == 4 and any(a in n for n in _LOCAL_V4)
+
+
 def presence_payload(addr=None):
     addr = addr or addresses()
     host = mdns_host()
+    if host and not _LOCAL_NAME.match(str(host).lower()):
+        host = None
     # au plus 6 (golem.fm refuse au-delà) : cinq IP au plus, le nom en dernier mais jamais coupé
-    urls = [f"http://{x['ip']}:{PORT}" for x in addr["ipv4"]][:5 if host else 6]
+    urls = [f"http://{x['ip']}:{PORT}" for x in addr["ipv4"] if _private_v4(x["ip"])][:5 if host else 6]
     if host:
         urls.append(f"http://{host}:{PORT}")
     w = _wifi()
@@ -302,6 +319,9 @@ def push_presence(payload=None):
     if not base or not token or not presence_enabled():
         return 0
     body = payload or presence_payload()
+    if not [u for u in body.get("urls") or [] if not u.startswith(f"http://{body.get('host')}:")]:
+        # aucune adresse privée (golem.fm veut une IP en premier) : rien à annoncer, plutôt qu'un refus à chaque tour
+        return 0
     st, err = golemfm._req(PRESENCE_PATH, body=body, token=token, method="PUT", timeout=8)
     _last.update(status=st, at=time.time())
     if st == 404 and not _last["warned"]:

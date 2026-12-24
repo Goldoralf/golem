@@ -272,8 +272,80 @@ def test_un_riff_reste_en_transcription_monte_sans_attendre(rig):
 
 def test_des_uids_demandes_dont_aucun_n_est_du_ne_montent_rien(rig, monkeypatch):
     got = []
-    monkeypatch.setattr(uploader, "tick", lambda uids=None, kinds=None: got.append(uids))
+    monkeypatch.setattr(uploader, "tick", lambda uids=None, kinds=None, asked=False: got.append(uids))
     monkeypatch.setattr(uploader.threading, "Thread", lambda target, daemon: type("T", (), {"start": lambda s: target()})())
-    uploader.queue(["perf-inconnue"])
+    r = uploader.queue(["perf-inconnue"])
     uploader.queue()
     assert got == [set(), None]                                          # jamais « tout ce qui est dû » sur demande
+    assert r["skipped"] == [{"uid": "perf-inconnue", "reason": "unknown take"}]   # golem.fm lit {uid, reason}
+
+
+# ── audit des échanges avec golem.fm (2026-12-24) ────────────────────────────────────────────────
+def test_une_coupure_reseau_n_est_pas_un_succes_et_la_prise_se_retente(rig, monkeypatch):
+    srv = FakeServer()
+    _wire(monkeypatch, srv)
+    real_put = srv.put
+    srv.put = lambda *a, **k: (0, "timed out") if len(srv.puts) >= 1 else real_put(*a, **k)
+    from bridge import golemfm
+    monkeypatch.setattr(golemfm, "put_bytes", srv.put)
+    rep = uploader.upload_take("perf-20260907-120000")
+    assert not rep["ok"] and rep["code"] == "offline" and rep["why"] == "offline"
+    assert srv.completed == []                                           # le sceau n'est pas parti
+    up = json.load(open(os.path.join(rig, "take.json")))["upload"]
+    assert up["state"] == "refused" and up["retry"] is True and up["tries"] == 1
+    assert uploader.due() == []                                          # pas avant son heure
+    _state(rig, {**up, "retry_at": time.time() - 1})
+    assert uploader.due() == ["perf-20260907-120000"]                    # puis retentée toute seule
+    srv.fail_put_after = None
+    monkeypatch.setattr(golemfm, "put_bytes", real_put)
+    assert uploader.upload_take("perf-20260907-120000")["ok"]
+    up = json.load(open(os.path.join(rig, "take.json")))["upload"]
+    assert up["state"] == "done" and up["retry"] is False and up["tries"] == 0
+
+
+def test_un_refus_definitif_attend_un_geste_mais_se_redemande(rig, monkeypatch):
+    srv = FakeServer(open_status=413)
+    _wire(monkeypatch, srv)
+    uploader.upload_take("perf-20260907-120000")
+    _state(rig, {**json.load(open(os.path.join(rig, "take.json")))["upload"], "retry_at": 0})
+    assert uploader.due() == []                                          # quota : jamais tout seul
+    assert uploader.due({"perf-20260907-120000"}, asked=True) == ["perf-20260907-120000"]   # demandé : oui
+
+
+def test_les_codes_de_groupe_se_lisent_dans_le_texte():
+    assert uploader.refusal(403, "Not a member of this space (band_forbidden)") == "forbidden"
+    assert uploader.refusal(404, "This space was deleted (band_gone)") == "space_gone"
+    assert uploader.refusal(422, "tracks.0.idx: less than 32") == "invalid"
+
+
+def test_les_numeros_de_piste_restent_ceux_du_serveur(rig, monkeypatch):
+    """Une montée coupée puis reprise avec la DI : chaque fichier garde l'idx que le serveur lui connaît."""
+    srv = FakeServer(fail_put_after=1)
+    _wire(monkeypatch, srv)
+    uploader.upload_take("perf-20260907-120000")                          # coupée (mix, lane, meta)
+    first = {t["filename"]: t["idx"] for t in srv.recs["perf-20260907-120000"]["tracks"].values()}
+    srv.fail_put_after = None
+    assert uploader.upload_take("perf-20260907-120000", kinds=uploader.ALL_KINDS)["ok"]
+    after = {t["filename"]: t["idx"] for t in srv.recs["perf-20260907-120000"]["tracks"].values()}
+    assert all(after[f] == i for f, i in first.items())                  # rien n'a changé de numéro
+    assert len(set(after.values())) == len(after)                        # les nouveaux en ont un libre
+
+
+def test_trop_de_pistes_est_dit_avant_d_envoyer(rig, monkeypatch):
+    srv = FakeServer()
+    _wire(monkeypatch, srv)
+    monkeypatch.setattr(uploader, "MAX_TRACKS", 2)
+    rep = uploader.upload_take("perf-20260907-120000")
+    assert rep["reason"] == "too_many_tracks" and srv.puts == []
+
+
+def test_un_flac_coupe_n_est_jamais_reutilise(tmp_path, monkeypatch):
+    src = tmp_path / "a.wav"
+    _wav(src)
+    dst = tmp_path / "out" / "a.flac"
+    def boom(cmd, **kw):                                                 # ffmpeg tué au milieu
+        open(cmd[-1], "wb").write(b"fLaC-tronque")
+        return type("R", (), {"returncode": 1, "stderr": "killed"})()
+    monkeypatch.setattr(uploader.subprocess, "run", boom)
+    assert uploader.to_flac(str(src), str(dst)) is False
+    assert not dst.exists() and not (tmp_path / "out" / "a.flac.part").exists()

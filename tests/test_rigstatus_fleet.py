@@ -103,7 +103,7 @@ def test_les_versions_partent_au_demarrage_et_quand_elles_changent(tmp_path, mon
     monkeypatch.setattr(rigstatus, "reaper_version", lambda: "7.86")
     h = rigstatus._versions_hash(v)
     assert rigstatus.light()["versions"] == v                                     # jamais envoyées : elles partent
-    rigstatus._versions_sent["hash"] = h                                          # (ce que fait un push accepté)
+    rigstatus._versions_sent.update(hash=h, at=time.time())                         # (ce que fait un push accepté)
     st = rigstatus.light()
     assert "versions" not in st and st["versions_hash"] == h                      # en cadence : le hash seul
     assert rigstatus.light(with_modes=True)["versions"] == v                      # premier battement du boot

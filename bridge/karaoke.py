@@ -106,9 +106,10 @@ def pos_fields(slug):
     # trame porte donc le slug de la LIGNE, celui que golem.fm connaît (`k-<id>`), comme quand le cache joue
     if golemfm.is_song_key(slug) and not golemfm.golemfm_slug(slug):
         out["slug"] = slug_of(_cur["id"])
-    if _cur["mix"] != _mix_sent["mix"]:
-        _mix_sent["mix"] = _cur["mix"]
-        out["mix"] = _cur["mix"]
+    # LE MIX À CHAQUE TRAME (audit 2026-12-24) : golem.fm garde la DERNIÈRE trame seulement — envoyé une fois, une page
+    # ouverte après ne le voyait jamais. Quelques octets par trame.
+    _mix_sent["mix"] = _cur["mix"]
+    out["mix"] = _cur["mix"]
     return out
 
 

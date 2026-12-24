@@ -45,6 +45,12 @@ log = get("uploader")
 CHUNK = 8 * 1024 * 1024              # le serveur en accepte 32 ; 8 = reprise fine sur un WiFi de salle
 CACHE = os.path.join(C.ROOT, "recordings", ".upload")
 DEFAULT_KINDS = ("mix", "track")     # les lanes TRAITÉES ; la DI est une demande, pas un défaut
+MAX_TRACKS = 32                      # golem.fm refuse un idx >= 32 (band_recordings MAX_TRACKS) : dit AVANT d'envoyer
+# LES REFUS DÉFINITIFS (audit 2026-12-24) : un autre essai ne changerait rien sans un geste de la personne. Tout le reste
+# (hors ligne, 5xx, délai, coupure au milieu d'une tranche ou du sceau) est PASSAGER : la prise est retentée, de plus en
+# plus tard — avant, la moindre coupure WiFi la laissait sur le rack pour toujours, même quand on la redemandait.
+FINAL_REFUSALS = ("quota", "relink", "forbidden", "space_gone", "no_space", "invalid", "too_many_tracks")
+RETRY_S = (300, 900, 3600, 4 * 3600)  # 5 min, 15 min, 1 h, puis toutes les 4 h
 _BAD_NAME = re.compile(r"[^A-Za-z0-9._ -]")
 
 _lock = threading.Lock()             # une seule montée à la fois (le job ET la boucle)
@@ -93,12 +99,19 @@ def to_flac(src, dst):
     (`TimeReference`) qui aligne les lanes entre elles — le perdre, c'est perdre le calage
     multipiste, donc le mini-DAW du web."""
     os.makedirs(os.path.dirname(dst), exist_ok=True)
+    # ATOMIQUE (audit 2026-12-24) : ffmpeg écrivait droit dans `dst`, et prepare() réutilise tout FLAC non vide — une
+    # coupure pendant l'encodage montait un FLAC TRONQUÉ, que golem.fm scellait (son sha est le bon), puis « envoyer et
+    # retirer » effaçait le WAV entier. On encode à côté et on ne pose le fichier qu'une fois fini.
+    part = dst + ".part"
     r = subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", src, "-map_metadata", "0",
-                        "-c:a", "flac", "-compression_level", "8", dst],
+                        "-c:a", "flac", "-compression_level", "8", "-f", "flac", part],
                        capture_output=True, text=True)
-    if r.returncode != 0 or not os.path.isfile(dst) or os.path.getsize(dst) == 0:
+    if r.returncode != 0 or not os.path.isfile(part) or os.path.getsize(part) == 0:
         log.warning(f"flac: {os.path.basename(src)} — {(r.stderr or '').strip()[:160]}")
+        with contextlib.suppress(OSError):
+            os.remove(part)
         return False
+    os.replace(part, dst)
     return True
 
 
@@ -220,6 +233,10 @@ def refusal(st, detail):
     chez eux ; le quota (413) n'est qu'une phrase, reconnue au statut."""
     err = detail.get("error") if isinstance(detail, dict) else None
     text = str(detail or "").lower()
+    # golemfm._req rend le TEXTE de l'erreur (error_text garde le code entre parenthèses) : jamais un dict — le code
+    # se lit dans le texte (audit 2026-12-24 : `band_forbidden`/`band_gone` n'étaient jamais reconnus)
+    if not err:
+        err = next((c for c in ("band_forbidden", "band_gone") if c in text), None)
     if st == 0:
         return "offline"
     if st == 401 or (st == 403 and "scope" in text):
@@ -231,8 +248,24 @@ def refusal(st, detail):
     if st == 413:
         return "quota"
     if st == 422:
-        return "no_space"
+        # « No band tag… not attached » = aucun espace ; tout autre 422 (uid, nom de fichier, sorte, plus de 32 pistes)
+        # est une déclaration que golem.fm refuse — ce n'est pas « aucun espace » (audit 2026-12-24)
+        return "no_space" if "no band tag" in text else "invalid"
     return f"open_{st}"
+
+
+def _fail(name, code, retry_from=None):
+    """Écrit le refus dans le manifeste. Définitif (FINAL_REFUSALS) : la prise attend un geste. Sinon : `retry` et
+    `retry_at` (epoch), de plus en plus tard — due() la reprend à l'heure dite."""
+    up = {"state": "refused", "code": code, "at": _now()}
+    if code in FINAL_REFUSALS:
+        up.update(retry=False, retry_at=None, tries=0)
+    else:
+        from . import takes
+        prev = ((takes._read_json(takes.manifest_path_of(name) or "") or {}).get("upload") or {})
+        tries = int(prev.get("tries") or 0) + 1
+        up.update(retry=True, tries=tries, retry_at=round(time.time() + RETRY_S[min(tries, len(RETRY_S)) - 1]))
+    _set_state(name, up)
 
 
 def upload_take(name, kinds=None):
@@ -261,7 +294,6 @@ def upload_take(name, kinds=None):
         return {"ok": False, "uid": uid, "reason": "nothing_to_upload"}
 
     _set_state(name, {"state": "uploading", "pct": 0, "at": _now()})
-    decl = [{k: t[k] for k in ("idx", "filename", "kind", "sha256", "size_bytes")} for t in tracks]
     # ⚠ UNE SEULE VÉRITÉ DÉCLARÉE (golem.fm, 2026-09-30, prise 175) : golem.fm stocke le `take` de
     # l'ouverture, pas le take.json monté. On envoyait le manifeste LOCAL (fichiers de lane en .wav,
     # « scores/… ») pendant que la piste meta portait les noms montés : la lane arrivait sans aucun
@@ -271,15 +303,35 @@ def upload_take(name, kinds=None):
     if photo:
         with contextlib.suppress(OSError, ValueError):
             take = json.load(open(photo["path"]))
+    # LES NUMÉROS DE PISTE SONT CEUX DU SERVEUR (audit 2026-12-24, comme upload_di) : prepare() numérote dans l'ordre
+    # des fichiers RETENUS — une montée coupée puis reprise avec d'autres sortes (« envoyer et retirer » = tout, DI
+    # compris) donnait le même idx à un autre fichier : golem.fm gardait l'ancien nom sur le nouveau son, ou refusait
+    # en 409. On lit d'abord ce que la prise a déjà, sans rien déclarer, et on garde l'idx de chaque nom.
     st, rec = golemfm._req("/api/ext/recordings", token=token,
-                             body={"uid": uid, "take": take, "band": bid, "tracks": decl})
+                           body={"uid": uid, "take": take, "band": bid, "tracks": []})
+    if st == 200 and isinstance(rec, dict) and rec.get("id"):
+        have = {t.get("filename"): t for t in (rec.get("tracks") or []) if isinstance(t, dict)}
+        nxt = max([int(t.get("idx", -1)) for t in have.values()] + [-1]) + 1
+        for t in tracks:
+            if t["filename"] in have:
+                t["idx"] = int(have[t["filename"]]["idx"])
+            else:
+                t["idx"] = nxt
+                nxt += 1
+        if any(t["idx"] >= MAX_TRACKS for t in tracks):
+            _fail(name, "too_many_tracks")
+            log.warning(f"{uid} : {len(tracks)} pistes — golem.fm en prend {MAX_TRACKS} au plus")
+            return {"ok": False, "uid": uid, "reason": "too_many_tracks", "why": "too_many_tracks"}
+        decl = [{k: t[k] for k in ("idx", "filename", "kind", "sha256", "size_bytes")} for t in tracks]
+        st, rec = golemfm._req("/api/ext/recordings", token=token,
+                               body={"uid": uid, "take": take, "band": bid, "tracks": decl})
     if st == 413:
-        _set_state(name, {"state": "refused", "code": "quota", "at": _now()})
+        _fail(name, "quota")
         log.warning(f"{uid} : refusé — quota du groupe dépassé")
         return {"ok": False, "uid": uid, "reason": "quota", "code": 413, "why": "quota"}
     if st != 200 or not isinstance(rec, dict) or not rec.get("id"):
         why = refusal(st, rec)
-        _set_state(name, {"state": "refused", "code": why, "at": _now()})
+        _fail(name, why)
         log.warning(f"{uid} : ouverture refusée ({st}, {why}) {str(rec)[:160]}")
         return {"ok": False, "uid": uid, "reason": "open_failed", "code": st, "why": why}
 
@@ -289,17 +341,20 @@ def upload_take(name, kinds=None):
     bad = _send_tracks(name, uid, rid, tracks, served, token,
                        lambda pct: _set_state(name, {"state": "uploading", "pct": pct, "rec_id": rid}))
     if bad:
-        _set_state(name, {"state": "refused", "code": f"put_{bad}", "at": _now()})
-        return {"ok": False, "uid": uid, "reason": "put_failed", "code": bad}
+        _fail(name, f"put_{bad}")
+        return {"ok": False, "uid": uid, "reason": "put_failed", "code": bad,
+                **({"why": "offline"} if bad == "offline" else {})}
 
     st, res = golemfm._req(f"/api/ext/recordings/{rid}/complete", token=token, body={})
     if st != 200:
-        _set_state(name, {"state": "refused", "code": f"complete_{st}", "at": _now()})
-        return {"ok": False, "uid": uid, "reason": "complete_failed", "code": st}
+        _fail(name, "offline" if st == 0 else f"complete_{st}")
+        return {"ok": False, "uid": uid, "reason": "complete_failed", "code": st,
+                **({"why": "offline"} if st == 0 else {})}
 
     # CE QUI EST PARTI, fichier par fichier (sha256 déclaré, vérifié par golem.fm au `complete`) : « envoyer puis
     # supprimer » (docs/shared-rack.md §5.4) le relit pour ne supprimer que ce que golem.fm a, sans réencoder
-    _set_state(name, {"state": "done", "at": _now(), "rec_id": rid, "pct": 100, "files": _sent_files(tracks)})
+    _set_state(name, {"state": "done", "at": _now(), "rec_id": rid, "pct": 100, "files": _sent_files(tracks),
+                      "retry": False, "retry_at": None, "tries": 0, "code": None})
     with contextlib.suppress(OSError):                    # le cache a fini son office
         shutil.rmtree(os.path.join(CACHE, uid), ignore_errors=True)
     log.info(f"{uid} monté : {len(tracks)} piste(s), {total // 1048576} Mo, rec {rid}")
@@ -308,7 +363,7 @@ def upload_take(name, kinds=None):
 
 def _send_tracks(name, uid, rid, tracks, served, token, progress):
     """Les tranches de chaque piste, à partir de l'offset que le SERVEUR rend (la reprise n'a pas d'état chez nous).
-    Rend None si tout est passé, sinon le code HTTP du refus."""
+    Rend None si tout est passé, sinon le code HTTP du refus (« offline » pour une coupure réseau)."""
     from . import golemfm
     total = sum(t["size_bytes"] for t in tracks) or 1
     sent = sum(min(served.get(t["idx"], {}).get("received", 0), t["size_bytes"]) for t in tracks)
@@ -332,7 +387,9 @@ def _send_tracks(name, uid, rid, tracks, served, token, progress):
                     continue
                 if st != 200:
                     log.warning(f"{uid} piste {t['idx']} : {st} {str(res)[:120]}")
-                    return st or 0
+                    # ⚠ jamais 0 : l'appelant teste `if bad:` — une coupure réseau (st 0) passait pour un succès, et le
+                    # sceau partait sur une piste incomplète (audit 2026-12-24)
+                    return st or "offline"
                 off += len(buf)
                 sent += len(buf)
                 progress(round(100 * sent / total))
@@ -556,16 +613,22 @@ def can_run():
     return True, None
 
 
-def due(uids=None):
-    """Les prises à monter, plus récentes d'abord : taguées, pas encore montées, et jamais
-    celles qu'un refus a marquées — un quota dépassé ne se retente pas en boucle."""
+def due(uids=None, asked=False):
+    """Les prises à monter, plus récentes d'abord : taguées, pas encore montées. Un refus DÉFINITIF (quota, espace
+    supprimé…) ne se retente pas en boucle ; un échec PASSAGER se retente à son `retry_at` (_fail). `asked` : des uids
+    demandés par leur nom (job take-upload, bouton) — un refus se retente alors tout de suite, quel qu'il soit."""
     from . import takes
     out = []
+    now = time.time()
     for r in takes.index():
         if uids is not None and r["uid"] not in uids:
             continue
-        if not r.get("band") or r["upload"].get("state") in ("done", "refused", "cut", "dropped"):
+        up = r["upload"]
+        if not r.get("band") or up.get("state") in ("done", "cut", "dropped"):
             continue                       # `cut` : ce sont ses MORCEAUX qui montent, pas elle
+        if up.get("state") == "refused" and not asked:
+            if not up.get("retry") or now < float(up.get("retry_at") or 0):
+                continue
         # un RIFF attend sa fenêtre de drop (docs/compo.md §11) ; `dropped` ne monte jamais
         if r["upload"].get("state") == "held" and time.time() < float(r["upload"].get("until") or 0):
             continue
@@ -574,7 +637,7 @@ def due(uids=None):
     return out
 
 
-def tick(uids=None, kinds=None):
+def tick(uids=None, kinds=None, asked=False):
     """UNE passe : monte les prises dues, une par une, en s'arrêtant dès qu'on rejoue."""
     if not _lock.acquire(blocking=False):
         return {"ok": False, "reason": "busy"}
@@ -585,7 +648,7 @@ def tick(uids=None, kinds=None):
             return {"ok": False, "reason": why}
         by_uid = {takes.uid_of(e["name"]): e["name"] for e in takes._entries()}
         done = []
-        for uid in due(uids):
+        for uid in due(uids, asked=asked):
             ok, why = can_run()
             if not ok:
                 log.info(f"monteur suspendu ({why}) — {len(done)} prise(s) montée(s)")
@@ -621,13 +684,25 @@ def queue(uids=None, kinds=None):
     est asynchrone — l'ack dit `queued`, la progression passe par le heartbeat."""
     from . import takes
     by_uid = {takes.uid_of(e["name"]): e["name"] for e in takes._entries()}
-    picked = due(set(uids) if uids else None)
+    picked = due(set(uids) if uids else None, asked=bool(uids))
     for uid in picked:
         _set_state(by_uid[uid], {"state": "queued", "at": _now()})
     # des uids DEMANDÉS dont aucun n'est dû = rien à monter — jamais « tout ce qui est dû » (2026-10-29)
-    threading.Thread(target=lambda: tick(set(picked) if uids else None, kinds),
+    threading.Thread(target=lambda: tick(set(picked) if uids else None, kinds, asked=bool(uids)),
                      daemon=True).start()
-    return {"queued": picked, "skipped": sorted(set(uids or []) - set(picked))}
+    # CHAQUE PRISE SAUTÉE AVEC SA RAISON (audit 2026-12-24) : golem.fm lit des {uid, reason} (comme take-tag) — des uid
+    # nus donnaient « skipped — » sans rien après
+    rows = {r["uid"]: r for r in takes.index()}
+    skipped = []
+    for u in sorted(set(uids or []) - set(picked)):
+        r = rows.get(u)
+        st_ = ((r or {}).get("upload") or {}).get("state")
+        reason = ("unknown take" if r is None else "no golem.fm space" if not r.get("band")
+                  else "already uploaded" if st_ == "done" else "cut into pieces" if st_ == "cut"
+                  else "dropped" if st_ == "dropped" else "waiting for its drop window" if st_ == "held"
+                  else st_ or "not due")
+        skipped.append({"uid": u, "reason": reason})
+    return {"queued": picked, "skipped": skipped}
 
 
 def start_worker(period=300):

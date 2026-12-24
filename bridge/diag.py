@@ -1281,9 +1281,17 @@ def flush_pending(timeout=SEND_TIMEOUT_S):
         for r in list(index()):
             if r.get("sent_at"):
                 continue
-            ok, _ = send(r["report_id"], timeout=timeout)
+            ok, err = send(r["report_id"], timeout=timeout)
             if not ok:
-                break                     # golem.fm injoignable : inutile d'insister sur les suivants
+                # UN PAQUET REFUSÉ NE BLOQUE PLUS LA FILE (audit 2026-12-24) : un 400/413/422 sur l'un gardait tous les
+                # suivants en attente pour toujours. On n'arrête que quand golem.fm est injoignable ou nous refuse
+                # (hors ligne, 5xx, jeton, trop de requêtes) ; un paquet refusé pour LUI-MÊME est sauté, re-tenté au
+                # prochain passage.
+                m = re.match(r"HTTP (\d+)", str(err or ""))
+                code = int(m.group(1)) if m else 0
+                if code == 0 or code >= 500 or code in (401, 403, 408, 429):
+                    break
+                continue
             n += 1
         return n
     finally:

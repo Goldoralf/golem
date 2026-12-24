@@ -233,7 +233,7 @@ def test_le_ws_route_les_commandes_et_marque_la_trame(kar, monkeypatch):
     monkeypatch.setattr(state, "backing", {"slug": "k-k1", "playing": True, "pos": 12.5, "t": None})
     f1, f2 = F._frame(1), F._frame(2)
     assert f1["src"] == "karaoke" and f1["id"] == "k1" and f1["mix"] == {"vocals": "off", "muted": []}
-    assert "mix" not in f2                                          # le mix ne se répète pas
+    assert f2["mix"] == f1["mix"]                                   # à chaque trame : golem.fm ne garde que la dernière
 
 
 def test_le_preset_volatil_est_servi_sous_son_id_reserve(kar):

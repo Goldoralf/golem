@@ -48,19 +48,36 @@ def _mem_path():
     return os.path.join(C.SONGS_DIR, ".inventory.json")
 
 
+def _dest():
+    """LA DESTINATION (serveur + compte, tones_sync._dest_key) : la mémoire {id: etag} ne vaut que pour elle."""
+    try:
+        from .tones_sync import _dest_key
+        return _dest_key()
+    except Exception:
+        return None
+
+
 def _mem():
+    """{id: etag} de ce que golem.fm a de NOUS. ⚠ PAR DESTINATION (audit 2026-12-24) : la mémoire était globale à la
+    machine — appairé à un autre compte, ou passé du serveur de dev à la prod, le rack n'envoyait qu'un PATCH des
+    changements, et le nouveau serveur ne recevait jamais les cartes inchangées. Une autre destination = mémoire vide =
+    un instantané complet (PUT). Un fichier d'avant (plat, sans `dest`) est pris pour la destination courante."""
     try:
         with open(_mem_path(), encoding="utf-8") as f:
             d = json.load(f)
-        return d if isinstance(d, dict) else {}
     except (OSError, ValueError):
         return {}
+    if not isinstance(d, dict):
+        return {}
+    if isinstance(d.get("cards"), dict) and "dest" in d:
+        return d["cards"] if d["dest"] == _dest() else {}
+    return d
 
 
 def _set_mem(d):
     from .store import _write_json_atomic
     os.makedirs(C.SONGS_DIR, exist_ok=True)
-    _write_json_atomic(_mem_path(), d)
+    _write_json_atomic(_mem_path(), {"dest": _dest(), "cards": d})
 
 
 # ── les cartes ────────────────────────────────────────────────────────────────────────────────────

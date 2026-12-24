@@ -694,6 +694,19 @@ def light(with_modes=False):
         log.warning(f"separation_job absent du push : {e}")
     # CE QUE golem.fm DOIT SAVOIR D'UN GOLEM (audit 2026-12-24) : santé, moteur, décrochages, chaleur, énergie — en
     # cadence ; chacun jamais fatal
+    # L'ESPACE COURANT (contrat golem.fm 2026-09-29, jamais envoyé jusqu'ici — audit 2026-12-24) : le public_id du
+    # groupe dans lequel le golem joue, `null` = « aucun » choisi ; clé ABSENTE quand le roster n'a pas d'id de golem.fm
+    # (groupe local pas encore synchronisé) — golem.fm dit alors qu'il ne sait pas, plutôt qu'un faux « aucun »
+    try:
+        from . import rack_spaces, roster
+        doc = roster.read() or {}
+        cur = rack_spaces.current_space(doc)
+        if "band" in doc and doc["band"] is None:           # roster.set_current(None) : « Aucun », un vrai choix
+            st["space"] = None
+        elif isinstance(cur, str) and cur.startswith("b_"):
+            st["space"] = cur
+    except Exception as e:
+        log.warning(f"space absent du push : {e}")
     for key, fn in (("health_state", health_state_doc), ("engine_state", engine_state_doc), ("xruns", xruns_doc),
                     ("thermal", thermal_doc), ("power", power_doc)):
         try:
@@ -706,7 +719,9 @@ def light(with_modes=False):
         v = versions_doc()
         h = _versions_hash(v)
         st["versions_hash"] = h
-        if with_modes or h != _versions_sent["hash"]:
+        # et UNE FOIS PAR JOUR (audit 2026-12-24) : un serveur qui a répondu 200 sans les garder (golem.fm d'avant ce
+        # champ) les aurait sinon attendues jusqu'au prochain démarrage du golem
+        if with_modes or h != _versions_sent["hash"] or time.time() - _versions_sent.get("at", 0) > 86400:
             st["versions"] = v
     except Exception as e:
         log.warning(f"versions absentes du push : {e}")
@@ -981,7 +996,7 @@ def push(payload=None, with_modes=False):
         try:
             sent = _json.loads(req.data)
             if sent.get("versions"):
-                _versions_sent["hash"] = sent.get("versions_hash")
+                _versions_sent.update(hash=sent.get("versions_hash"), at=time.time())
         except Exception:
             pass
     # la réponse porte le numéro à vie (`{"ok": true, "serial": {...}|null}`) : gardé une fois, jamais réécrit

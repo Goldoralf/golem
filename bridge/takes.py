@@ -239,7 +239,9 @@ def _row(e):
         **({"parent": man["parent"], "offset_sec": man.get("offset_sec")}
            if man.get("parent") else {}),
         "upload": {"state": up.get("state") or "pending",
-                   **{k: up[k] for k in ("code", "at", "rec_id", "pct", "until", "since") if k in up}},
+                   # retry / retry_at / tries (audit 2026-12-24) : un refus PASSAGER se retente seul — golem.fm le voit
+                   **{k: up[k] for k in ("code", "at", "rec_id", "pct", "until", "since", "retry", "retry_at", "tries")
+                      if k in up}},
     }
     return row
 

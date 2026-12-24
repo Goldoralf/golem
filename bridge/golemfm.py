@@ -1641,7 +1641,12 @@ def push_setlist(sid, delay=5.0):
         if st == 0 and "timed out" in str(r):          # UN retry après un timeout (redémarrage du serveur
             log.info(f"push setlist « {sid} » : timeout, un second essai")   # dev, 2026-09-17) — jamais plus :
             st, r = _req("/api/ext/golem/setlists", body={"setlist": doc}, token=token)   # le prochain geste repoussera
-        if st == 200:
+        # « 200 mais pas appliquée » (audit 2026-12-24) : golem.fm répond {applied: false, why} pour une liste qu'il ne
+        # prend pas (sans espace sur un golem perso, rev dépassée, liste d'usine…) — elle passait pour poussée et ses
+        # consignes étaient effacées. Elle reste à pousser, consignes comprises.
+        if st == 200 and isinstance(r, dict) and r.get("applied") is False:
+            log.warning(f"push setlist « {sid} » : golem.fm ne l'a pas prise — {str(r.get('why') or '?')[:160]}")
+        elif st == 200:
             if sent_scopes:
                 # consignes consommées : on efface CHAMP par CHAMP (une écriture survenue pendant le
                 # push garde la sienne — sinon elle partirait avec le bébé)

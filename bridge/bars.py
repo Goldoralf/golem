@@ -255,6 +255,10 @@ def fetch(slug):
         return {"ok": False, "error": "not paired"}
     st, data = golemfm._req(f"/api/ext/songs/{slug}/bars", token=token, timeout=20)
     p = path(slug)
+    # 404 « pas de carte » seulement quand golem.fm le DIT (`no_bar_map`) : un morceau qui n'est plus partagé répond 404
+    # aussi, et sa carte locale partait avec (audit 2026-12-24)
+    if st == 404 and "no_bar_map" not in str(data):
+        return {"ok": False, "error": "song not visible on golem.fm (404)"}
     if st == 404:
         if os.path.exists(p):
             os.remove(p)

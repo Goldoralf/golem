@@ -600,6 +600,13 @@ def _worker():
                 log.warning(f"pack {p['uid']} sauté (serveur sans ce kind)")
                 _ST.update(done=i + 1)
                 continue
+            if st in (400, 422):
+                # UN PACK REFUSÉ NE BLOQUE PLUS TOUT (audit 2026-12-24) : un uid ou un document que golem.fm juge invalide
+                # arrêtait la synchro entière (packs suivants, blobs, rig-manifest, patches, presets) à chaque passage.
+                # Sauté sans être marqué poussé : re-tenté au prochain sync, et dit.
+                log.warning(f"pack {p['uid']} refusé par golem.fm ({st}) : {str(data)[:160]}")
+                _ST.update(done=i + 1)
+                continue
             if st != 200:
                 raise RuntimeError(f"pack {p['uid']}: {st or 'unreachable'} {data}")
             pushed[p["uid"]] = _doc_hash(p)
@@ -900,7 +907,8 @@ def publish_preset(pid):
         for sha in [s for s in (manifest.get("missing_blobs") or []) if s in maes and s in dep_blobs]:
             path = dep_blobs[sha]
             st, data = _req("POST", "/api/ext/tones/assets?sha256=%s&filename=%s"
-                            % (sha, urllib.parse.quote(os.path.basename(path))), raw_file=path)
+                            % (sha, urllib.parse.quote(os.path.basename(path))), raw_file=path,
+                            timeout=300)          # comme la synchro : 15 s ne suffisent pas à une IR sur un WiFi lent
             if st != 200:
                 return {"ok": False, "error": "asset upload %s: %s" % (sha[:12], st or "unreachable"),
                         "detail": data}

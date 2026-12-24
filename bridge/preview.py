@@ -813,7 +813,7 @@ def push_clip(pid, scene, rel):
     tones_sync._save_state(state)
     st, _ = tones_sync._req(
         "POST", "/api/ext/tones/assets?sha256=%s&filename=%s"
-        % (sha, urllib.parse.quote(f"{store._safe_id(pid)}-{scene}.opus")), raw_file=path)
+        % (sha, urllib.parse.quote(f"{store._safe_id(pid)}-{scene}.opus")), raw_file=path, timeout=300)
     if st != 200:
         return None
     return {"sha256": sha, "duration": _clip_duration(path)}
@@ -826,7 +826,8 @@ def push_file(path, filename):
     if not os.path.isfile(path):
         return None
     sha = hashlib.sha256(open(path, "rb").read()).hexdigest()
-    st, _ = tones_sync._req("POST", "/api/ext/tones/assets?sha256=%s&filename=%s" % (sha, urllib.parse.quote(filename)), raw_file=path)
+    st, _ = tones_sync._req("POST", "/api/ext/tones/assets?sha256=%s&filename=%s" % (sha, urllib.parse.quote(filename)), raw_file=path,
+                            timeout=300)          # une DI de quelques Mo : 15 s ne tiennent pas sur un WiFi de salle
     if st != 200:
         return None
     return {"sha256": sha, "duration": _clip_duration(path)}

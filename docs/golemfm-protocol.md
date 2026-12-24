@@ -105,7 +105,8 @@ Every field (any probe that fails is simply absent — the push still leaves):
 | `thermal` | (2026-12-24) CPU thermal throttling from the kernel counters (Linux, Intel): `{core_events, package_events, new}`, `new` = events since the previous heartbeat (`null` on the first). `null` when the machine does not say (AMD, Windows, macOS) |
 | `power` | (2026-12-24) the power profile: `{governor, performance, wanted, reason, on_battery, platform_profile, plan}`. `performance` = the CPU is in its performance governor/plan; `wanted` = golem wants it (a mode or the automatic setting); `platform_profile` = Linux ACPI (`quiet`, `balanced`, `performance`…); `plan` = the active Windows power plan name. A CPU saving power has been a real cause of dropouts |
 | `versions_hash` | (2026-12-24) short hash of `versions`, in **every** heartbeat |
-| `versions` | (2026-12-24) **only in the first heartbeat after boot and when `versions_hash` changes** (resent until a push is accepted): `{os, kernel, arch, cpu_model, golem, components[{id, installed, version}]}` — `components` from the public manifest (golem-engine, golem-fx, nam-lv2, x42…). Keep the last one you received per rack |
+| `space` | (2026-12-24) the space the golem plays in: the band `public_id` (`b_…`); `null` = the person chose "None"; **absent** when the current space has no golem.fm id yet (a local band not synced) — then golem.fm does not know |
+| `versions` | (2026-12-24) **only in the first heartbeat after boot, when `versions_hash` changes, and once a day** (resent until a push is accepted): `{os, kernel, arch, cpu_model, golem, components[{id, installed, version}]}` — `components` from the public manifest (golem-engine, golem-fx, nam-lv2, x42…). Keep the last one you received per rack |
 | `caps` | `{os, engine, engine_version, inventory, inventory_at, unavailable[], quarantine[], nam_unreadable, compo_bed, jobs[], separation?}` (`blockstatus.caps`) `jobs` (2026-11-18): the jobs and recent job fields this rack understands (`patch-preview-scene`, `patch-preview-max-s`, `patch-preview-midi`, `patch-preview-di`, `kit-pad-set`, `groove-install-meta`, `groove-pack-meta`, `groove-render`, `kit-available`); a rack without the list is an older one — send it the earlier form. Entries are added, never removed |
 
 **Response fields the rack reads** (`rigstatus.push`): `serial` → `serial.record` (written once to
@@ -246,7 +247,7 @@ any network or disk write.
 | `upload-di` | rig | `uid`, `band?` | uploads the DI tracks of ONE take, even one already uploaded: reopens it with no track to read what it has, then declares only the DI files under free `idx` (a DI already declared keeps its idx and resumes), sends them, seals. State in the take manifest `upload_di {state, pct, code?}`; never while playing | `queued[uid]` (error if the take is unknown) | `_upload_di` → `uploader.queue_di` / `upload_di` |
 | `take-di-clip` | sync | `uid`, `input`, `from_s`, `to_s` | (2026-11-18, "Use as DI") 3 to 30 s of the **dry track** of a take (`recordings/<uid>/DI-Sandbox-Input-<n>.wav`, present only when the take was recorded in "Tracks + DI") become a DI of the user: mono 48 kHz 24-bit WAV, level untouched, uploaded to `/api/ext/tones/assets` as `di-<uid>-in<n>.wav`, then removed; the take is not touched. Ack `{clip:{sha256, duration}, peak_db, uid, input}`. Refused with a sentence: take not on this golem, no dry track for that input, excerpt outside the take or outside 3–30 s. Announced as `take-di-clip` in `caps.jobs`. **Never run from a real job yet** |
 | `di-record` | rig | `in_key` or `person`, `max_s` (3–30), `count_in?: 0` | (2026-11-18, "Record your own DI") the rack records `max_s` seconds of the **dry** signal of one input — a real, short take (`bridge/di_record.py`): "Tracks + DI" is **forced for this take** whatever the recorder's setting, only that input is taken, the screen shows a take recording, and the recorder's setting is put back. The WAV (mono 48 kHz 24-bit, level untouched) is uploaded to `/api/ext/tones/assets`, then **the take is removed from the rack**. `person` takes the first audio input of that person in the preset that plays. Ack `{clip:{sha256, duration}, peak_db, input, person?}`. Refused with a sentence: Gig/locked mode, a take recording, a backing or an arrangement playing, a rig loading, a render running, no room on the disk, unknown input, a count-in asked (not in this version). Needs the Golem Engine of 2026-11-18 or later to record an input no lane of the rig plays. Announced as `di-record` in `caps.jobs` |
-| `take-upload` | sync | `takes?[uid]` (absent = all tagged), `kinds?` | queues uploads (§4 recordings); progress in `pending_takes[].upload` | `queued[], skipped[]` | `_take_upload` |
+| `take-upload` | sync | `takes?[uid]` (absent = all tagged), `kinds?` | queues uploads (§4 recordings); progress in `pending_takes[].upload` | `queued[], skipped[{uid, reason}]` (since 2026-12-24; before: bare uids) | `_take_upload` |
 | `take-cut` | sync | `takes?[uid]` | queues cut + upload of long takes | `queued[], …` | `_take_cut` |
 | `take-recut` | sync | `parent`, `bounds[{offset_sec, duration_sec}]` | re-cuts a take from its kept source | `ok, uids[], removed[], skipped[]` | `_take_recut` |
 | `take-source-release` | sync | `takes[uid]` | deletes the full source of already-cut takes | `released[], skipped[], freed_bytes` | `_take_source_release` |
@@ -510,7 +511,7 @@ setting: those go through jobs (§3).
     `started_at`, `duration_sec`, `size_bytes`, `tracks`, `mode`, `band` (id), `band_name` (display
     only), `session`, `preset_name`, `title`, `machine_mode`, `kind` (derived from `machine_mode` for takes
     older than the field), `cut_pending`, `songs_detected`, `parent`/`offset_sec` for a cut piece, and
-    `upload {state, code?, at?, rec_id?, pct?, until?, since?}` with `state` ∈ `pending` · `queued` · `uploading`
+    `upload {state, code?, at?, rec_id?, pct?, until?, since?, retry?, retry_at?, tries?}` with `state` ∈ `pending` · `queued` · `uploading`
     · `done` · `refused` · `cut` · `held`/`dropped` (Riff; a `transcribing` written before 2026-11-26 uploads at once).
   - **`take-tag`** skips per take with a stable reason: `unknown_take`, `band_unknown_on_rack` (+ `band`),
     `malformed`. The rack never creates a space: a band id must be in its cached roster
@@ -521,11 +522,19 @@ setting: those go through jobs (§3).
     capo and guitar of each guitar or bass input ([`transcription.md`](transcription.md) §4); the job's `kinds` adds `di` / `midi`. A track's kind
     comes from its file name (`uploader.kind_of`); names are cleaned to `[A-Za-z0-9._ -]` (original kept as
     `orig`). A Riff uploads only its author's lanes and score. Steps: `POST /api/ext/recordings {uid, take,
-    band, tracks[{idx, filename, kind, sha256, size_bytes}]}` (`take` = the same frozen copy), then
+    band, tracks[{idx, filename, kind, sha256, size_bytes}]}` (`take` = the same frozen copy) — since 2026-12-24
+    preceded by the same POST with `tracks: []`, and every file keeps the `idx` the server already has for its
+    filename (new files take free ones), so a resumed upload with other kinds never renumbers a track; more than 32
+    tracks is refused before sending (`too_many_tracks`) — then
     8 MiB chunks from the server's `received` offset (`409 expected offset N` = resume at N), then
     `complete`. Resuming keeps no state on the rack. A refusal is written as `upload.state: refused` with a
-    `code` (`quota` for 413, `relink`, `forbidden`, `space_gone`, `no_space`, `offline`, `open_<status>`,
-    `uploader.refusal`) and is **never retried automatically** (`uploader.due` skips it); `band` is never touched.
+    `code` (`uploader.refusal`). **Final** codes wait for a person (`retry: false`): `quota` (413), `relink`,
+    `forbidden` (`band_forbidden`), `space_gone` (`band_gone`), `no_space` (untagged), `invalid` (422),
+    `too_many_tracks`. **Every other code is temporary** (since 2026-12-24; before, any failure was final): `offline`,
+    `put_<status>`, `complete_<status>`, `open_<status>` set `retry: true`, `tries` and `retry_at` (epoch), and
+    `uploader.due` takes the take again at 5 min, 15 min, 1 h, then every 4 h. A `take-upload` naming a take retries
+    it at once whatever its code. A network cut during a chunk is `offline`, never a success. `band` is never touched.
+    FLAC files are encoded to `.part` and renamed, so a cut during encoding never uploads a truncated file.
   - **Cut** (`takecut`, in the uploader loop, so never during a REC or in Gig): boundaries come from
     `marks[]` preset recalls, never from audio; a segment shorter than 20 s is absorbed by its neighbour;
     a segment whose Mix lane is at or below −80 dBFS is not kept (`cut.skipped`). Each piece is a take of
@@ -574,3 +583,20 @@ Legacy values still accepted:
   (`kit`, `loop`, `sample`, `groove` — skipped, retried next sync) keeps working.
 - `serial` absent from an answer = nothing recorded; `null` = no number yet.
 - Root `band` / `people` in `/api/ext/band` (pre-multi-space servers) are ignored on purpose.
+- **Rack behaviour fixed by the 2026-12-24 exchange audit** (each side read against the other, maestrium HEAD 2f810698):
+  - `by_owner` is an envelope key: `mode-set` and `recorder-set` refused every job before.
+  - `upload-di` takes the band from the envelope `space` (a `public_id`), then the take's tag; a `band` that is not a
+    `b_…` id (a slug) is ignored.
+  - `GET /api/ext/tones/assets/{sha}`: the received file is checked against its sha256 (refused if it differs), and
+    a file already on disk is skipped only if its own sha256 is the wanted one.
+  - `POST /api/ext/golem/setlists` answered `200 {applied: false, why}`: the list stays to push and its `scopes` are
+    kept (before: logged as pushed, scopes deleted).
+  - A tone pack refused with 400/422 is skipped (retried next sync) instead of stopping the whole sync.
+  - Diagnostic queue: a report refused for itself (4xx other than 401/403/408/429) no longer blocks the next ones.
+  - `/api/ext/songs/{slug}/bars` 404: the local map is removed only when the body says `no_bar_map`.
+  - Karaoke frames on the live link carry `mix` in every frame (golem.fm keeps the last frame only).
+  - Presence carries only private IPv4 (10/8, 172.16/12, 192.168/16, 100.64/10) and a valid `.local` name, which is
+    what golem.fm accepts; with none, nothing is sent.
+  - The inventory memory (`songs/.inventory.json`) belongs to one destination (server + account,
+    `tones_sync._dest_key`): another destination gets a full snapshot (`PUT`).
+  - Asset uploads for a preset publish, a preview clip or a DI wait 300 s like the sync (15 s before).

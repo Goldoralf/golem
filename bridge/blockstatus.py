@@ -242,6 +242,13 @@ def unavailable_types():
 JOB_CAPS = ("patch-preview-scene", "patch-preview-max-s", "patch-preview-midi", "patch-preview-di", "kit-pad-set",
             "groove-install-meta", "groove-pack-meta", "groove-render", "kit-available", "take-di-clip", "di-record", "factory-reset",
             "song-load")
+# LES JOBS QUI NE FONT RIEN SANS ffmpeg (audit 2026-12-25 : Windows et macOS n'ont aucun installateur qui le pose) et
+# que golem.fm n'envoie QU'À un rack qui les annonce : retirés de `jobs` tant que ffmpeg manque, sinon golem.fm les
+# envoie, le rack enregistre ou rend pendant des minutes, puis échoue à l'encodage. Les champs `patch-preview-*` restent :
+# les retirer ferait passer golem.fm à la forme d'avant de patch-preview, qui rend tout autant — c'est `caps.ffmpeg`
+# qu'il lit pour ne plus envoyer patch-preview / generate-preview. take-upload n'est jamais retiré : la prise attend
+# sur le rack (échec passager, uploader._fail « no_ffmpeg ») et reste visible.
+FFMPEG_JOBS = ("groove-render", "take-di-clip", "di-record")
 
 
 def caps():
@@ -257,6 +264,7 @@ def caps():
         from . import engine
         eng = engine.get()
         eid, ver = eng.id, eng.version()
+    ff = C.has_ffmpeg()
     out = {"os": platform.system().lower(), "engine": eid, "engine_version": ver,
            "inventory": inv is not None, "inventory_at": at,
            "unavailable": unavailable_types(), "quarantine": sorted(rig.quarantined_types()),
@@ -266,11 +274,13 @@ def caps():
            # CE QUE CE RACK COMPREND des jobs et de leurs champs récents (2026-11-18, demandé par golem.fm) : sans cette
            # liste, golem.fm ne sait pas si un champ nouveau sera lu ou ignoré — un rack plus ancien n'en a pas, et
            # golem.fm ne lui envoie alors que la forme d'avant. On y AJOUTE, on n'en retire jamais.
-           "jobs": list(JOB_CAPS)}
+           "jobs": [j for j in JOB_CAPS if ff or j not in FFMPEG_JOBS],
+           # ffmpeg présent ? (audit 2026-12-25) — sans lui : ni démo, ni rendu, ni séparation, ni montée de prise
+           "ffmpeg": ff}
     # docs/separation.md §10 : {stems, rtf} du moteur actif testé — jamais son nom ; pas de moteur → pas de clé
     with contextlib.suppress(Exception):
         from . import separation
-        sep = separation.caps()
+        sep = separation.caps() if ff else None          # sans ffmpeg, aucun moteur ne lit ni n'écrit l'audio
         if sep:
             out["separation"] = sep
     return out

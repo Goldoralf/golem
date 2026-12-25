@@ -222,9 +222,9 @@ def _work(req):
         idx, d = _device(sd, req["dev"])
     except LookupError as e:
         return {"fatal": str(e)}
+    if req["op"] == "channels":                    # le vrai nombre (desktop_audio._open_all_channels), pas MAX_CH
+        return {"inputs": int(d["max_input_channels"]), "outputs": int(d["max_output_channels"])}
     nin_dev, nout_dev = min(MAX_CH, int(d["max_input_channels"])), min(MAX_CH, int(d["max_output_channels"]))
-    if req["op"] == "channels":
-        return {"inputs": nin_dev, "outputs": nout_dev}
     out_ch = int(req["out"])
     if out_ch > nout_dev:
         return {"error": f"the card has {nout_dev} outputs"}

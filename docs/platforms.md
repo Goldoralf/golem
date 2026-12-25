@@ -22,7 +22,7 @@ Windows, `~/Library/Application Support/REAPER` on macOS (`GOLEM_REAPER_RESOURCE
 
 | | Linux | Windows | macOS |
 |---|---|---|---|
-| Target | x86-64, apt: Ubuntu 24.04 (reference) and 26.04, Debian 13, Linux Mint 22 | Windows 10 (build ≥ 19041) / 11 x64 | Apple Silicon (arm64) |
+| Target | x86-64, apt, Python ≥ 3.12, glibc ≥ 2.38: Ubuntu 24.04 (reference) and 26.04, Debian 13, Linux Mint 22 (installed end to end in containers 2026-12-25; Debian 12 refused at the checks) | Windows 10 (build ≥ 19041) / 11 x64 | Apple Silicon (arm64) |
 | Audio API | PipeWire / JACK / ALSA | ASIO (the card's **native** driver) | Core Audio |
 | Plugin formats the core uses | LV2 (NAM LV2, x42 convolver — both compiled by the rack) | VST3 (official NAM `NeuralAmpModeler` 0.7.13, or the golem build 0.8.2) | VST3 (same) |
 | REAPER hidden | Virtual X display (Xvfb, `provision/start.sh`) | Win32 window hiding (`provision/desktop_window.py`) | `open -j` + System Events |
@@ -122,7 +122,9 @@ the buffer (Volt at 128: 194 / 198 samples): converters and the driver's USB saf
 | MIDI foot controller and keyboards | ✅ | ✅ (hot-plug → `midi_reinit`) | ⚠ no real device seen |
 | NAM / IR core | ✅ (plugins compiled by the rack) | ✅ parity measured | ⚠ CI render only |
 | sfizz · Vital · AVL Drumkits | ✅ | ✅ installed (sfizz, AVL, Vitalium); see §5 for the catalog | ⚠ installer untested; Vitalium needs Rosetta |
-| guitarix / Calf blocks, Freeze | ✅ | ❌ (§5) | ❌ (§5) |
+| guitarix / Calf blocks | ✅ | ✅ through golem-fx or the golem JSFX clones (§5) | ✅ same, never loaded on a Mac |
+| Organ (setBfree) | ✅ | ❌ | ❌ |
+| E-piano (Dexed) | ✅ | ⚠ installed, never tried under REAPER | ❌ not installed |
 | Looper, backing, stem separation | ✅ | ⚠ not in a full test pass | ⚠ never run |
 | Golem Engine (Ardour-based, [`ardour-plan.md`](ardour-plan.md)) | ✅ | ✅ | ❌ not ported (decision 2026-11-29): never offered, never started |
 | System ▸ CPU cores page (`bridge/cpu_cores.py`) | ✅ | coded 2026-11-19 | ❌ "cannot measure the cores on this system yet" |
@@ -141,16 +143,31 @@ the buffer (Volt at 128: 194 / 198 samples): converters and the driver's USB saf
 
 ## 4. Known limits
 
-- **REAPER licence path on Windows/macOS.** The licence entry writes to `~/.config/REAPER`
-  whatever the OS ([`audio-engine-choice.md`](audio-engine-choice.md) §4); install the licence from
-  REAPER itself on Windows and macOS.
+- **REAPER licence path.** The licence entry writes into the REAPER resource folder of the OS
+  (`reaper_license.path(C.reaper_resource_dir())`: `%APPDATA%\REAPER` on Windows,
+  `~/Library/Application Support/REAPER` on macOS), the same function the installer uses.
 - **REAPER's first start on Windows.** `setup` writes `verchk=0` so the "New Version Notification"
   modal does not block `__startup.lua`. The evaluation window of an unlicensed REAPER comes back at
   every start; it does not block golem.
 - **Windows firewall.** REAPER opens its OSC port on all interfaces; the installer blocks inbound
   traffic to `reaper.exe` so nobody on the network can drive REAPER ([`network.md`](network.md) §4).
-- **Windows not done:** golem update from the installer; ffmpeg (preview encoding) is not installed. The uninstaller
-  is coded for Windows but not yet run on the Windows VM ([`uninstall.md`](uninstall.md)).
+- **ffmpeg is not installed on Windows or macOS** (audit 2026-12-25). It is not only preview encoding: take uploads
+  (FLAC), the cut of long takes, auditions and demo renders, groove and kit previews, DI clips, re-amp, the listen
+  mix, stem separation and the Golem Engine's takes and backing decode all need it. Without it each of these stops
+  with "ffmpeg is not installed" (a take stays `refused` / `no_ffmpeg` and is retried), and the heartbeat says
+  `caps.ffmpeg: false` and drops the jobs that need it. golem looks in `GOLEM_FFMPEG_DIR`, `native/ffmpeg/bin/`, the
+  PATH, then the usual install folders (`config.ffmpeg()`). **Decision pending:** ship a pinned static build from the
+  installers.
+- **Windows not done:** golem update from the installer. The uninstaller is coded for Windows but not yet run on the
+  Windows VM ([`uninstall.md`](uninstall.md)).
+- **Windows / macOS DIN ports** (2026-12-25): with no port chosen in Soundcard ▸ MIDI IN / OUT, golem uses the active
+  card's DIN port when the card has exactly one (`desktop_midi.card_default`); a choice made on screen always wins.
+- **Windows ASIO channels** (2026-12-25): the first setup and every switch to another driver open **all** the
+  driver's inputs and outputs (`desktop_audio._open_all_channels`, read with REAPER closed); before, only 1-2 were
+  opened. Switching back to the same driver keeps the range set by hand.
+- **Not on Windows / macOS:** the bridge restart button (restart the launcher), Lock down, the stall bench before a new
+  plugin plays, the NAM played-level correction (all amps to −18 LUFS — levels differ from Linux), the `golem doctor`
+  wrapper (run `python tools/doctor.py`). Windows has no mDNS `.local` name; macOS has no automatic access point.
 - **macOS needs permissions** that have never been seen in practice: Automation / System Events
   (hide REAPER, quit it politely), Accessibility (closing REAPER's audio-device dialog for capture
   benches), Microphone for REAPER, and Gatekeeper quarantine on downloaded plugins. The installer
@@ -506,7 +523,7 @@ jack cable; a MIDI foot controller on the interface's DIN port if it has one; a 
 4. **Install.** Clone outside Desktop, Documents and Downloads (or let the installer copy it: `tcc_protected`), then
    double-click `install-macos.command`. *Expect* the checks page, an Install screen with five phases
    (`installer/platform_macos.phases`, durations borrowed from Windows), **one** administrator window, Rosetta asked
-   before PawPaw. Afterwards: REAPER 7.86 in `/Applications`, NAM 0.7.15 with its `.golem-nam-version` witness, AVL
+   before PawPaw. Afterwards: REAPER 7.86 in `/Applications`, NAM 0.8.2 (golem build) with its `/Library/Audio/Plug-Ins/VST3/.golem-nam-version` witness, AVL
    Drumkits, sfizz, Vitalium, and 58 `GoleM FX *.vst3` in `~/Library/Audio/Plug-Ins/VST3` (golem-fx 0.8.4,
    `provision/golem_fx.py`). *If not*: the installer log, `installer/platform_macos.run_elevated`,
    `provision/macos/install-system.sh`, `provision/macos/pins.json`; Gatekeeper quarantine: `xattr -lr` on the bundle.
@@ -566,6 +583,27 @@ jack cable; a MIDI foot controller on the interface's DIN port if it has one; a 
     `python -m provision.desktop autostart on`, log out and in: golem starts (the LaunchAgent has never been loaded).
 16. **What stays off on macOS** — check each says so instead of failing: CPU boost (501), System ▸ CPU cores ("cannot
     measure"), REAPER update from the app ("not available on macOS yet"), network changes (501), the Golem Engine.
+17. **Added by the 2026-12-25 audit** (each one is coded blind):
+    - **No Rosetta:** on Apple silicon, check `/usr/bin/arch -x86_64 /usr/bin/true` fails before installing. *Expect*
+      sfizz and Vitalium installed from their package payloads (`install-system.sh pkg_payloads`), no Rosetta prompt.
+    - **A protected folder:** on the Folder screen, type `~/Documents/golem`. *Expect* a refusal on screen.
+    - **A downloaded zip:** Gatekeeper on `install-macos.command` ("Open Anyway"), then the one administrator window.
+    - **Which app each prompt names** (Terminal, golem, Python, REAPER) for Microphone, Automation ▸ System Events,
+      Automation ▸ REAPER (at the first quit) and Local Network, from the Terminal, from `golem.app` and from the login
+      agent.
+    - **REAPER's microphone prompt at the first start:** is the guitar silent before the consent, and does it come back
+      without restarting REAPER?
+    - **REAPER stays hidden** through the whole start, evaluation nag included (`desktop.start_reaper_window_guard`).
+    - **Restart REAPER with a modal open** (leave "REAPER Preferences" open): *expect* REAPER terminated and reopened
+      (`desktop_window._mac_force_close`), not "could not be closed".
+    - **DIN default:** with `config/midi-ports.json` absent, the foot works on the interface's DIN port
+      (`desktop_midi.card_default`).
+    - **Unplug the card during play**, replug: *expect* the recovery to wait for the card instead of "check the cable".
+    - `codesign -dv` and `xattr -l` on `/Library/Audio/Plug-Ins/VST3/NeuralAmpModeler.vst3`; the LV2 plugins (avldrums,
+      sfizz, vitalium) in REAPER's plugin list; REAPER's errors in `/tmp/golem-reaper.log`.
+    - **ffmpeg:** without it, a take shows `no_ffmpeg` and previews say "ffmpeg is not installed"; with Homebrew's
+      ffmpeg in `/opt/homebrew/bin`, both work.
+    - **An in-app update** (Settings ▸ About): `ls -l install-macos.command` keeps its `x`.
 
 When a step passes, turn its ⚠ in §3 into ✅ with the date; when it fails, the fix and its test go in the same commit
 as the line of this checklist that found it.

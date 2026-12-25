@@ -23,13 +23,13 @@
   "sha256": "d10051a56a5f1681a594105019d061f7e3cba1c5e68ba7632b1710de6b5986ed"
  },
  "sfizz": {
-  "_comment": "sfizz (SFZTools, BSD-2) : le moteur des kits SFZ — le seul format de batterie importable sur les trois OS (docs/drums-kit.md §6). Paquet macOS de sfizz-ui (AU + VST3 + LV2). NON VÉRIFIÉ sur Mac : l'empreinte est prise le 2026-10-11 depuis Windows.",
+  "_comment": "sfizz (SFZTools, BSD-2) : le moteur des kits SFZ — le seul format de batterie importable sur les trois OS (docs/drums-kit.md §6). Paquet macOS de sfizz-ui (AU + VST3 + LV2). NON VÉRIFIÉ sur Mac : l'empreinte est prise le 2026-10-11 depuis Windows. Le paquet déclare hostArchitectures=x86_64 (binaires universels, vérifié le 2026-12-25) : posé comme PawPaw, par ses charges utiles.",
   "version": "1.2.3",
   "url": "https://github.com/sfztools/sfizz-ui/releases/download/1.2.3/sfizz-1.2.3-macos.pkg",
   "sha256": "62c76af58bfec05ca6ef199befca7c2508e15a5e63bca076198d94f085c14da7"
  },
  "pawpaw": {
-  "_comment": "Vitalium (version libre de Vital, GPL, LV2) pour le bloc vital, plus les LV2 mda (ringmod, bitcrusher, rezfilter). Binaires UNIVERSELS, mais le paquet (non signé, 2021) déclare hostArchitectures=x86_64 : install-system.sh pose Rosetta avant.",
+  "_comment": "Vitalium (version libre de Vital, GPL, LV2) pour le bloc vital, plus les LV2 mda (ringmod, bitcrusher, rezfilter). Binaires UNIVERSELS, mais le paquet (non signé, 2021) déclare hostArchitectures=x86_64 : install-system.sh pose ses charges utiles sans `installer` (pkg_payloads), Rosetta seulement en repli.",
   "version": "1.1",
   "url": "https://github.com/DISTRHO/PawPaw/releases/download/v1.1/PawPaw-macOS-universal-v1.1.0.pkg",
   "sha256": "97a1187b2afdf5b7b59f041256dd0b4de22f4c041fed25a7f8e536a7822b39fe"

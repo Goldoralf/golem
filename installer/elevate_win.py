@@ -25,7 +25,12 @@ def _arg(a):
     a = str(a)
     if len(a) >= 2 and a.startswith('"') and a.endswith('"'):
         return a
-    return '"%s"' % a if (" " in a or "\t" in a) else a
+    if " " not in a and "\t" not in a:
+        return a
+    # des barres obliques inverses JUSTE avant le guillemet fermant s'échappent (règles de CommandLineToArgvW) :
+    # « C:\\Mon dossier\\ » fermait sinon la citation sur \\" et collait l'argument suivant
+    tail = len(a) - len(a.rstrip("\\"))
+    return '"%s%s"' % (a, "\\" * tail)
 
 
 def command(script, args):

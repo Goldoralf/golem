@@ -39,6 +39,7 @@ import time
 
 from . import config as C
 from .golog import get
+from .winfs import replace as _replace
 
 log = get("uploader")
 
@@ -103,9 +104,21 @@ def to_flac(src, dst):
     # coupure pendant l'encodage montait un FLAC TRONQUÉ, que golem.fm scellait (son sha est le bon), puis « envoyer et
     # retirer » effaçait le WAV entier. On encode à côté et on ne pose le fichier qu'une fois fini.
     part = dst + ".part"
-    r = subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", src, "-map_metadata", "0",
-                        "-c:a", "flac", "-compression_level", "8", "-f", "flac", part],
-                       capture_output=True, text=True)
+    try:
+        r = subprocess.run([C.ffmpeg(), "-v", "error", "-y", "-i", src, "-map_metadata", "0",
+                            "-c:a", "flac", "-compression_level", "8", "-f", "flac", part],
+                           capture_output=True, text=True)
+    except FileNotFoundError:
+        # ffmpeg absent (Windows/macOS : aucun installateur ne le pose) : TOUTE la prise doit attendre — sauter la lane
+        # monterait une prise sans son, puis « envoyer et retirer » effacerait les WAV
+        with contextlib.suppress(OSError):
+            os.remove(part)
+        raise C.FfmpegMissing() from None
+    except OSError as e:
+        log.warning(f"flac: {os.path.basename(src)} — {e}")
+        with contextlib.suppress(OSError):
+            os.remove(part)
+        return False
     if r.returncode != 0 or not os.path.isfile(part) or os.path.getsize(part) == 0:
         log.warning(f"flac: {os.path.basename(src)} — {(r.stderr or '').strip()[:160]}")
         with contextlib.suppress(OSError):
@@ -224,7 +237,7 @@ def _set_state(name, patch):
     tmp = mp + ".tmp"
     with open(tmp, "w") as f:
         json.dump(man, f, indent=1, ensure_ascii=False)
-    os.replace(tmp, mp)
+    _replace(tmp, mp)                                     # Windows : l'index et le battement lisent ce manifeste
 
 
 def refusal(st, detail):
@@ -288,6 +301,11 @@ def upload_take(name, kinds=None):
 
     try:
         tracks = prepare(name, kinds)
+    except C.FfmpegMissing:
+        # PASSAGER : la prise se retente à son retry_at (une fois ffmpeg installé, elle part)
+        _fail(name, "no_ffmpeg")
+        log.warning(f"{uid} : gardée sur le rack — {C.FFMPEG_MISSING}")
+        return {"ok": False, "uid": uid, "reason": C.FFMPEG_MISSING, "why": "no_ffmpeg"}
     except OSError as e:
         return {"ok": False, "uid": uid, "reason": f"prepare: {e}"}
     if not tracks:
@@ -413,7 +431,7 @@ def _set_di_state(name, patch):
     tmp = man + ".tmp"
     with open(tmp, "w") as f:
         json.dump(d, f, indent=1, ensure_ascii=False)
-    os.replace(tmp, man)
+    _replace(tmp, man)
 
 
 def upload_di(name, band=None):
@@ -653,30 +671,49 @@ def tick(uids=None, kinds=None, asked=False):
             if not ok:
                 log.info(f"monteur suspendu ({why}) — {len(done)} prise(s) montée(s)")
                 break
-            # une longue répète se DÉCOUPE d'abord — hors temps de jeu, c'est ici que ça
-            # tombe (§1.4 : « automatique hors temps de jeu »). Les morceaux nés de la coupe
-            # sont montés au tour suivant : ils sont dans l'index dès qu'ils existent.
-            row = next((r for r in takes.index() if r["uid"] == uid), None)
-            if row and row.get("cut_pending"):
-                from . import takecut
-                rep = takecut.cut(by_uid[uid])
-                log.info(f"{uid} : {len(rep.get('uids') or [])} morceau(x) — montée au tour suivant")
+            try:
+                rep = _tick_one(uid, by_uid, kinds)
+            except Exception as e:
+                # UNE prise qui lève n'arrête plus la passe (audit 2026-12-25 : takecut sans ffmpeg avortait tout le
+                # tour, à chaque tour) — elle est notée en échec passager et la suivante part
+                reason = C.FFMPEG_MISSING if isinstance(e, C.FfmpegMissing) else f"{type(e).__name__}: {e}"
+                log.warning(f"{uid} : {reason}")
+                with contextlib.suppress(Exception):
+                    _fail(by_uid[uid], "no_ffmpeg" if isinstance(e, C.FfmpegMissing) else "error")
+                rep = {"ok": False, "uid": uid, "reason": reason}
                 _last[uid] = rep
-                done.append({"ok": rep.get("ok"), "uid": uid, "cut": rep.get("uids")})
-                continue
-            rep = upload_take(by_uid[uid], kinds)
-            _last[uid] = rep
-            with contextlib.suppress(Exception):          # un RIFF : sa case /live dit s'il est arrivé, et sinon pourquoi
-                from . import compo
-                compo.note_upload(by_uid[uid], rep)
             done.append(rep)
-            with contextlib.suppress(Exception):
-                from . import rigstatus
-                rigstatus.push_soon()
         return {"ok": True, "uploaded": [r for r in done if r.get("ok")],
                 "failed": [r for r in done if not r.get("ok")]}
     finally:
         _lock.release()
+
+
+def _tick_one(uid, by_uid, kinds):
+    """Le tour d'UNE prise dans tick() : la découper si elle attend sa coupe, sinon la monter. Rend le rapport."""
+    from . import takes
+    # une longue répète se DÉCOUPE d'abord — hors temps de jeu, c'est ici que ça
+    # tombe (§1.4 : « automatique hors temps de jeu »). Les morceaux nés de la coupe
+    # sont montés au tour suivant : ils sont dans l'index dès qu'ils existent.
+    row = next((r for r in takes.index() if r["uid"] == uid), None)
+    if row and row.get("cut_pending"):
+        from . import takecut
+        rep = takecut.cut(by_uid[uid])
+        log.info(f"{uid} : {len(rep.get('uids') or [])} morceau(x) — montée au tour suivant")
+        _last[uid] = rep
+        out = {"ok": rep.get("ok"), "uid": uid, "cut": rep.get("uids")}
+        if not rep.get("ok"):
+            out["reason"] = rep.get("reason")
+        return out
+    rep = upload_take(by_uid[uid], kinds)
+    _last[uid] = rep
+    with contextlib.suppress(Exception):          # un RIFF : sa case /live dit s'il est arrivé, et sinon pourquoi
+        from . import compo
+        compo.note_upload(by_uid[uid], rep)
+    with contextlib.suppress(Exception):
+        from . import rigstatus
+        rigstatus.push_soon()
+    return rep
 
 
 def queue(uids=None, kinds=None):

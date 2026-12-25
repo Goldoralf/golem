@@ -34,6 +34,7 @@ exec >>"$LOG" 2>&1
 say() { printf '▶ %s\n' "$*" >&2; }
 ok() { printf '✓ %s\n' "$*" >&2; }
 fail() { printf '✗ %s\n' "$*" >&2; exit 1; }
+warn() { printf '⚠ %s\n' "$*" >&2; }
 # plutil lit le JSON depuis macOS 12 : aucun Python (celui de /usr/bin n'est qu'un stub sans Xcode)
 pin() { /usr/bin/plutil -extract "$1" raw -o - "$PINS" 2>/dev/null; }
 
@@ -55,15 +56,70 @@ fetch() {   # fetch <clé de pins.json> -> chemin du fichier vérifié
   echo "$file"
 }
 
-mount_dmg() {  # mount_dmg <dmg> <point> — « Y » accepte la licence que certaines images affichent (REAPER)
+mount_dmg() {  # mount_dmg <dmg> <point> — l'image de REAPER porte une licence (SLA)
   mkdir -p "$2"
-  printf 'Y\n' | hdiutil attach "$1" -nobrowse -noautoopen -mountpoint "$2" >/dev/null || fail "cannot open $(basename "$1")"
+  # sans terminal, hdiutil affiche la licence par un PAGER puis attend « Y » : PAGER=cat la vide d'un coup, `yes` répond
+  # à chaque question ; -noverify : l'empreinte est déjà vérifiée par fetch. `yes` meurt de SIGPIPE à la fin (pipefail) :
+  # on juge sur la présence du point de montage, pas sur le code du tube.
+  yes | PAGER=cat hdiutil attach "$1" -nobrowse -noautoopen -noverify -mountpoint "$2" >/dev/null
+  [ -n "$(ls -A "$2" 2>/dev/null)" ] || fail "cannot open $(basename "$1")"
 }
 
 unmount_dmg() { hdiutil detach "$1" -quiet >/dev/null 2>&1 || hdiutil detach "$1" -force -quiet >/dev/null 2>&1 || true; }
 
 install_pkg() {  # install_pkg <pkg> <nom>
   installer -pkg "$1" -target / || fail "$2: the package did not install"
+}
+
+# Rosetta : 0 si un paquet qui déclare hostArchitectures=x86_64 peut passer (`installer` le refuse sans elle sur Apple
+# silicon). Rien à faire sur un Mac Intel ; licence acceptée en ligne de commande (la même que celle de macOS).
+ensure_rosetta() {
+  [ "$(uname -m)" = arm64 ] || return 0
+  /usr/bin/arch -x86_64 /usr/bin/true 2>/dev/null && return 0
+  say "Rosetta (an x86_64-only package asks for it)"
+  softwareupdate --install-rosetta --agree-to-license >/dev/null 2>&1
+}
+
+# pkg_payloads <pkg> <nom> — les charges utiles d'un paquet SANS `installer`, donc sans sa garde d'architecture :
+# sfizz 1.2.3 et PawPaw 1.1 déclarent hostArchitectures="x86_64" alors que leurs binaires sont universels
+# (x86_64 + arm64, vérifié le 2026-12-25 sur les paquets épinglés), et aucun des deux n'a de script d'installation.
+# Chaque composant (*.pkg/Payload) va à SON install-location (PackageInfo), seulement sous /Library/Audio/Plug-Ins —
+# sfizz : sfizz.lv2, sfizz.vst3, sfizz.component ; PawPaw : un composant par bundle LV2 (vitalium.lv2, mda.lv2…).
+# Pas de reçu pkgutil (un paquet posé ainsi ne figure pas dans `pkgutil --pkgs`).
+pkg_payloads() {
+  local pkg="$1" name="$2" tmp comp loc entry n=0
+  tmp="$(mktemp -d /tmp/golem-pkg.XXXX)" || return 1
+  rmdir "$tmp"                                  # --expand-full veut un dossier qui n'existe pas encore
+  pkgutil --expand-full "$pkg" "$tmp" >/dev/null || { rm -rf "$tmp"; return 1; }
+  for comp in "$tmp"/*.pkg; do
+    [ -d "$comp/Payload" ] || continue
+    loc="$(sed -n 's/.*install-location="\([^"]*\)".*/\1/p' "$comp/PackageInfo" 2>/dev/null | head -1)"
+    loc="${loc%/}"
+    case "$loc" in
+      /Library/Audio/Plug-Ins/?*) ;;
+      *) warn "$name: $(basename "$comp") skipped (it installs to ${loc:-an unknown place})"; continue ;;
+    esac
+    mkdir -p "$loc" && ditto "$comp/Payload" "$loc" || { rm -rf "$tmp"; return 1; }
+    # l'archive garde le propriétaire de celui qui l'a bâtie : dans /Library, root comme le reste — seulement ce qui
+    # vient du paquet, pas les autres plugins du dossier
+    chown root:wheel "$loc"
+    for entry in "$comp/Payload"/* "$comp/Payload"/.[!.]*; do
+      [ -e "$entry" ] || continue
+      chown -R root:wheel "$loc/$(basename "$entry")"
+    done
+    n=$((n + 1))
+  done
+  rm -rf "$tmp"
+  [ "$n" -gt 0 ]
+}
+
+# install_plugin_pkg <pkg> <nom> — les charges utiles d'abord ; en repli, l'installateur d'Apple (avec Rosetta si le
+# paquet la demande). Rend 1 sans jamais arrêter le script : le moteur manquera, le reste s'installe.
+install_plugin_pkg() {
+  pkg_payloads "$1" "$2" && return 0
+  warn "$2: the package could not be unpacked — trying Apple's installer"
+  ensure_rosetta || { warn "$2: Rosetta could not be installed, and the package asks for it"; return 1; }
+  installer -pkg "$1" -target / || { warn "$2: the package did not install"; return 1; }
 }
 
 # ── REAPER : l'image officielle, copiée dans /Applications ──
@@ -111,6 +167,8 @@ if [ "$DO_NAM" = 1 ]; then
     vst="/Library/Audio/Plug-Ins/VST3/NeuralAmpModeler.vst3"
     rm -rf "$vst.golem-prev"
     mv "$vst" "$vst.golem-prev" 2>/dev/null
+    # golem remplace le NAM présent quel qu'il soit (l'officiel 0.7.13, un build golem plus ancien, ou un NAM posé par
+    # l'utilisateur) : les captures A2 ont besoin de ce build — docs/platforms.md §5.2 dit encore « laissé tel quel »
     # une copie ratée ne laisse PAS « plus de NAM du tout » avec un témoin qui dit OK (audit macOS, 2026-11-04) :
     # l'officiel revient, le témoin n'est pas écrit, le passage suivant réessaie
     if ! ditto "$tmp/NeuralAmpModeler.vst3" "$vst"; then
@@ -120,9 +178,13 @@ if [ "$DO_NAM" = 1 ]; then
     # ditto -x garde le propriétaire de l'archive (l'utilisateur qui l'a bâtie) : dans /Library, root comme le reste
     chown -R root:wheel "$vst"
     xattr -dr com.apple.quarantine "$vst" 2>/dev/null
-    codesign --force --deep -s - "$vst" 2>/dev/null
+    # le bundle 0.8.2 porte « Icon\r » (l'icône Finder) et son double AppleDouble « ._Icon\r » à sa racine (vu dans
+    # l'archive épinglée, 2026-12-25) : codesign refuse de sceller un bundle qui a un fichier à cet endroit
+    rm -f "$vst/Icon" "$vst/Icon"$'\r' "$vst/._Icon"$'\r'
+    codesign --force --deep -s - "$vst" >/dev/null 2>&1 \
+      || warn "NAM: the ad-hoc signature failed — REAPER may refuse to load the plugin (codesign --force --deep -s - $vst)"
     printf '%s' "$(pin nam_golem.version)" > "$mark"
-    rm -rf "$tmp"
+    rm -rf "$tmp" "$vst.golem-prev"
     ok "NAM $(pin nam_golem.version) in /Library/Audio/Plug-Ins/VST3"
   fi
 fi
@@ -146,34 +208,32 @@ if [ "$DO_SFIZZ" = 1 ]; then
     ok "sfizz already installed — kept as is"
   else
     say "sfizz $(pin sfizz.version) (SFZTools, LV2 + VST3 + AU)"
-    pkg="$(fetch sfizz)" || exit 1
-    install_pkg "$pkg" "sfizz"
-    [ -d "/Library/Audio/Plug-Ins/LV2/sfizz.lv2" ] || fail "sfizz.lv2 missing after its installer"
-    ok "sfizz in /Library/Audio/Plug-Ins/LV2"
+    # le paquet déclare hostArchitectures=x86_64 (binaires universels) : posé par ses charges utiles, sans Rosetta.
+    # Un échec est DIT et l'install continue : les kits SFZ et le piano Keys restent barrés.
+    if ! pkg="$(fetch sfizz)"; then
+      warn "sfizz not installed — SFZ drum kits and the Keys piano stay unavailable"
+    elif ! install_plugin_pkg "$pkg" "sfizz" || [ ! -d "/Library/Audio/Plug-Ins/LV2/sfizz.lv2" ]; then
+      warn "sfizz not installed (sfizz.lv2 missing afterwards) — SFZ drum kits and the Keys piano stay unavailable"
+    else
+      ok "sfizz in /Library/Audio/Plug-Ins (LV2, VST3, AU)"
+    fi
   fi
 fi
 
 # ── Vitalium (PawPaw) : le moteur du bloc vital tant que le Vital officiel n'est pas là ──
 # Le paquet PawPaw 1.1 (2021, non signé) déclare hostArchitectures=x86_64 alors que ses binaires sont
-# universels : sur Apple silicon, `installer` exige Rosetta. On le pose d'abord (licence acceptée en ligne
-# de commande — c'est la même que celle de macOS). Un échec de Rosetta est DIT, l'install continue sans
-# Vitalium : le bloc vital reste barré et la dernière page propose le Vital officiel.
+# universels : posé par ses charges utiles (pkg_payloads), Rosetta + `installer` seulement en repli. Un échec est
+# DIT, l'install continue sans Vitalium : le bloc vital reste barré et la dernière page propose le Vital officiel.
 if [ "$DO_VITALIUM" = 1 ]; then
   if [ -d "/Library/Audio/Plug-Ins/LV2/vitalium.lv2" ]; then
     ok "Vitalium already installed — kept as is"
   else
     say "Vitalium (PawPaw $(pin pawpaw.version), LV2)"
-    rosetta=1
-    if [ "$(uname -m)" = arm64 ] && ! /usr/bin/arch -x86_64 /usr/bin/true 2>/dev/null; then
-      say "Rosetta (the PawPaw package asks for it)"
-      softwareupdate --install-rosetta --agree-to-license >/dev/null 2>&1 || rosetta=0
-    fi
-    if [ "$rosetta" = 0 ]; then
-      say "⚠ Rosetta could not be installed — Vitalium skipped; install the official Vital instead (last page)"
+    if ! pkg="$(fetch pawpaw)"; then
+      warn "Vitalium skipped — install the official Vital instead (last page)"
+    elif ! install_plugin_pkg "$pkg" "PawPaw (Vitalium)" || [ ! -d "/Library/Audio/Plug-Ins/LV2/vitalium.lv2" ]; then
+      warn "Vitalium not installed — install the official Vital instead (last page)"
     else
-      pkg="$(fetch pawpaw)" || exit 1
-      install_pkg "$pkg" "PawPaw (Vitalium)"
-      [ -d "/Library/Audio/Plug-Ins/LV2/vitalium.lv2" ] || fail "vitalium.lv2 missing after the PawPaw installer"
       ok "Vitalium in /Library/Audio/Plug-Ins/LV2"
     fi
   fi

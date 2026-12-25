@@ -116,7 +116,7 @@ def _origin_word(e):
 def _ffmpeg(args, what):
     code = "source_unreadable" if what == "decoding" else "engine_failed"
     try:
-        r = subprocess.run(["ffmpeg", "-v", "error", "-nostdin", "-y"] + args, capture_output=True, timeout=1800)
+        r = subprocess.run([C.ffmpeg(), "-v", "error", "-nostdin", "-y"] + args, capture_output=True, timeout=1800)
     except FileNotFoundError:
         # ffmpeg absent (Windows, macOS : §11) : une erreur dite, pas un 500 qui laisse ses fichiers temporaires
         raise SeparationError("%s needs ffmpeg, which is not installed" % what, code) from None

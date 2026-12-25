@@ -34,7 +34,10 @@ def test_windows_launch_hides_window_and_registers_own_pid(tmp_path, monkeypatch
 
 def test_macos_launch_uses_hidden_app_bundle(monkeypatch):
     monkeypatch.setattr(desktop.sys, "platform", "darwin")
+    monkeypatch.delenv("GOLEM_REAPER_LOG", raising=False)
     seen = []
     monkeypatch.setattr(desktop.subprocess, "Popen", lambda args, **kwargs: seen.append(args))
     desktop.launch_reaper(["/Applications/REAPER.app/Contents/MacOS/REAPER", "-nosplash", "-new"])
-    assert seen == [["open", "-j", "-a", "/Applications/REAPER.app", "--args", "-nosplash", "-new"]]
+    log = "/tmp/golem-reaper.log"                   # le stderr de REAPER, au journal de Linux (bridge/diag.py)
+    assert seen == [["open", "-j", "--stdout", log, "--stderr", log, "-a", "/Applications/REAPER.app",
+                     "--args", "-nosplash", "-new"]]

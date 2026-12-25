@@ -15,13 +15,14 @@ die() { printf '\033[1;31m✗ %s\033[0m\n' "$*" >&2; printf 'Press Return to clo
 
 # 3.12 ou 3.13 SEULEMENT : onnxruntime 1.23.2 (le lock du bridge sous macOS) n'a pas de wheel au-delà, et
 # `python3` pointe sur le dernier Python posé (3.15 sur le Mac de test, 2026-11-04 : l'étape bridge échouait).
+# La 3.12 D'ABORD : python-rtmidi 1.5.8 n'a de wheels macOS (arm64, x86_64) que pour cp312 — en 3.13, pip le compile.
 PY=""
-for c in python3.13 python3.12 /Library/Frameworks/Python.framework/Versions/3.13/bin/python3 \
-         /Library/Frameworks/Python.framework/Versions/3.12/bin/python3 python3; do
+for c in python3.12 /Library/Frameworks/Python.framework/Versions/3.12/bin/python3 \
+         python3.13 /Library/Frameworks/Python.framework/Versions/3.13/bin/python3 python3; do
   p=$(command -v "$c" 2>/dev/null) || continue
   if "$p" -c 'import sys; sys.exit(0 if (3, 12) <= sys.version_info[:2] <= (3, 13) else 1)' 2>/dev/null; then PY="$p"; break; fi
 done
-[ -n "$PY" ] || die "Python 3.12 or 3.13 is required (3.14 and later lack a package golem needs): install Python 3.13 from https://www.python.org/downloads/macos/ — it can sit next to a newer one — then double-click this file again."
+[ -n "$PY" ] || die "Python 3.12 or 3.13 is required (3.14 and later lack a package golem needs): install Python 3.12 from https://www.python.org/downloads/macos/ — it can sit next to a newer one — then double-click this file again."
 say "Python: $PY ($("$PY" -c 'import platform; print(platform.python_version())'))"
 
 # le Python de python.org n'a pas de certificats tant que son « Install Certificates » n'a pas tourné :

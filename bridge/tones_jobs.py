@@ -2023,6 +2023,8 @@ def _di_record(job):
     def restore():
         store._write_json_atomic(os.path.join(C.PRESETS_DIR, ".perfsrc.json"),
                                  store.rec_sources(load_preset(state.preset_id) if state.preset_id else None), indent=None)
+    if not C.has_ffmpeg():                               # la prise ne pourrait pas être relue : ne pas l'enregistrer
+        raise RuntimeError("di-record: " + C.FFMPEG_MISSING)
     r = DR.record(n, max_s, restore=restore)
     if not r.get("ok"):
         if r.get("folder"):
@@ -2033,8 +2035,10 @@ def _di_record(job):
     out = os.path.join(work, f"di-in{int(n)}-{int(time.time())}.wav")
     try:
         try:
-            subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", r["file"], "-t", f"{float(max_s):.3f}", "-ac", "1", "-ar", "48000",
+            subprocess.run([C.ffmpeg(), "-y", "-v", "error", "-i", r["file"], "-t", f"{float(max_s):.3f}", "-ac", "1", "-ar", "48000",
                             "-c:a", "pcm_s24le", out], check=True, capture_output=True, timeout=60)
+        except FileNotFoundError:
+            raise RuntimeError("di-record: " + C.FFMPEG_MISSING) from None
         except (subprocess.SubprocessError, OSError):
             raise RuntimeError("di-record: the recording could not be read") from None
         pk = preview_mod._peak_db(out)

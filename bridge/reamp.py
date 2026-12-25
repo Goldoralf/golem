@@ -308,8 +308,12 @@ def wav_info(path):
 
     import json as _json
     import subprocess
-    out = subprocess.check_output(["ffprobe", "-v", "error", "-select_streams", "a:0", "-show_entries",
-                                   "stream=sample_rate,channels,duration_ts", "-of", "json", path], timeout=30)
+    try:
+        out = subprocess.check_output([C.ffprobe(), "-v", "error", "-select_streams", "a:0", "-show_entries",
+                                       "stream=sample_rate,channels,duration_ts", "-of", "json", path], timeout=30)
+    except FileNotFoundError:
+        # Windows/macOS sans ffmpeg : une raison lisible, pas « [WinError 2] »
+        raise C.FfmpegMissing() from None
     s = (_json.loads(out).get("streams") or [{}])[0]
     return int(s.get("sample_rate") or 0), int(s.get("duration_ts") or 0), int(s.get("channels") or 0)
 

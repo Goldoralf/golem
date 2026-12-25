@@ -34,6 +34,7 @@ import time
 
 from . import config as C
 from .golog import get
+from .winfs import replace as _replace
 from . import modes as _modes
 
 log = get("takes")
@@ -323,7 +324,7 @@ def retag(name, band):
     tmp = mp + ".tmp"
     with open(tmp, "w") as f:
         json.dump(man, f, indent=1, ensure_ascii=False)
-    os.replace(tmp, mp)
+    _replace(tmp, mp)
     return man
 
 
@@ -383,7 +384,7 @@ def set_title(name, title):
     tmp = mp + ".tmp"
     with open(tmp, "w") as f:
         json.dump(man, f, indent=1, ensure_ascii=False)
-    os.replace(tmp, mp)
+    _replace(tmp, mp)
     return man.get("title")
 
 
@@ -417,7 +418,7 @@ def readdress(old_id, band):
         tmp = mp + ".tmp"
         with open(tmp, "w") as f:
             json.dump(cur, f, indent=1, ensure_ascii=False)
-        os.replace(tmp, mp)
+        _replace(tmp, mp)
         n += 1
     if n:
         log.info(f"ré-adressage : {n} prise(s) {old_id} -> {band.get('id')}")

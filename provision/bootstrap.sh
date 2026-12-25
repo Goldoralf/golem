@@ -47,6 +47,8 @@ verify_archive() {
 }
 
 # ── 1. le strict minimum (le reste est vérifié À L'ÉCRAN, avec des phrases) ──
+# macOS a son propre lanceur (install-macos.command, platform_macos.py) : ce script-ci ne connaît que Linux
+[ "$(uname -s)" = Darwin ] && die "On a Mac: clone the repo (or unzip it) and double-click install-macos.command"
 . /etc/os-release 2>/dev/null || true
 # les systèmes testés : installer/platform_linux.py TESTED (le même texte à l'écran)
 case "${ID:-}:${VERSION_ID:-}" in

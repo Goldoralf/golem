@@ -187,7 +187,8 @@ def _desktop_free():
     with contextlib.suppress(Exception):
         ch = RA.channels(_S["card"])
         if ch.get("inputs") and ch.get("outputs"):
-            _S.update(inputs=ch["inputs"], outputs=ch["outputs"])
+            cap = getattr(RA, "MAX_CH", None) or max(ch["inputs"], ch["outputs"])   # la mesure ouvre au plus MAX_CH voies
+            _S.update(inputs=min(cap, ch["inputs"]), outputs=min(cap, ch["outputs"]))
 
 
 def level(out_ch):

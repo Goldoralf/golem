@@ -633,7 +633,8 @@ def test_golem_cmd_uninstall():
     assert PW.UNINSTALL is True
     cmd = PW.launcher_script(r"C:\Users\Jean Paul\golem", r"C:\Py\python.exe")
     lines = cmd.split("\r\n")
-    assert lines[2] == 'if /i "%~1"=="uninstall" goto uninstall'
+    assert lines[0] == "@chcp 65001>nul"                         # UTF-8 : un dossier non ASCII se lit juste
+    assert lines[3] == 'if /i "%~1"=="uninstall" goto uninstall'
     i = lines.index(":uninstall")
     assert lines[i + 1].startswith("rem") and lines[i + 2] == 'cd /d "%TEMP%"'     # jamais depuis le dossier supprimé
     assert r'"C:\Py\python.exe" "C:\Users\Jean Paul\golem\installer\server.py" --uninstall --root "C:\Users\Jean Paul\golem" --open %2 %3' in lines

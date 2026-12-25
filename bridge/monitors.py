@@ -711,13 +711,19 @@ def _restart_dead_engine():
 
 
 def _active_card_missing():
-    """Nom de la carte ACTIVE si elle n'est pas branchée, sinon None (lu dans state.cards)."""
-    if sys.platform != "linux":
-        return None
+    """Nom de la carte ACTIVE si elle n'est pas branchée, sinon None (lu dans state.cards).
+    Windows/macOS (audit 2026-12-25) : la reprise automatique brûlait sa seule tentative carte DÉBRANCHÉE, puis disait
+    « vérifiez le câble » une fois rebranchée. Windows : `active_present` faux dit seulement « REAPER a ouvert autre
+    chose » — on n'y lit « débranchée » que si le pilote ASIO lui-même a disparu (`active_gone`, posé par le veilleur).
+    macOS : `active_present` faux = le périphérique Core Audio n'est plus là."""
     c = state.cards or {}
-    if c.get("active") and c.get("active_present") is False:
-        return c.get("active_name") or c.get("active")
-    return None
+    if not c.get("active") or c.get("active_present") is not False:
+        return None
+    if sys.platform == "win32" and not c.get("active_gone"):
+        return None
+    if sys.platform not in ("linux", "win32", "darwin"):
+        return None
+    return c.get("active_name") or c.get("active")
 
 
 OVERLOAD_DSP = 95.0           # % de charge DSP du moteur au-delà duquel un calage est une SURCHARGE, pas une carte perdue
@@ -1754,6 +1760,7 @@ async def _poll_cards():
                 except Exception as e:
                     mac = {}
                     log_audio.warning(f"cartes : interfaces Core Audio illisibles ({e})")
+            gone = False
             if sys.platform == "win32" and present is False:
                 # REAPER a OUVERT autre chose (ou rien) : il ne tient pas le pilote configuré, on peut le lui demander.
                 # Absent (ou aucun pilote choisi) -> les autres cartes branchées, et la bascule s'il n'y en a qu'une
@@ -1770,6 +1777,8 @@ async def _poll_cards():
             cur = {"active": driver or "", "active_present": present,
                    "active_name": driver or "", "candidates": cands, "known": [],
                    "scripts_stalled": stalled, "scripts_never_started": never, "lua_error": lua_error}
+            if sys.platform == "win32":
+                cur["active_gone"] = bool(gone)            # le pilote ASIO lui-même a disparu (_active_card_missing)
             if sys.platform == "win32":
                 cur.update(await asyncio.get_running_loop().run_in_executor(None, _win_card_extras, driver or "",
                                                                             present))

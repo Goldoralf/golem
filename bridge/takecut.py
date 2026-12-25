@@ -41,6 +41,7 @@ import time
 
 from . import config as C
 from .golog import get
+from .winfs import replace as _replace
 
 log = get("takecut")
 
@@ -165,9 +166,15 @@ def is_silent(path, start, dur):
         if not pick:
             return False
         path = os.path.join(path, pick)
-    r = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-ss", f"{start:.3f}",
-                        "-i", path, "-t", f"{dur:.3f}", "-af", "volumedetect", "-f", "null", "-"],
-                       capture_output=True, text=True)
+    try:
+        r = subprocess.run([C.ffmpeg(), "-hide_banner", "-nostats", "-ss", f"{start:.3f}",
+                            "-i", path, "-t", f"{dur:.3f}", "-af", "volumedetect", "-f", "null", "-"],
+                           capture_output=True, text=True)
+    except FileNotFoundError:
+        raise C.FfmpegMissing() from None                # cut() s'arrête net, sans rien marquer
+    except OSError as e:
+        log.warning(f"volumedetect {os.path.basename(path)} : {e}")
+        return False                                      # le doute : NON silencieux
     m = re.search(r"max_volume:\s*(-?[\d.]+) dB", r.stderr or "")
     return bool(m) and float(m.group(1)) <= SILENT_DB
 
@@ -179,12 +186,18 @@ def _slice(src, dst, start, dur, anchor=None):
     ⚠ `-c copy` perd le chunk `bext` (mesuré le 2026-09-07) : on le réécrit avec l'ancre
     DÉCALÉE de l'offset. Sans ça le morceau porterait l'heure du début de la répète, et la
     vidéo du téléphone se poserait deux heures trop tôt sur la timeline de golem.fm."""
-    cmd = ["ffmpeg", "-v", "error", "-y", "-ss", f"{start:.3f}", "-i", src, "-t", f"{dur:.3f}",
+    cmd = [C.ffmpeg(), "-v", "error", "-y", "-ss", f"{start:.3f}", "-i", src, "-t", f"{dur:.3f}",
            "-c", "copy"]
     if anchor is not None:
         cmd += ["-write_bext", "1", "-metadata", f"time_reference={int(anchor)}"]
     cmd.append(dst)
-    r = subprocess.run(cmd, capture_output=True, text=True)
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True)
+    except FileNotFoundError:
+        raise C.FfmpegMissing() from None
+    except OSError as e:
+        log.warning(f"coupe ratée {os.path.basename(src)} @{start:.1f}s : {e}")
+        return False
     if r.returncode != 0 or not os.path.isfile(dst) or os.path.getsize(dst) == 0:
         log.warning(f"coupe ratée {os.path.basename(src)} @{start:.1f}s : "
                     f"{(r.stderr or '').strip()[:160]}")
@@ -227,6 +240,38 @@ def _child_manifest(man, seg, parent_uid, files, sr, anchor):
     return child
 
 
+def _cut_segments(segs, path, uid, man, wavs, sr, base_anchor, uids, skipped, made):
+    """La boucle de cut() : un morceau par segment. Remplit `uids`, `skipped` et `made` (les dossiers créés)."""
+    from . import takes
+    for i, seg in enumerate(segs, 1):
+        if seg["duration"] < MIN_SEC:
+            skipped.append({"at": seg["start"], "reason": "too_short"})
+            continue
+        if is_silent(path, seg["start"], seg["duration"]):
+            skipped.append({"at": seg["start"], "reason": "silent"})
+            log.info(f"{uid} : segment @{seg['start']:.0f}s muet — pas de morceau")
+            continue
+        child_uid = f"{uid}-{i:02d}"
+        cpath = os.path.join(takes.RECORDINGS, child_uid)
+        os.makedirs(cpath, exist_ok=True)
+        made.append(cpath)
+        anchor = (base_anchor + int(seg["start"] * sr)) if base_anchor is not None else None
+        files = []
+        for w in wavs:
+            if _slice(os.path.join(path, w), os.path.join(cpath, w), seg["start"],
+                      seg["duration"], anchor):
+                files.append(w)
+        if not files:
+            with contextlib.suppress(OSError):
+                os.rmdir(cpath)
+            skipped.append({"at": seg["start"], "reason": "cut_failed"})
+            continue
+        child = _child_manifest(man, seg, uid, files, sr, anchor)
+        with open(os.path.join(cpath, "take.json"), "w") as f:
+            json.dump(child, f, indent=1, ensure_ascii=False)
+        uids.append(child_uid)
+
+
 def cut(name, bounds=None):
     """Découpe la prise `name` en morceaux. Rend `{ok, uids, skipped, reason?}`.
 
@@ -263,6 +308,10 @@ def cut(name, bounds=None):
     wavs = sorted(f for f in os.listdir(path) if f.lower().endswith(".wav"))
     if not wavs:
         return {"ok": False, "reason": "no_audio"}
+    # SANS ffmpeg, RIEN ne se coupe (audit 2026-12-25, Windows/macOS) : surtout ne pas marquer le parent `cut` avec
+    # zéro morceau — il ne monterait plus jamais. La prise attend, intacte, et se recoupe une fois ffmpeg installé.
+    if not C.has_ffmpeg(fresh=True):
+        return {"ok": False, "reason": C.FFMPEG_MISSING}
     info = takes.wav_info(os.path.join(path, wavs[0]))
     sr = info.get("sample_rate") or man.get("sample_rate") or 48000
     # ⚠ une ancre à ZÉRO n'est pas une ancre, c'est « minuit » — les prises d'avant le
@@ -280,33 +329,18 @@ def cut(name, bounds=None):
             with contextlib.suppress(OSError):
                 os.rmdir(p)
 
-    uids, skipped = [], []
-    for i, seg in enumerate(segs, 1):
-        if seg["duration"] < MIN_SEC:
-            skipped.append({"at": seg["start"], "reason": "too_short"})
-            continue
-        if is_silent(path, seg["start"], seg["duration"]):
-            skipped.append({"at": seg["start"], "reason": "silent"})
-            log.info(f"{uid} : segment @{seg['start']:.0f}s muet — pas de morceau")
-            continue
-        child_uid = f"{uid}-{i:02d}"
-        cpath = os.path.join(takes.RECORDINGS, child_uid)
-        os.makedirs(cpath, exist_ok=True)
-        anchor = (base_anchor + int(seg["start"] * sr)) if base_anchor is not None else None
-        files = []
-        for w in wavs:
-            if _slice(os.path.join(path, w), os.path.join(cpath, w), seg["start"],
-                      seg["duration"], anchor):
-                files.append(w)
-        if not files:
+    uids, skipped, made = [], [], []
+    try:
+        _cut_segments(segs, path, uid, man, wavs, sr, base_anchor, uids, skipped, made)
+    except C.FfmpegMissing:
+        for p in made:                                    # les morceaux à moitié faits ne deviennent pas des prises
+            for f in (os.listdir(p) if os.path.isdir(p) else []):
+                with contextlib.suppress(OSError):
+                    os.remove(os.path.join(p, f))
             with contextlib.suppress(OSError):
-                os.rmdir(cpath)
-            skipped.append({"at": seg["start"], "reason": "cut_failed"})
-            continue
-        child = _child_manifest(man, seg, uid, files, sr, anchor)
-        with open(os.path.join(cpath, "take.json"), "w") as f:
-            json.dump(child, f, indent=1, ensure_ascii=False)
-        uids.append(child_uid)
+                os.rmdir(p)
+        log.warning(f"{uid} : pas découpée — {C.FFMPEG_MISSING}")
+        return {"ok": False, "reason": C.FFMPEG_MISSING}
 
     man["cut"] = {"done": True, "at": time.strftime("%Y-%m-%dT%H:%M:%S"),
                   "children": uids, "songs": len(uids), "skipped": skipped}
@@ -318,7 +352,7 @@ def cut(name, bounds=None):
     tmp = os.path.join(path, "take.json.tmp")
     with open(tmp, "w") as f:
         json.dump(man, f, indent=1, ensure_ascii=False)
-    os.replace(tmp, os.path.join(path, "take.json"))
+    _replace(tmp, os.path.join(path, "take.json"))      # Windows : l'index lit ce manifeste en même temps
     log.info(f"{uid} découpée : {len(uids)} morceau(x)"
              + (f", {len(skipped)} segment(s) sauté(s)" if skipped else ""))
     return {"ok": True, "uids": uids, "skipped": skipped}

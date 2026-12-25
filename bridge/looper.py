@@ -29,6 +29,7 @@ clear 24/25/26/27. Cf. reaper/Effects/golem_super8 (en-tête) et docs/looper.md.
 import json, os, threading, time
 
 from . import config as C
+from . import winfs
 from .golog import get
 
 log = get("looper")
@@ -266,7 +267,7 @@ class LooperControl:
                 doc["cfg"], self._pending_cfg = self._pending_cfg, None
             with open(tmp, "w") as f:
                 json.dump(doc, f)
-            os.replace(tmp, C.LOOPER_CMD_FILE)
+            winfs.replace(tmp, C.LOOPER_CMD_FILE)       # Windows : golem_looper.lua lit ce fichier en boucle
             return True
         except Exception as e:
             log.error("dispatch KO: %s" % (e,))

@@ -129,10 +129,15 @@ def test_reaper_underrun_timestamp_counts_new_events_only(monkeypatch):
 def test_dashboard_buffer_uses_desktop_apply_instead_of_linux_ini(monkeypatch):
     monkeypatch.setattr(routes_system.sys, "platform", "win32")
     monkeypatch.setattr(desktop_audio, "settings", _settings)
-    requests = []
-    monkeypatch.setattr(desktop_audio, "start_apply", lambda request:
-                        requests.append(request) or {"phase": "starting"})
+    requests, running = [], []
+
+    def apply(request, *, ensure_running=False):
+        requests.append(request)
+        running.append(ensure_running)
+        return {"phase": "starting"}
+    monkeypatch.setattr(desktop_audio, "start_apply", apply)
     result = asyncio.run(routes_system.audio_buffer({"size": 2048}))
+    assert running == [True]               # REAPER arrêté : relancé avec le nouveau buffer, comme sous Linux
     assert result["ok"] and result["apply"]["phase"] == "starting"
     assert requests == [{"sample_rate": 44100, "sample_rate_use": False,
                          "buffer_size": 2048, "buffer_size_use": True,

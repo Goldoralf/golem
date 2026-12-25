@@ -16,6 +16,7 @@ import importlib.util
 import json
 import os
 import platform
+import struct
 import subprocess
 import sys
 import time
@@ -40,7 +41,7 @@ NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 STEPS = [
     ("source", "Copy golem to its folder"),
-    ("system", "Windows permission, once: Visual C++ runtime, Reaper, NAM plugin, drum kits, Vitalium synth, firewall"),
+    ("system", "Windows permission, once: Visual C++ runtime, NAM plugin, drum kits, Vitalium synth, REAPER if chosen, firewall"),
     ("bridge", "golem bridge: Python environment, Reaper scripts and settings"),
     ("sounds", "Sounds"),
     ("profile", "Start menu and desktop shortcuts"),
@@ -88,13 +89,37 @@ def ui():
         "next": [
             ["", "Settings ▸ Soundcard", ": “Configure ASIO…” picks your audio interface's ASIO driver (until then golem runs without a sound card)."],
             ["", "Settings ▸ Calibration", ": the pedalboard and your MIDI pedals — your interface's own driver must expose its MIDI ports (a Universal Audio Volt needs the UA driver)."],
-            ["warn", "A2 amp captures", " don't play on Windows yet: the official NAM plugin cannot read that format. golem marks those blocks and offers a non-A2 capture."],
+            # l'avertissement A2 seulement SANS le NAM bâti par golem (son témoin) : l'étape système le pose, et il
+            # lit l'A2 — un NAM posé par l'utilisateur lui-même est laissé tel quel (install-system.ps1)
+            *([] if nam_golem_installed() else [
+                ["warn", "A2 amp captures", " don't play with the NAM plugin installed on this computer: golem left your own NAM in place, and it cannot read that format. golem marks those blocks and offers a non-A2 capture."]]),
         ],
         "first_run": "golem starts when you close the installer below. The first start takes a minute or two. When golem plays on REAPER: until REAPER is licensed, it shows its « About REAPER » evaluation window at every start — close it; golem keeps running behind it.",
-        "done_note": "Only the Visual C++ runtime, Reaper, the plugins golem plays (NAM, AVL Drumkits, Vitalium) and two firewall rules (Reaper and the Golem Engine accept nothing from the network) were installed with administrator rights. golem itself runs as you, in its folder.",
+        "done_note": DONE_NOTE,
         # la carte Vital de l'écran Done (vital_status, re-vérifiée en direct)
         "vital": True,
     }
+
+
+# CE QUE FAIT L'ÉTAPE ÉLEVÉE, dit tel quel (provision/windows/install-system.ps1 -Firewall) : le pare-feu n'a pas
+# que deux règles de blocage — il OUVRE aussi des ports entrants, pour la tablette et les téléphones
+DONE_NOTE = ("Installed with administrator rights: the Visual C++ runtime, the plugins golem plays (NAM, AVL Drumkits, "
+             "Vitalium, sfizz), REAPER if it is your audio engine and was not there yet, and firewall rules. They "
+             "OPEN inbound TCP ports 8770 (golem's app, for your tablet and phones) and 80 (so http://golem.local "
+             "works) and UDP 5353 (golem.local) on every network, for golem's Python only — a device still has to "
+             "be paired before it gets in. REAPER and the Golem Engine accept nothing from the network. "
+             "golem itself runs as you, in its folder.")
+
+
+def nam_golem_installed():
+    """Le NAM bâti par golem (il lit les captures A2) est-il posé ? Le témoin de install-system.ps1, lu comme
+    bridge/rig.py (_nam_golem_version)."""
+    base = os.environ.get("CommonProgramFiles") or r"C:\Program Files\Common Files"
+    try:
+        with open(os.path.join(base, "VST3", "NeuralAmpModeler.vst3", "golem-nam-version.txt"), encoding="utf-8") as f:
+            return bool(f.read().strip())
+    except OSError:
+        return False
 
 
 # ── Vital officiel : un compte vital.audio, donc un geste de l'utilisateur ─────────────────────────
@@ -163,9 +188,22 @@ def checks():
         {"id": "admin", "label": "Administrator approval (UAC)", "ok": admin is not False, "blocking": False,
          "detail": "Windows asks your permission once, in the install screen" if admin is not False
          else "this account is not an administrator — Windows will ask for an administrator's password once"},
-        {"id": "python", "label": "Python 3.12", "ok": sys.version_info[:2] >= (3, 10), "blocking": True,
-         "detail": sys.version.split()[0] + ("" if sys.version_info[:2] == (3, 12) else " — golem is tested with Python 3.12")},
+        python_check(),
     ]
+
+
+def python_check(version=None, bits=None):
+    """SEUL un CPython 3.12 64 bits installe bridge/requirements.lock sous Windows (python-rtmidi 1.5.8 n'a pas de
+    roue au-delà de cp312, numpy/onnxruntime veulent 3.11+, pas d'onnxruntime 32 bits) : tout autre Python échouait
+    bien plus loin, dans l'étape bridge. Bloquant. provision/bootstrap.ps1 pose ce Python-là à côté de l'autre."""
+    version = tuple(version or sys.version_info[:3])
+    bits = bits or struct.calcsize("P") * 8
+    ok = version[:2] == (3, 12) and bits == 64
+    text = ".".join(str(n) for n in version) + f" ({bits}-bit)"
+    return {"id": "python", "label": "Python 3.12, 64-bit", "ok": ok, "blocking": True,
+            "detail": text + ("" if ok else " — golem's Python packages install only on 64-bit Python 3.12 on "
+                              "Windows. Run the one-line install again: it installs Python 3.12 for you, next to "
+                              "this one, without touching it.")}
 
 
 # ── Reaper (écran 2) ──────────────────────────────────────────────────────────────────
@@ -197,8 +235,10 @@ def reaper_locate(src, path):
 def exe_version(path):
     try:
         r = subprocess.run(["powershell", "-NoProfile", "-Command",
-                            f"(Get-Item -LiteralPath '{path}').VersionInfo.ProductVersion"],
-                           capture_output=True, text=True, timeout=20, creationflags=NO_WINDOW)
+                            "[Console]::OutputEncoding=[Text.Encoding]::UTF8; "
+                            f"(Get-Item -LiteralPath {elevate_win.ps_quote(path)}).VersionInfo.ProductVersion"],
+                           capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=20,
+                           creationflags=NO_WINDOW)
         return r.stdout.strip() or None
     except Exception:
         return None
@@ -219,10 +259,17 @@ def reaper_detect(src):
             "can_locate": True, "default_dir": default_dir}
 
 
+def _reaper_dir(S):
+    """Le dossier REAPER tapé à l'écran, nettoyé : sans guillemets ni barre finale — « D:\\REAPER\\ » cassait la
+    citation de elevate_win._arg (le \\ final échappait le guillemet fermant)."""
+    d = (S.get("reaper_dir") or "").strip().strip('"').rstrip("\\/")
+    return d + "\\" if d.endswith(":") else d          # « D:\ » reste la racine (sans espace : jamais cité)
+
+
 def reaper_install(ctx):
     """Installe REAPER — dans le dossier choisi à l'écran (`S.reaper_dir`), sinon Program Files ; puis le
     RETIENT, pour que golem le lance de là."""
-    d = (ctx.S.get("reaper_dir") or "").strip().strip('"')
+    d = _reaper_dir(ctx.S)
     rc = run_elevated(ctx, "reaper", ["-Reaper"] + (["-ReaperDir", d] if d else []))
     if rc == 0 and d and not ctx.S["dry"]:
         try:
@@ -345,7 +392,7 @@ def launcher_script(target, python):
     Python de base, DEPUIS %TEMP% (la console ne garde pas ouvert le dossier qu'on supprime) ; `uninstall --dry-run`
     imprime le plan (le moteur ne touche à rien)."""
     base = _console_python(python)
-    return ("@echo off\r\nrem GoleM en console (depannage) - les raccourcis passent par pythonw, sans console\r\n"
+    return ("@chcp 65001>nul\r\n@echo off\r\nrem GoleM en console (depannage) - les raccourcis passent par pythonw, sans console\r\n"
             'if /i "%~1"=="uninstall" goto uninstall\r\n'
             f'cd /d "{target}"\r\nset PYTHONUTF8=1\r\n'
             f'"{python}" -m provision.desktop start %*\r\n'
@@ -372,6 +419,7 @@ def step_profile(ctx, target):
     ctx.write_engine(target)                     # écran Engine (coquille : Reaper seul sélectionnable)
     ctx.write_first_run(target)                  # écran « What do you play? » (bridge/first_run.py)
     # golem.cmd : le lanceur EN CONSOLE, pour qui veut lire ce qui se passe (dépannage) — et `golem.cmd uninstall`
+    # UTF-8 : la première ligne de launcher_script passe cmd.exe en page 65001, sinon un dossier non ASCII se lit faux
     with open(launcher_path(target), "w", encoding="utf-8") as f:
         f.write(launcher_script(target, sys.executable))
     # les raccourcis (Bureau, menu Démarrer, « Stop GoleM ») : la MÊME fonction que le setup du
@@ -466,27 +514,66 @@ def run_step(sid, ctx):
                     "-BridgePython", bridge_python(), "-EngineExe", engine_exe()]
         # OÙ EST REAPER, dit au script élevé (il ne regardait que Program Files) : le pare-feu vise CE reaper.exe,
         # et une installation demandée ici va dans le dossier choisi à l'écran
+        # REAPER n'est INSTALLÉ que s'il est le moteur choisi (écran Engine), comme sous Linux (install.sh --engine)
         found = reaper_detect(src)
+        want_reaper = not found["found"] and S.get("engine") == "reaper"
+        rdir = _reaper_dir(S)
         if found["found"]:
             switches += ["-ReaperDir", os.path.dirname(found["path"])]
-        else:
+        elif want_reaper:
             switches.append("-Reaper")
-            if (S.get("reaper_dir") or "").strip():
-                switches += ["-ReaperDir", S["reaper_dir"].strip().strip('"')]
+            if rdir:
+                switches += ["-ReaperDir", rdir]
+        stop_running(ctx, "system")
         rc = run_elevated(ctx, "system", switches)
-        if rc == 0 and not found["found"] and (S.get("reaper_dir") or "").strip() and not S["dry"]:
+        if rc == 0 and want_reaper and rdir and not S["dry"]:
             try:                                    # installé ailleurs que Program Files : golem le lancera de là
-                reaper_locate(src, S["reaper_dir"].strip().strip('"'))
+                reaper_locate(src, rdir)
             except Exception as e:
-                ctx.log(f"⚠ REAPER not found in {S['reaper_dir']} after install: {e}", "system")
+                ctx.log(f"⚠ REAPER not found in {rdir} after install: {e}", "system")
         return rc
     if sid == "bridge":
+        stop_running(ctx, "bridge")
         return step_bridge(ctx, target)
     if sid == "sounds":
         return step_sounds(ctx, target)
     if sid == "profile":
         return step_profile(ctx, target)
     return 1
+
+
+# ── RÉINSTALLER PAR-DESSUS UN GOLEM QUI TOURNE ────────────────────────────────────────────────────────────────────
+# L'étape système remplace la DLL du NAM et les plugins que REAPER tient ouverts, l'étape bridge le venv dont le bridge
+# exécute les fichiers : Windows refuse d'écraser un fichier ouvert. On arrête d'abord golem, comme `golem stop` sous
+# Linux (platform_linux.stop_golem) — par `provision.desktop stop` du dossier installé.
+def _reaper_running():
+    try:
+        out = subprocess.run(["tasklist", "/FO", "CSV", "/NH"], capture_output=True, text=True, encoding="utf-8",
+                             errors="replace", timeout=15, creationflags=NO_WINDOW).stdout.lower()
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return '"reaper.exe"' in out or '"ardour9-lua.exe"' in out
+
+
+def stop_running(ctx, step):
+    """Arrête golem s'il tourne (le bridge répond sur :8770, ou REAPER / le Golem Engine vivent). Jamais fatal."""
+    S = ctx.S
+    if S["dry"]:
+        return
+    target = S["dir"]
+    if not os.path.isfile(os.path.join(target, "provision", "desktop.py")):
+        return                                  # première installation : rien qui tourne de chez nous
+    if not (golem_answers() or _reaper_running()):
+        return
+    ctx.log("→ golem is running — stopping it before updating its files", step)
+    py = os.path.join(target, ".venv", "Scripts", "python.exe")
+    if not os.path.isfile(py):
+        py = _console_python(sys.executable)
+    try:
+        subprocess.run([py, "-m", "provision.desktop", "stop"], cwd=target, capture_output=True, timeout=180,
+                       env={**os.environ, **_py_env()}, creationflags=NO_WINDOW)
+    except (OSError, subprocess.SubprocessError) as e:
+        ctx.log(f"⚠ could not stop golem ({e}) — close it, then tap Retry if a step fails", step)
 
 
 def open_url(url):
@@ -515,6 +602,7 @@ def _profile_pids():
     try:
         out = subprocess.run(
             ["powershell.exe", "-NoProfile", "-Command",
+             "[Console]::OutputEncoding=[Text.Encoding]::UTF8; "
              "Get-CimInstance Win32_Process -Filter \"Name='msedge.exe' or Name='chrome.exe'\" | "
              "ForEach-Object { \"$($_.ProcessId) $($_.CommandLine)\" }"],
             capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=20,

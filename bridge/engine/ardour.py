@@ -476,7 +476,7 @@ def audio_seconds(path):
             dur = w.getnframes() / float(w.getframerate() or 1)
     except Exception:
         with contextlib.suppress(Exception):
-            r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path],
+            r = subprocess.run([C.ffprobe(), "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path],
                                capture_output=True, text=True, timeout=10)
             dur = float(r.stdout.strip())
     _DURATIONS[key] = round(dur + 0.1, 3) if dur else 30.0
@@ -496,7 +496,7 @@ BACKING_CACHE = os.path.join(C.ROOT, "assets", ".cache", "backing-wav")
 BACKING_KEEP = 4                          # chansons gardées décodées (≈ 100 Mo par stem de 5 minutes)
 
 
-def backing_load(cmd, rate=48000, cache_dir=None, ffmpeg="ffmpeg"):
+def backing_load(cmd, rate=48000, cache_dir=None, ffmpeg=None):
     """Le `load` d'une backing TEL QUE LE MOTEUR LE JOUE BIEN : chaque stem décodé UNE fois en WAV à la fréquence du
     moteur, dans un cache, et la commande nomme ces fichiers (`files`).
 
@@ -525,8 +525,14 @@ def backing_load(cmd, rate=48000, cache_dir=None, ffmpeg="ffmpeg"):
         if os.path.isfile(wav) and os.path.getsize(wav) > 44:
             return name, wav
         tmp = wav + ".part.wav"
-        r = subprocess.run([ffmpeg, "-hide_banner", "-loglevel", "error", "-y", "-i", path, "-ar", str(rate), "-c:a", "pcm_s16le", tmp],
-                           capture_output=True, text=True)
+        try:
+            r = subprocess.run([ffmpeg or C.ffmpeg(), "-hide_banner", "-loglevel", "error", "-y", "-i", path, "-ar", str(rate),
+                                "-c:a", "pcm_s16le", tmp], capture_output=True, text=True)
+        except OSError as e:
+            # ffmpeg absent (Windows/macOS) : le stem est lu tel quel, comme le promet la docstring — jamais d'exception
+            why = C.FFMPEG_MISSING if isinstance(e, FileNotFoundError) else str(e)
+            log.warning(f"ardour : stem {name} non décodé ({why}) — lu tel quel")
+            return name, path
         if r.returncode != 0 or not os.path.isfile(tmp):
             log.warning(f"ardour : stem {name} non décodé ({(r.stderr or '').strip()[-120:]}) — lu tel quel")
             return name, path

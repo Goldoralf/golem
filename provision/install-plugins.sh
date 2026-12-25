@@ -51,7 +51,9 @@ if ! ls "/usr/lib/lv2/" 2>/dev/null | grep -qi "Surge XT Effects"; then
     was="$(dpkg-query -W -f='${db:Status-Status}' "$pkg" 2>/dev/null || true)"
     receipt apt-snapshot before
     if [ -n "$pkg" ]; then receipt apt-requested "$pkg"; fi
-    dpkg -i "$SURGE_DEB" || apt-get -o DPkg::Lock::Timeout=300 -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold install -f -y
+    # apt résout les dépendances du .deb d'avance (xclip, libxcb-cursor0) : plus de « dependency problems » au journal
+    apt-get -o DPkg::Lock::Timeout=300 -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold install -y "$SURGE_DEB" \
+      || { dpkg -i "$SURGE_DEB" || apt-get -o DPkg::Lock::Timeout=300 -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold install -f -y; }
     if [ -n "$pkg" ] && [ "$was" != installed ]; then receipt deb "$pkg"; fi
     receipt apt-snapshot after
     rm -f "$SURGE_DEB"

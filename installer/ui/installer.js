@@ -369,7 +369,7 @@ function InstallRun({ st, uac, U, starting, onStart, onRetryItem, onStop, onRepo
       : fresh ? html`<h1>Install <small>${st.dir}</small></h1>` : html`<h1>Installing <small>${st.dir}</small></h1>`}
     ${fresh && uac ? html`<div class="card">${U.permission
       ? html`<p>${U.permission[0]}</p><p class="muted">${U.permission[1]}</p>`
-      : html`<p>Installing needs <b>Windows' permission, once</b>: a Windows prompt asks you to allow the setup to install the Visual C++ runtime, Reaper and the plugins golem plays (NAM, AVL Drumkits, Vitalium) in Program Files, and two firewall rules so Reaper and the Golem Engine accept nothing from the network. Approve it when it appears — it may blink in the taskbar.</p>
+      : html`<p>Installing needs <b>Windows' permission, once</b>: a Windows prompt asks you to allow the setup to install the Visual C++ runtime${st.engine === 'reaper' ? ', REAPER (unless it is already there)' : ''} and the plugins golem plays (NAM, AVL Drumkits, Vitalium, sfizz) in Program Files, and to set firewall rules: they <b>open</b> inbound TCP ports 8770 and 80 and UDP 5353 on every network, for golem's Python only, so your tablet and phones reach golem (each device still has to be paired), and keep REAPER and the Golem Engine closed to the network. Approve it when it appears — it may blink in the taskbar.</p>
         <p class="muted">That is the only part that runs as administrator. golem itself is copied to your folder and always runs as you; no password is asked or kept.</p>`}</div>` : ''}
     ${fresh ? html`<div class="eta"><b>${I.total_est ? cap(about(I.total_est)) : 'Ready'}</b>
         <span class="muted">${I.total_est ? 'for everything below · you can use the computer meanwhile' : 'each step below shows its time'}</span>
@@ -411,6 +411,7 @@ function App() {
   const [engines, setEngines] = useState(null);
   const [size, setSize] = useState(null);
   const [dir, setDir] = useState(null);
+  const [dirErr, setDirErr] = useState(null);              // dossier refusé par le serveur (macOS : Documents, Bureau…)
   const [pw, setPw] = useState('');
   const [pwErr, setPwErr] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -519,7 +520,12 @@ function App() {
     if (n > i) {
       if (cur === 'play') { await api('/api/config', { instrument: st.instrument }); await refresh(); }
       if (cur === 'engine') { await api('/api/config', { engine: st.engine }); await refresh(); }
-      if (cur === 'where') { await api('/api/config', { dir: dir ?? st.dir }); await refresh(); }
+      if (cur === 'where') {
+        const r = await api('/api/config', { dir: dir ?? st.dir });
+        setDirErr((r && r.error) || null);
+        if (r && r.error) return;                            // on reste sur l'écran du dossier : il est refusé
+        await refresh();
+      }
       if (cur === 'size') { await api('/api/config', { packs: st.packs }); await refresh(); }
       // une clé tapée puis « Finish » sans « Save » : on l'enregistre, on ne la perd pas en silence
       if (cur === 'connect' && U.connect === 'form' && !(await saveKeys())) return;
@@ -722,7 +728,8 @@ function App() {
       ${reaper && !reaper.found && log.length ? html`<div class="log" ref=${logEl}>${log.map(l => html`<span class=${cls('ln', l.line.startsWith('$') && 'cmd', l.line.startsWith('✗') && 'err', l.line.startsWith('▶') && 'hd')}>${l.line}</span>`)}</div>` : ''}`,
     where: () => html`
       <h1>Where golem lives</h1>
-      <div class="field"><label>Install folder</label><input type="text" value=${dir ?? st.dir} onInput=${e => setDir(e.target.value)} spellcheck="false" /></div>
+      <div class="field"><label>Install folder</label><input type="text" value=${dir ?? st.dir} onInput=${e => { setDir(e.target.value); setDirErr(null); }} spellcheck="false" /></div>
+      ${dirErr ? html`<p class="bad">✗ ${dirErr}</p>` : ''}
       <p class="muted">golem lives in one folder: code, presets, your sounds. Keep it on a local disk, not a network share.</p>
       <div class="card"><b>Two ways to use it — both are installed</b>
         <div class="uses"><div><b>golem</b><span>opens in a window on this computer.</span></div>

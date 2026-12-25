@@ -96,16 +96,39 @@ _ENV = {"in": "GOLEM_FCB_PORT", "out": "GOLEM_MIDI_PORT"}
 
 def din_port(kind):
     """Le port choisi pour la prise DIN `in` (pédalier) ou `out` (Whammy) : la variable d'environnement
-    d'abord (l'ancien réglage, gardé pour qui l'a posé), sinon l'écran Soundcard. None = aucun."""
+    d'abord (l'ancien réglage, gardé pour qui l'a posé), sinon l'écran Soundcard, sinon LA prise de la carte active
+    (card_default). None = aucun."""
     env = (os.environ.get(_ENV[kind]) or "").strip()
     if env and not env.startswith("hw:"):
         return env
-    return _cfg().get(kind) or None
+    return _cfg().get(kind) or card_default(kind)
+
+
+def card_default(kind):
+    """Aucun choix : la prise `kind` de la carte son ACTIVE quand elle en a exactement une — comme sous Linux, où le
+    pédalier joue sur le DIN de la carte adoptée sans rien choisir (audit 2026-12-25 : sous Windows/macOS le pédalier et
+    la Whammy restaient muets tant qu'on n'avait pas choisi le port à la main, et Health ne le disait pas). Rien n'est
+    écrit : un choix fait à l'écran l'emporte toujours. None si la carte n'a pas de prise, ou en a plusieurs."""
+    if sys.platform not in ("win32", "darwin"):
+        return None
+    try:
+        from .state import state
+        driver = (getattr(state, "cards", None) or {}).get("active") or None
+        p = ports()
+        card = card_ports((p.get("in") or []) + (p.get("out") or []), driver)
+        mine = [n for n in p.get(kind) or [] if clean(n).casefold() in card]
+    except Exception:
+        return None
+    return clean(mine[0]) if len(mine) == 1 else None
 
 
 def din_source(kind):
     env = (os.environ.get(_ENV[kind]) or "").strip()
-    return "env" if env and not env.startswith("hw:") else ("screen" if _cfg().get(kind) else None)
+    if env and not env.startswith("hw:"):
+        return "env"
+    if _cfg().get(kind):
+        return "screen"
+    return "card" if card_default(kind) else None
 
 
 def set_din_port(kind, name):

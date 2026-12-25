@@ -206,10 +206,14 @@ def frames(block, fps=15, width=1024, stop=None):
     if not g:
         return
     env = dict(os.environ, DISPLAY=g["display"])
-    cmd = ["ffmpeg", "-loglevel", "error", "-f", "x11grab", "-draw_mouse", "0", "-framerate", str(fps),
+    from . import config as C
+    cmd = [C.ffmpeg(), "-loglevel", "error", "-f", "x11grab", "-draw_mouse", "0", "-framerate", str(fps),
            "-video_size", f"{g['w']}x{g['h']}", "-i", f"{g['display']}+{g['x']},{g['y']}",
            "-vf", f"scale={min(width, g['w'])}:-2", "-f", "mjpeg", "-q:v", "6", "pipe:1"]
-    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=env)
+    try:
+        proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=env)
+    except OSError:                                       # ffmpeg absent : pas de flux, le client verra l'image vide
+        return
     buf, last_check = b"", time.monotonic()
     try:
         while not (stop and stop.is_set()):

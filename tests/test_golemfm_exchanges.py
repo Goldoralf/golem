@@ -99,7 +99,7 @@ def test_le_battement_dit_l_espace_courant(tmp_path, monkeypatch):
     doc["band"] = None                                                          # « Aucun » choisi
     st = rs.light()
     assert "space" in st and st["space"] is None
-    doc["band"] = {"id": "sexy-chocolat"}                                       # groupe local pas synchronisé
+    doc["band"] = {"id": "local-band"}                                       # groupe local pas synchronisé
     assert "space" not in rs.light()                                            # on ne sait pas : absent
 
 

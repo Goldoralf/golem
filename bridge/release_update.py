@@ -131,6 +131,28 @@ def _sha(path):
         return None
 
 
+def extract(zpath, out):
+    """Extrait le zip dans `out`, en gardant le bit d'exécution des fichiers : zipfile.extractall ne pose aucun mode
+    Unix, et provision/reload.sh, install-macos.command… arrivaient en 0644 après une mise à jour depuis l'archive
+    (Linux sans .git, macOS) — desktop_steps les recopie ensuite tels quels (copy2)."""
+    with zipfile.ZipFile(zpath) as z:
+        for m in z.namelist():                              # jamais hors du dossier d'extraction
+            if m.startswith("/") or ".." in m.replace("\\", "/").split("/"):
+                raise ValueError(f"unsafe path in the archive: {m}")
+        z.extractall(out)
+        if os.name == "nt":
+            return
+        for zi in z.infolist():
+            mode = (zi.external_attr >> 16) & 0o777
+            if zi.is_dir() or not mode & 0o111:
+                continue
+            path = os.path.join(out, zi.filename)
+            try:
+                os.chmod(path, os.stat(path).st_mode | (mode & 0o111))
+            except OSError:
+                pass
+
+
 def download(tag, dest_dir):
     """Le zip du tag (la même adresse que provision/bootstrap.ps1), extrait : rend le dossier de la version."""
     url = f"{REPO}/archive/refs/tags/{tag}.zip"
@@ -139,11 +161,7 @@ def download(tag, dest_dir):
     with urllib.request.urlopen(req, timeout=120) as r, open(zpath, "wb") as f:
         shutil.copyfileobj(r, f)
     out = os.path.join(dest_dir, "x")
-    with zipfile.ZipFile(zpath) as z:
-        for m in z.namelist():                              # jamais hors du dossier d'extraction
-            if m.startswith("/") or ".." in m.replace("\\", "/").split("/"):
-                raise ValueError(f"unsafe path in the archive: {m}")
-        z.extractall(out)
+    extract(zpath, out)
     inner = [os.path.join(out, d) for d in os.listdir(out) if os.path.isdir(os.path.join(out, d))]
     if len(inner) != 1 or not all(os.path.isdir(os.path.join(inner[0], d)) for d in ("bridge", "provision")):
         raise ValueError("the downloaded archive is not a golem release")

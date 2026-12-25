@@ -522,9 +522,11 @@ def present_usb_ids():
     ids = set()
     try:
         out = subprocess.run(["powershell", "-NoProfile", "-Command",
+                              "[Console]::OutputEncoding=[Text.Encoding]::UTF8; "
                               "Get-PnpDevice -PresentOnly | Where-Object { $_.InstanceId -like 'USB*VID_*' } "
                               "| ForEach-Object { $_.InstanceId }"],
-                             capture_output=True, text=True, timeout=20, creationflags=0x08000000).stdout
+                             capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=20,
+                             creationflags=0x08000000).stdout
         for m in re.finditer(r"VID_([0-9A-Fa-f]{4})&PID_([0-9A-Fa-f]{4})", out):
             ids.add(f"{m.group(1).lower()}:{m.group(2).lower()}")
     except Exception as e:

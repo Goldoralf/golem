@@ -1016,6 +1016,9 @@ class H(BaseHTTPRequestHandler):
             return self._send(200, {"ok": ok, "error": err if not ok else None})
         if u.path == "/api/config":
             sz = P.sizes(S["src"], S["dir"])
+            refused = _tcc_refusal(str(b["dir"])) if b.get("dir") else None
+            if refused:
+                return self._send(400, {"ok": False, "error": refused, "dir": S["dir"]})
             with LOCK:
                 if b.get("dir"):
                     S["dir"] = os.path.expanduser(str(b["dir"]))
@@ -1212,6 +1215,18 @@ def _watchdog(idle_secs=900):
             _exit(0)
 
 
+def _tcc_refusal(path):
+    """macOS : la phrase qui refuse un dossier d'installation protégé (Documents, Bureau, Téléchargements, disque
+    externe), None sinon. golem.app, le bash élevé et l'agent d'ouverture de session n'y lisent pas : golem s'y
+    figerait sur les questions de macOS. Ailleurs (Linux, Windows) le module n'a pas tcc_protected : rien n'est refusé."""
+    where = getattr(P, "tcc_protected", lambda _p: None)(path)
+    if not where:
+        return None
+    place = P.tcc_place(where) if hasattr(P, "tcc_place") else f"your {where} folder"
+    return (f"macOS protects {place}: golem would freeze on its permission prompts. "
+            "Choose a folder in your home, for example ~/golem")
+
+
 def main(argv=None):
     # une sortie qui ne sait pas écrire un caractère (Windows, cp1252 : « → ») ne doit jamais tuer le serveur
     for _st in (sys.stdout, sys.stderr):
@@ -1237,7 +1252,10 @@ def main(argv=None):
     else:
         S["src"] = os.path.abspath(a.src)
         S["engine"] = installer_default_engine(S["src"])   # le Golem Engine là où il s'installe, sinon REAPER
-        if a.dir:
+        refused = _tcc_refusal(a.dir) if a.dir else None
+        if refused:
+            print(f"--dir {a.dir} ignored: {refused}", file=sys.stderr, flush=True)
+        if a.dir and not refused:
             S["dir"] = os.path.abspath(os.path.expanduser(a.dir))
         elif (os.path.isdir(os.path.join(S["src"], ".git")) and not _in_cache(S["src"])
               and not getattr(P, "tcc_protected", lambda _p: None)(S["src"])):

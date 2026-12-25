@@ -171,3 +171,203 @@ def test_la_fenetre_de_l_installateur_se_suit_par_son_profil(monkeypatch):
         raise OSError("ps")
     monkeypatch.setattr(subprocess, "run", boom)
     assert M.app_alive() is True
+
+
+# ── audit macOS du 2026-12-25 ────────────────────────────────────────────────────────────────────────────────────────
+def _sh():
+    return open(os.path.join(ROOT, "provision", "macos", "install-system.sh"), encoding="utf-8").read()
+
+
+def _section(sh, start, end):
+    i = sh.index(start)
+    return sh[i:sh.index(end, i)]
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="chemins et droits POSIX de macOS")
+def test_an_external_drive_is_protected_unless_the_home_lives_there(monkeypatch, tmp_path):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    assert M.tcc_protected("/Volumes/USB/golem") == "Volumes"
+    assert M.tcc_place("Volumes") == "an external drive" and M.tcc_place("Documents") == "your Documents folder"
+    monkeypatch.setattr(M, "VOLUMES", str(tmp_path))          # le dossier personnel SUR le disque externe
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    assert M.tcc_protected(str(tmp_path / "home" / "golem")) is None
+
+
+def _installer_server(monkeypatch):
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("golem_installer_mac", os.path.join(ROOT, "installer", "server.py"))
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    monkeypatch.setattr(m, "P", M)
+    return m
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="chemins et droits POSIX de macOS")
+def test_a_protected_install_folder_is_refused_on_screen(monkeypatch, tmp_path):
+    """Le dossier d'INSTALLATION dans Documents/Bureau/Téléchargements : 400 et une phrase, S["dir"] inchangé ; un
+    module sans tcc_protected (Linux, Windows) ne refuse rien."""
+    import http.client
+    import threading
+    from http.server import ThreadingHTTPServer
+    monkeypatch.setenv("HOME", str(tmp_path))
+    m = _installer_server(monkeypatch)
+    m.S["src"], m.S["dir"] = ROOT, str(tmp_path / "golem")
+    assert "macOS protects your Documents folder" in m._tcc_refusal(str(tmp_path / "Documents" / "golem"))
+    assert "~/golem" in m._tcc_refusal("~/Downloads/golem")
+    assert m._tcc_refusal(str(tmp_path / "golem")) is None
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), m.H)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        def post(body):
+            c = http.client.HTTPConnection("127.0.0.1", srv.server_address[1], timeout=10)
+            c.request("POST", "/api/config", body=json.dumps(body),
+                      headers={"Content-Type": "application/json", "X-Golem-Token": m.S["token"]})
+            r = c.getresponse()
+            return r.status, json.loads(r.read() or b"{}")
+        code, r = post({"dir": str(tmp_path / "Desktop" / "golem")})
+        assert code == 400 and "Desktop" in r["error"] and m.S["dir"] == str(tmp_path / "golem")
+        code, r = post({"dir": str(tmp_path / "music" / "golem")})
+        assert code == 200 and m.S["dir"] == str(tmp_path / "music" / "golem")
+    finally:
+        srv.shutdown()
+        srv.server_close()
+
+    class NoTcc:
+        pass
+    monkeypatch.setattr(m, "P", NoTcc)
+    assert m._tcc_refusal(str(tmp_path / "Documents" / "golem")) is None
+
+
+class _Ctx:
+    def __init__(self, S):
+        self.S, self.lines = S, []
+
+    def log(self, line, step):
+        self.lines.append(line)
+
+    def run(self, cmd, step, **k):
+        return 0
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="chemins et droits POSIX de macOS")
+def test_the_source_step_refuses_a_protected_target(monkeypatch, tmp_path):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    copied = []
+    monkeypatch.setattr(M, "step_source", lambda ctx, src, target: copied.append(target) or 0)
+    ctx = _Ctx({"src": ROOT, "dir": str(tmp_path / "Documents" / "golem"), "dry": False})
+    assert M.run_step("source", ctx) == 1 and not copied
+    assert any("macOS protects" in ln and "~/golem" in ln for ln in ctx.lines)
+    ctx = _Ctx({"src": ROOT, "dir": str(tmp_path / "golem"), "dry": False})
+    assert M.run_step("source", ctx) == 0 and copied == [str(tmp_path / "golem")]
+
+
+def test_a_failed_staging_stops_the_log_tail(monkeypatch, tmp_path):
+    """_stage_system_script qui lève ne laisse pas le fil du journal tourner (audit 2026-12-25)."""
+    threads = []
+    real = M.threading.Thread
+
+    def spy(*a, **k):
+        t = real(*a, **k)
+        threads.append(t)
+        return t
+    monkeypatch.setattr(M.threading, "Thread", spy)
+    monkeypatch.setenv("TMPDIR", str(tmp_path))
+
+    def boom(src):
+        raise OSError("disk full")
+    monkeypatch.setattr(M, "_stage_system_script", boom)
+    with pytest.raises(OSError):
+        M.run_elevated(_Ctx({"src": ROOT, "dry": False, "log": []}), "system", ["--nam"])
+    assert threads and not threads[0].is_alive()
+
+
+def test_finish_asks_the_automation_question_and_the_texts_say_why(monkeypatch, tmp_path):
+    started = []
+    monkeypatch.setattr(M.subprocess, "Popen", lambda cmd, **k: started.append(cmd))
+    monkeypatch.setenv("HOME", str(tmp_path))
+    (tmp_path / "Library" / "Logs").mkdir(parents=True)
+    py = tmp_path / "golem" / ".venv" / "bin" / "python"
+    py.parent.mkdir(parents=True)
+    py.write_text("")
+    assert M.finish(_Ctx({"dry": False, "dir": str(tmp_path / "golem")})) is True
+    assert started[0] == M.AUTOMATION_PROBE and "System Events" in started[0][2]
+    assert started[1][1:] == ["-m", "provision.desktop", "start"]
+    u = M.ui()
+    assert "Microphone" in u["first_run"] and "Automation" in u["first_run"]
+    # l'étape system pose toujours le NAM bâti par golem (lit l'A2) : plus d'avertissement « A2 »
+    assert not any("A2" in "".join(row) for row in u["next"])
+
+
+def test_sfizz_and_pawpaw_never_stop_the_system_step():
+    """sfizz 1.2.3 et PawPaw 1.1 déclarent hostArchitectures="x86_64" (binaires universels) : posés par leurs charges
+    utiles, Rosetta + installer en repli, et un échec n'arrête jamais le script."""
+    sh = _sh()
+    assert "ensure_rosetta()" in sh and "softwareupdate --install-rosetta --agree-to-license" in sh
+    assert "pkgutil --expand-full" in sh and "/Library/Audio/Plug-Ins/?*" in sh
+    for start, end in (('if [ "$DO_SFIZZ" = 1 ]', '# ── Vitalium'), ('if [ "$DO_VITALIUM" = 1 ]', '# Dragonfly')):
+        part = _section(sh, start, end)
+        assert "install_plugin_pkg" in part
+        assert "fail " not in part and "install_pkg " not in part and "exit 1" not in part
+    # Rosetta n'est plus demandée AVANT d'essayer les charges utiles
+    fn = _section(sh, "install_plugin_pkg() {", "\n}\n")
+    assert fn.index("pkg_payloads") < fn.index("ensure_rosetta")
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="bash")
+def test_pkg_payloads_lands_each_component_at_its_install_location(tmp_path):
+    """pkg_payloads exécuté pour de vrai, pkgutil/ditto/chown simulés : la disposition des paquets épinglés
+    (sfizz : un composant par format, install-location = le dossier du format ; vu le 2026-12-25)."""
+    import subprocess
+    sh = _sh()
+    fn = sh[sh.index("warn() {"):sh.index("\n", sh.index("warn() {"))] + "\n" + _section(sh, "pkg_payloads() {", "\n}\n") + "\n}\n"
+    fake = tmp_path / "expanded"
+    for comp, loc, bundle in (("sfizz-lv2.pkg", "/Library/Audio/Plug-Ins/LV2/", "sfizz.lv2"),
+                              ("sfizz-vst3.pkg", "/Library/Audio/Plug-Ins/VST3/", "sfizz.vst3"),
+                              ("evil.pkg", "/usr/local/bin/", "evil")):
+        (fake / comp / "Payload" / bundle).mkdir(parents=True)
+        (fake / comp / "PackageInfo").write_text(f'<pkg-info overwrite-permissions="true" install-location="{loc}" auth="root">\n')
+    script = fn + f'''
+pkgutil() {{ cp -R "{fake}" "$3"; }}
+mkdir() {{ case "$2" in /Library/*|/usr/*) return 0 ;; esac; command mkdir "$@"; }}
+ditto() {{ echo "DITTO $(ls "$1") $2"; }}
+chown() {{ echo "CHOWN $*"; }}
+pkg_payloads x.pkg sfizz; echo "RC=$?"
+'''
+    out = subprocess.run(["bash", "-c", script], capture_output=True, text=True, timeout=30)
+    text = out.stdout + out.stderr
+    assert "DITTO sfizz.lv2 /Library/Audio/Plug-Ins/LV2" in text
+    assert "DITTO sfizz.vst3 /Library/Audio/Plug-Ins/VST3" in text
+    assert "CHOWN -R root:wheel /Library/Audio/Plug-Ins/LV2/sfizz.lv2" in text
+    assert "evil.pkg skipped" in text and "DITTO evil" not in text
+    assert "RC=0" in text
+
+
+def test_the_golem_nam_build_is_sealed_and_its_backup_cleared():
+    sh = _section(_sh(), 'mark="/Library/Audio/Plug-Ins/VST3/.golem-nam-version"', "# ── AVL Drumkits")
+    # le fichier « Icon\r » de l'archive 0.8.2 casse le scellement : ôté AVANT codesign, et un échec se DIT
+    assert sh.index('"$vst/Icon"$\'\\r\'') < sh.index("codesign --force --deep -s -")
+    assert "codesign --force --deep -s - \"$vst\" 2>/dev/null\n" not in sh and "|| warn" in sh
+    assert 'rm -rf "$tmp" "$vst.golem-prev"' in sh
+
+
+def test_the_reaper_image_licence_is_answered_without_a_terminal():
+    fn = _section(_sh(), "mount_dmg() {", "\n}\n")
+    assert "yes | PAGER=cat hdiutil attach" in fn and "-noverify" in fn
+
+
+def test_the_launcher_prefers_python_3_12():
+    # python-rtmidi 1.5.8 : wheels macOS cp312 seulement — en 3.13, pip compile (audit 2026-12-25)
+    cmd = open(os.path.join(ROOT, "install-macos.command"), encoding="utf-8").read()
+    loop = cmd[cmd.index("for c in"):cmd.index("; do")]
+    assert loop.index("python3.12") < loop.index("python3.13")
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="bash")
+def test_the_linux_bootstrap_sends_a_mac_to_its_own_installer(tmp_path):
+    import subprocess
+    (tmp_path / "uname").write_text("#!/bin/sh\necho Darwin\n")
+    (tmp_path / "uname").chmod(0o755)
+    env = {**os.environ, "PATH": f"{tmp_path}:{os.environ['PATH']}", "GOLEM_SRC": ""}
+    r = subprocess.run(["bash", os.path.join(ROOT, "provision", "bootstrap.sh")], capture_output=True, text=True,
+                       env=env, timeout=30, cwd=str(tmp_path))
+    assert r.returncode == 1 and "double-click install-macos.command" in r.stderr

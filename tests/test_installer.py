@@ -111,6 +111,33 @@ def test_les_verifications_disent_ce_qui_bloque(monkeypatch):
     assert ch["disk"]["ok"] is True
 
 
+def test_debian_12_est_refuse_avant_d_installer(monkeypatch):
+    """Audit 2026-12-25 (Debian 12 en conteneur) : tout était vert, puis numpy refusait Python 3.11 au bout de 4 min et
+    les plugins précompilés (glibc 2.38) restaient muets."""
+    m = _linux()
+    monkeypatch.setattr(m, "glibc_version", lambda: (2, 36))
+    monkeypatch.setattr(m.sys, "version_info", (3, 11, 2))
+    monkeypatch.setattr(m.sys, "version", "3.11.2 (main)")
+    monkeypatch.setattr(m, "has_internet", lambda *a, **k: True)
+    ch = {c["id"]: c for c in m.checks()}
+    assert ch["glibc"]["ok"] is False and ch["glibc"]["blocking"] is True and "2.36" in ch["glibc"]["detail"]
+    assert ch["python"]["ok"] is False and ch["python"]["blocking"] is True and "3.12" in ch["python"]["detail"]
+    monkeypatch.setattr(m, "glibc_version", lambda: (2, 41))
+    assert {c["id"]: c for c in m.checks()}["glibc"]["ok"] is True
+
+
+def test_un_compte_hors_du_groupe_sudo_est_dit(monkeypatch):
+    m = _linux()
+    import grp
+    monkeypatch.setattr(m.os, "geteuid", lambda: 1000)
+    monkeypatch.setattr(m.os, "getgroups", lambda: [1000])
+    monkeypatch.setattr(grp, "getgrgid", lambda g: type("G", (), {"gr_name": "users"})())
+    row = m.sudo_row()
+    assert row["ok"] is False and row["blocking"] is False and "usermod -aG sudo" in row["detail"]
+    monkeypatch.setattr(grp, "getgrgid", lambda g: type("G", (), {"gr_name": "sudo"})())
+    assert m.sudo_row()["ok"] is True
+
+
 def test_sans_apt_le_systeme_bloque_et_dit_pourquoi(monkeypatch):
     m = _linux()
     monkeypatch.setattr(m, "os_release", lambda: {"ID": "fedora", "VERSION_ID": "41", "PRETTY_NAME": "Fedora Linux 41"})

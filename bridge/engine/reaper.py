@@ -135,6 +135,14 @@ class ReaperEngine(EngineAdapter):
             if not desktop.reaper_running():
                 return True
             time.sleep(0.3)
+        import sys
+        if sys.platform == "darwin" and force_close_reaper(pids):
+            # le « quit » par Apple Event n'a rien fait (autorisation refusée, boîte modale) : terminé
+            end = time.time() + 6
+            while time.time() < end:
+                if not desktop.reaper_running():
+                    return True
+                time.sleep(0.3)
         return False
 
     def restart(self, why="requested"):

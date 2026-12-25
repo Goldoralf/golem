@@ -5,7 +5,7 @@
 #
 # Il ne fait QUE trois choses, SANS droits d'administrateur :
 #   1. verifier le strict minimum (Windows 10 2004+ ou 11, x64) - le reste est verifie A L'ECRAN ;
-#   2. trouver Python 3.10+ ou poser Python 3.12 POUR CET UTILISATEUR (empreinte et signature verifiees,
+#   2. trouver Python 3.12 64 bits ou poser Python 3.12 POUR CET UTILISATEUR (empreinte et signature verifiees,
 #      dans %LOCALAPPDATA%\Programs\Python, sans toucher au PATH) ;
 #   3. recuperer GoleM a la derniere release dans %LOCALAPPDATA%\golem-installer, et ouvrir
 #      l'installateur graphique (installer/server.py) dans le navigateur.
@@ -31,7 +31,13 @@ $pyUrl = 'https://www.python.org/ftp/python/3.12.10/python-3.12.10-amd64.exe'
 $pySha = '67b5635e80ea51072b87941312d00ec8927c4db9ba18938f7ad2d27b328b95fb'
 
 function Say($m) { Write-Host "> $m" -ForegroundColor Cyan }
-function Die($m) { Write-Host "x $m" -ForegroundColor Red; exit 1 }
+# `irm | iex` : pas de fichier ($PSCommandPath vide) - `exit` fermerait la fenetre de l'utilisateur avant qu'il lise
+# le message ; on leve une erreur a la place, qui arrete le script et garde la console. -File : `exit 1`, comme avant.
+function Die($m) {
+    Write-Host "x $m" -ForegroundColor Red
+    if ($PSCommandPath) { exit 1 }
+    throw "golem bootstrap stopped: $m"
+}
 
 # LA LISTE SIGNEE DE LA RELEASE (docs/release-signing.md, section 5 ; pendant de verify_archive de bootstrap.sh). Une
 # archive GitHub ne se signe pas : la release joint SHA256SUMS (l'empreinte de chaque fichier du tag) et SHA256SUMS.sig.
@@ -99,18 +105,24 @@ if ($build -lt 19041) { Die "golem needs Windows 10 version 2004 or later (this 
 # le cache de pip (%LOCALAPPDATA%\pip) existait-il AVANT golem ? Note des maintenant, avant tout pip (celui du venv,
 # au setup, le cree) : la desinstallation ne propose de l'effacer que s'il est ne de golem (prior.pip_cache_existed)
 $pipCacheExisted = [bool](Test-Path -LiteralPath (Join-Path $env:LOCALAPPDATA 'pip'))
+# SEUL un CPython 3.12 64 bits convient : bridge/requirements.lock n'a de roues Windows que pour lui (python-rtmidi
+# 1.5.8 s'arrete a cp312, numpy/onnxruntime veulent 3.11+, pas d'onnxruntime 32 bits). Un autre Python sur le PATH
+# (3.11, 3.13, 32 bits) faisait echouer le setup bien plus loin : on pose alors NOTRE 3.12, a cote, sans y toucher.
+function Test-Python($exe) {
+    try {
+        $v = & $exe -c "import sys, struct; print(sys.version_info[:2] == (3, 12) and struct.calcsize('P') == 8)" 2>$null
+        return ($v -eq 'True')
+    } catch { return $false }
+}
 function Find-Python {
     $cands = @(
         (Join-Path $env:LOCALAPPDATA 'Programs\Python\Python312\python.exe'),
         (Join-Path $env:ProgramFiles 'Python312\python.exe')
     )
-    foreach ($c in $cands) { if (Test-Path $c) { return $c } }
+    foreach ($c in $cands) { if ((Test-Path $c) -and (Test-Python $c)) { return $c } }
     # le `python.exe` de WindowsApps est un raccourci vers le Store, pas un Python : on l'ecarte
-    $onPath = Get-Command python.exe -ErrorAction SilentlyContinue | Where-Object { $_.Source -notlike '*WindowsApps*' } | Select-Object -First 1
-    if ($onPath) {
-        $v = & $onPath.Source -c 'import sys; print(sys.version_info >= (3, 10))' 2>$null
-        if ($v -eq 'True') { return $onPath.Source }
-    }
+    $onPath = Get-Command python.exe -All -ErrorAction SilentlyContinue | Where-Object { $_.Source -notlike '*WindowsApps*' }
+    foreach ($p in $onPath) { if (Test-Python $p.Source) { return $p.Source } }
     return $null
 }
 $python = Find-Python
@@ -176,6 +188,14 @@ if ($env:GOLEM_SRC -and (Test-Path (Join-Path $env:GOLEM_SRC 'provision'))) {
 } else {
     $ref = $env:GOLEM_REF
     $api = 'https://api.github.com/repos/' + ($repo -replace '^https://github.com/', '')
+    # d'abord la REDIRECTION de /releases/latest (vers .../releases/tag/<tag>) : pas l'API, dont la limite sans
+    # jeton (60 requetes/heure par adresse) tombe vite derriere un NAT de salle ou d'ecole ; l'API reste en repli
+    if (-not $ref) {
+        try {
+            $loc = curl.exe -sSI -o NUL -w '%{redirect_url}' "$repo/releases/latest" 2>$null
+            if ($LASTEXITCODE -eq 0 -and $loc -match '/releases/tag/([^/?#\s]+)$') { $ref = $Matches[1] }
+        } catch { }
+    }
     if (-not $ref) { try { $ref = (Invoke-RestMethod "$api/releases/latest").tag_name } catch { } }
     # le PLUS RECENT par numero de version, pas le premier que l'API rend : v2.10.0 passe apres v2.9.0 (fichier ASCII : PowerShell 5)
     if (-not $ref) { try { $ref = ((Invoke-RestMethod "$api/tags") | Where-Object { $_.name -match '^v\d+(\.\d+)+$' } |

@@ -71,17 +71,29 @@ def default_dir():
 # élevé par osascript, golem.app (non signée) et l'agent d'ouverture de session n'en ont pas — « Operation not
 # permitted (126) » sur install-system.sh, vu le 2026-10-16 avec un clone sur le Bureau.
 TCC_PROTECTED = ("Desktop", "Documents", "Downloads")
+# /Volumes : les disques externes (« Removable Volumes » pour TCC) — et un disque absent à l'ouverture de session
+# laisse golem sans dossier. Sauf si le dossier personnel lui-même y vit : ~/golem doit rester possible.
+VOLUMES = "/Volumes"
 
 
 def tcc_protected(path):
-    """Le dossier protégé qui contient `path` (« Desktop »…), None sinon."""
+    """Le dossier protégé qui contient `path` (« Desktop »…, « Volumes » pour un disque externe), None sinon.
+    Sert deux fois : la source y est recopiée ailleurs (run_step « source »), une CIBLE y est refusée
+    (installer/server.py, /api/config et --dir)."""
     home = os.path.realpath(os.path.expanduser("~"))
-    p = os.path.realpath(path)
+    p = os.path.realpath(os.path.expanduser(path))
     for name in TCC_PROTECTED:
         root = os.path.join(home, name)
         if p == root or p.startswith(root + os.sep):
             return name
+    if p.startswith(VOLUMES + os.sep) and not home.startswith(VOLUMES + os.sep):
+        return "Volumes"
     return None
+
+
+def tcc_place(where):
+    """« your Documents folder », « an external drive » — la phrase de l'écran."""
+    return "an external drive" if where == "Volumes" else f"your {where} folder"
 
 
 def pins(src):
@@ -114,9 +126,10 @@ def ui():
         "next": [
             ["", "Settings ▸ Soundcard", ": pick your audio interface (Core Audio) — until then golem uses the Mac's default input and output."],
             ["", "Settings ▸ Calibration", ": the pedalboard and your MIDI pedals (CoreMIDI sees class-compliant devices without a driver)."],
-            ["warn", "A2 amp captures", " don't play on macOS yet: the official NAM plugin cannot read that format. golem marks those blocks and offers a non-A2 capture."],
         ],
-        "first_run": "golem starts when you close the installer below. The first start takes a minute or two. When golem plays on REAPER: until REAPER is licensed, it shows its evaluation window at every start — close it; golem keeps running behind it. macOS may ask once whether Python may control « System Events » (to hide Reaper): allow it.",
+        # plus d'avertissement « A2 » (2026-12-25) : l'étape system pose toujours le NAM bâti par golem (pins.json
+        # nam_golem, 0.8.2), qui lit les captures A2 — et rig.nam_unreadable() lit son témoin
+        "first_run": "golem starts when you close the installer below. The first start takes a minute or two. When golem plays on REAPER: until REAPER is licensed, it shows its evaluation window at every start — close it; golem keeps running behind it. macOS asks two permissions on the first start — allow both: Microphone for REAPER (the guitar input goes through it; without it golem plays silence), and Automation, so golem may control REAPER and System Events (to hide and quit REAPER).",
         "done_note": "Only Reaper (in /Applications) and the plugins golem plays (NAM, AVL Drumkits, sfizz, Vitalium, in /Library/Audio/Plug-Ins) were installed with administrator rights. golem itself runs as you, in its folder.",
         "vital": True,
         "vital_installer": "macOS installer",
@@ -179,7 +192,7 @@ def checks():
         {"id": "clt", "label": "Apple Command Line Tools", "ok": clt_ok(), "blocking": True,
          "detail": "installed" if clt_ok() else "missing — run « xcode-select --install » in Terminal, accept, then start the installer again"},
         {"id": "python", "label": "Python 3.12 or 3.13", "ok": python_ok(), "blocking": True,
-         "detail": sys.version.split()[0] + ("" if python_ok() else " — install Python 3.13 from python.org (3.14 and later lack onnxruntime)")},
+         "detail": sys.version.split()[0] + ("" if python_ok() else " — install Python 3.12 from python.org (3.14 and later lack onnxruntime)")},
     ]
 
 
@@ -190,8 +203,8 @@ PY_MIN, PY_MAX = (3, 12), (3, 13)
 
 
 def clt_ok():
-    """Les Command Line Tools (ou Xcode) : python-rtmidi 1.5.8 n'a AUCUN wheel macOS, pip le compile à l'étape
-    bridge. Sans eux, /usr/bin/clang n'est qu'un relais qui ouvre la fenêtre d'installation d'Apple, et pip
+    """Les Command Line Tools (ou Xcode) : python-rtmidi 1.5.8 n'a de wheels macOS (arm64, x86_64) que pour cp312 —
+    en 3.13, pip le compile à l'étape bridge (install-macos.command préfère donc la 3.12). Sans eux, /usr/bin/clang n'est qu'un relais qui ouvre la fenêtre d'installation d'Apple, et pip
     échoue — après la fenêtre d'administrateur (audit macOS, 2026-11-04). `xcode-select -p` rend le dossier
     des outils actifs ; un dossier disparu (Xcode effacé) compte comme absent."""
     try:
@@ -317,14 +330,17 @@ def run_elevated(ctx, step, switches):
             time.sleep(0.5)
     t = threading.Thread(target=tail, daemon=True)
     t.start()
-    stage = _stage_system_script(S["src"])
+    stage = None
+    # la copie DANS le try : une copie qui lève (disque plein, source incomplète) ne laisse pas le fil du journal tourner
     try:
+        stage = _stage_system_script(S["src"])
         rc = ctx.run(elevated_command(os.path.join(stage, "install-system.sh"), logf, switches), step)
     finally:
-        shutil.rmtree(stage, ignore_errors=True)
-    time.sleep(0.6)
-    stop.set()
-    t.join(timeout=3)
+        if stage:
+            shutil.rmtree(stage, ignore_errors=True)
+        time.sleep(0.6)
+        stop.set()
+        t.join(timeout=3)
     if rc != 0 and any("-128" in (ln.get("line") or "") for ln in S["log"][-5:]):
         ctx.log("✗ the install needs that permission — tap Retry and approve the macOS window", step)
     return rc
@@ -364,10 +380,27 @@ def finish(ctx):
     python = venv_python(target)
     if not os.path.isfile(python):
         return False
+    ask_automation()
     log = open(os.path.expanduser("~/Library/Logs/GoleM-launcher.log"), "a")
     subprocess.Popen([python, "-m", "provision.desktop", "start"], cwd=target, start_new_session=True,
                      stdout=log, stderr=subprocess.STDOUT, env={**os.environ, **_py_env()})
     return True
+
+
+AUTOMATION_PROBE = ["osascript", "-e", 'tell application "System Events" to get name']
+
+
+def ask_automation():
+    """La question « Automation » de macOS (contrôler System Events) posée UNE fois, tant que quelqu'un est devant
+    l'écran : golem cache et quitte REAPER par System Events. Détaché et jamais attendu — la fenêtre attend la réponse
+    de la personne, l'installateur se ferme sans elle. ⚠ macOS lie l'accord au processus RESPONSABLE (ici Terminal,
+    qui a lancé l'installateur) : golem.app pourra reposer la question. Un échec ne coûte rien."""
+    try:
+        subprocess.Popen(AUTOMATION_PROBE, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL, start_new_session=True)
+        return True
+    except (OSError, ValueError):
+        return False
 
 
 def _connect(ctx, body):
@@ -412,9 +445,14 @@ def run_step(sid, ctx):
     S = ctx.S
     src, target = S["src"], S["dir"]
     if sid == "source":
+        # une CIBLE protégée est refusée (installer/server.py le refuse déjà à l'écran et pour --dir) : golem s'y figerait
+        if tcc_protected(target):
+            ctx.log(f"✗ {target} is in {tcc_place(tcc_protected(target))}, which macOS protects: golem would freeze on"
+                    " its permission prompts. Choose a folder in your home, for example ~/golem", "source")
+            return 1
         where = tcc_protected(src)
         if where and os.path.normcase(os.path.abspath(src)) != os.path.normcase(os.path.abspath(target)):
-            ctx.log(f"→ {src} is in your {where} folder, which macOS protects: golem is copied to {target}"
+            ctx.log(f"→ {src} is in {tcc_place(where)}, which macOS protects: golem is copied to {target}"
                     " (without its git history) and runs from there", "source")
         return step_source(ctx, src, target)
     if sid == "system":

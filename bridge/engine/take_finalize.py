@@ -27,6 +27,34 @@ import sys
 import wave
 
 
+FFMPEG_MISSING = "ffmpeg is not installed"
+
+
+def find_ffmpeg(name="ffmpeg"):
+    """Le chemin de ffmpeg, ou le nom nu. LA MÊME RÈGLE que bridge/config.py `ffmpeg()` (ce fichier ne peut pas
+    importer le bridge) : GOLEM_FFMPEG_DIR, native/ffmpeg/bin/ du dépôt, le PATH, puis les emplacements habituels
+    qu'un moteur lancé hors terminal ne voit pas dans son PATH (Windows/macOS n'ont aucun installateur qui le pose)."""
+    exe = name + (".exe" if sys.platform == "win32" else "")
+    root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    dirs = [d for d in (os.environ.get("GOLEM_FFMPEG_DIR"), os.path.join(root, "native", "ffmpeg", "bin")) if d]
+    for d in dirs:
+        if os.path.isfile(os.path.join(d, exe)):
+            return os.path.join(d, exe)
+    found = shutil.which(name)
+    if found:
+        return found
+    more = ([r"C:\ffmpeg\bin"] if sys.platform == "win32"
+            else ["/opt/homebrew/bin", "/usr/local/bin", "/opt/local/bin"] if sys.platform == "darwin" else [])
+    for d in more:
+        if os.path.isfile(os.path.join(d, exe)):
+            return os.path.join(d, exe)
+    return name
+
+
+class FfmpegMissing(RuntimeError):
+    pass
+
+
 def sample_format(path):
     """Le codec PCM du fichier source (16, 24 ou 32 bits flottants) : la prise garde le format du moteur."""
     try:
@@ -68,7 +96,7 @@ def command(segments, origin, target, ffmpeg="ffmpeg", codec=None):
             "-c:a", codec or sample_format(segments[0]["files"][0]), "-write_bext", "1", target]
 
 
-def assemble(segments, origin, target, ffmpeg="ffmpeg", codec=None):
+def assemble(segments, origin, target, ffmpeg=None, codec=None):
     """Un fichier de la prise. Un seul segment mono qui part à l'origine : simplement déplacé. Lève en cas d'échec.
     `codec` impose le format (un rendu que le bridge relit : voir finalize) — alors jamais de simple déplacement."""
     os.makedirs(os.path.dirname(target), exist_ok=True)
@@ -87,7 +115,11 @@ def assemble(segments, origin, target, ffmpeg="ffmpeg", codec=None):
                 os.remove(files[0])
         return
     tmp = target + ".part.wav"
-    r = subprocess.run(command(segments, origin, tmp, ffmpeg, codec), capture_output=True, text=True)
+    try:
+        r = subprocess.run(command(segments, origin, tmp, ffmpeg or find_ffmpeg(), codec), capture_output=True, text=True)
+    except FileNotFoundError:
+        # Windows/macOS sans ffmpeg : la raison en clair ; les fichiers du moteur restent là (rien n'est libéré)
+        raise FfmpegMissing(FFMPEG_MISSING) from None
     if r.returncode != 0 or not os.path.isfile(tmp):
         raise RuntimeError((r.stderr or "ffmpeg failed").strip()[-300:])
     os.replace(tmp, target)
@@ -258,13 +290,15 @@ def write_released(root, files):
     write_atomic(path, {"files": old + [f for f in files if f not in old]})
 
 
-def finalize(manifest_path, ffmpeg="ffmpeg"):
+def finalize(manifest_path, ffmpeg=None):
     with open(manifest_path, encoding="utf-8") as f:
         man = json.load(f)
     root, rel, error, done, released = man["root"], man["file"], "", [], []
     # LE RENDU D'UNE DÉMO (l'écoute sans jouer) : un seul fichier, là où le bridge l'attend, dit dans .preview.json
     preview = man.get("preview") if isinstance(man.get("preview"), dict) else None
     flat = man.get("mode") == "mix" or bool(preview)   # un fichier à plat, pas un dossier
+    missing = False
+    ffmpeg = ffmpeg or find_ffmpeg()
     try:
         tracks = [dict(t, segments=sorted((s for s in t.get("segments") or [] if s.get("files")),
                                           key=lambda s: int(s.get("pos") or 0))) for t in man.get("tracks") or []]
@@ -287,10 +321,16 @@ def finalize(manifest_path, ffmpeg="ffmpeg"):
             # UN RENDU est relu par le bridge avec le module `wave` de Python (reamp, banc CPU, démos) : il lit le PCM, pas
             # le flottant qu'écrit le moteur (« unknown extended format », trouvé au rack le 2026-11-17 sur un reamp) —
             # un rendu sort donc en PCM 24 bits ; une prise garde le format du moteur
-            assemble(t["segments"], origin, target, ffmpeg, codec="pcm_s24le" if preview else None)
+            try:
+                assemble(t["segments"], origin, target, ffmpeg, codec="pcm_s24le" if preview else None)
+            except FfmpegMissing:
+                missing = True                           # les AUTRES pistes (un simple déplacement) passent quand même
+                continue
             done.append(t["name"])
             released += files_of(t)
-        if not done:
+        if missing:
+            error = f"the take could not be assembled: {FFMPEG_MISSING}"
+        elif not done:
             error = "nothing was recorded"
     except Exception as e:                       # jamais muet : l'écran le dira
         error = f"the take could not be assembled: {e}"[:300]

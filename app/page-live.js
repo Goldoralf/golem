@@ -780,7 +780,8 @@ function PedalboardLive({ rig, presets }) {
             // LE DERNIER RIFF REFUSÉ, avec SA raison (bridge/uploader.refusal, codes lus chez golem.fm) — prime sur le ✓
             const fail = (st.compo || {}).riff_fail;
             const FAIL = { relink: 'relink golem.fm ›', space_gone: 'golem.fm space deleted', forbidden: 'no longer in this golem.fm space',
-                           quota: 'golem.fm storage full', no_space: 'no golem.fm space attached', offline: 'golem.fm offline · kept on golem' };
+                           quota: 'golem.fm storage full', no_space: 'no golem.fm space attached', offline: 'golem.fm offline · kept on golem',
+                           no_ffmpeg: 'ffmpeg missing · kept on golem', error: 'upload failed · retrying' };
             // LA CIBLE ARMÉE ET LA PRISE d'abord (riffNote) : c'est ce que le pied va faire — l'espace plein de la cible
             // armée y est dit (« storage full »), le tap serait refusé ; « Drop » est une vraie cible
             // de toucher qui ne passe pas le geste à la case (un doigt qui le rate ne relance pas une capture)

@@ -292,8 +292,10 @@ def user_di(data, filename, work_dir):
         with open(src, "wb") as f:
             f.write(data)
         try:
-            subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", src, "-ac", "1", "-ar", "48000", "-c:a", "pcm_s24le", out],
+            subprocess.run([C.ffmpeg(), "-y", "-v", "error", "-i", src, "-ac", "1", "-ar", "48000", "-c:a", "pcm_s24le", out],
                            check=True, capture_output=True, timeout=60)
+        except FileNotFoundError:
+            return {"ok": False, "error": C.FFMPEG_MISSING}
         except (subprocess.SubprocessError, OSError):
             return {"ok": False, "error": "the DI file could not be read as audio"}
         dur = _clip_duration(out)
@@ -321,7 +323,7 @@ def _encode_opus(wav, opus, start=0.0, max_s=None):
         fade = f",afade=t=out:st={max(0.0, float(max_s) - 0.4):.3f}:d=0.4"
     try:
         subprocess.run(
-            ["ffmpeg", "-y", *(["-ss", f"{start:.3f}"] if start > 0 else []), "-i", wav, "-ac", "2", *cut,
+            [C.ffmpeg(), "-y", *(["-ss", f"{start:.3f}"] if start > 0 else []), "-i", wav, "-ac", "2", *cut,
              "-af", "loudnorm=I=-16:TP=-1.5" + fade,
              "-c:a", "libopus", "-b:a", "96k", opus],
             check=True, capture_output=True, timeout=60)
@@ -422,7 +424,7 @@ def _peak_db(wav, start=None, dur=None):
     import math
     win = [*(["-ss", f"{start:.3f}"] if start else []), *(["-t", f"{dur:.3f}"] if dur else [])]
     try:
-        r = subprocess.run(["ffmpeg", "-v", "error", *win, "-i", wav, "-f", "s16le", "-ac", "1", "-"],
+        r = subprocess.run([C.ffmpeg(), "-v", "error", *win, "-i", wav, "-f", "s16le", "-ac", "1", "-"],
                            capture_output=True, timeout=60)
         a = array.array("h")
         a.frombytes(r.stdout[:len(r.stdout) // 2 * 2])
@@ -438,7 +440,7 @@ def _raw_loudness(wav, start=0.0, max_s=None):
     cut = [*(["-ss", f"{start:.3f}"] if start > 0 else []), *(["-t", f"{float(max_s):.3f}"] if max_s else [])]
     out = {"raw_lufs": None, "raw_peak_db": None}
     try:
-        r = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", *cut, "-i", wav, "-af", "ebur128=peak=sample",
+        r = subprocess.run([C.ffmpeg(), "-hide_banner", "-nostats", *cut, "-i", wav, "-af", "ebur128=peak=sample",
                             "-f", "null", "-"], capture_output=True, text=True, timeout=60)
     except (subprocess.SubprocessError, OSError):
         return out
@@ -466,6 +468,9 @@ def generate(pid, seq, on_scene=None, in_key="1", ref=None, casting=None, only=N
     poll le WAV, encode en opus. Écrit preset['preview']. Ne lève jamais.
     Choix : le bridge pilote le pas-à-pas des scènes (réutilise la matérialisation existante) ;
     le Lua ne fait QUE cloner la chaîne live courante + render stem (isolé, sans sortie hw)."""
+    if not C.has_ffmpeg():
+        # Windows/macOS sans ffmpeg : dire non AVANT de rendre chaque scène pour rien (l'encodage opus échouerait)
+        _ST.update(phase="error", error=C.FFMPEG_MISSING); return
     if not _gen_lock.acquire(blocking=False):
         _ST.update(phase="error", error="a generation is already running"); return
     try:
@@ -792,7 +797,7 @@ def _clip_duration(path):
     """Durée d'un clip en SECONDES (float, 2 déc.) via ffprobe — None si indéterminable."""
     try:
         r = subprocess.run(
-            ["ffprobe", "-v", "error", "-show_entries", "format=duration",
+            [C.ffprobe(), "-v", "error", "-show_entries", "format=duration",
              "-of", "default=nw=1:nk=1", path],
             capture_output=True, text=True, timeout=10)
         return round(float(r.stdout.strip()), 2)
@@ -865,8 +870,10 @@ def take_di_clip(uid, input_n, from_s, to_s, work_dir, recordings=None):
     os.makedirs(work_dir, exist_ok=True)
     out = os.path.join(work_dir, f"di-{uid}-in{n}.wav")
     try:
-        subprocess.run(["ffmpeg", "-y", "-v", "error", "-ss", f"{a:.3f}", "-t", f"{b - a:.3f}", "-i", src, "-ac", "1", "-ar", "48000",
+        subprocess.run([C.ffmpeg(), "-y", "-v", "error", "-ss", f"{a:.3f}", "-t", f"{b - a:.3f}", "-i", src, "-ac", "1", "-ar", "48000",
                         "-c:a", "pcm_s24le", out], check=True, capture_output=True, timeout=60)
+    except FileNotFoundError:
+        return {"ok": False, "error": C.FFMPEG_MISSING}
     except (subprocess.SubprocessError, OSError):
         return {"ok": False, "error": "the dry track could not be cut"}
     pk = _peak_db(out)
@@ -977,6 +984,9 @@ def batch(ids=None, force=False, seq_of=None):
     _BATCH.update(running=True, total=len(ids), done=0, current=None, stopped=None, ended=None,
                   started=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
                   items=[{"id": i, "status": "waiting"} for i in ids])
+    if not C.has_ffmpeg():                               # rien ne s'encoderait : le lot s'arrête en le disant
+        _BATCH.update(running=False, stopped=C.FFMPEG_MISSING, ended=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
+        return
     try:
         for n, patch_id in enumerate(ids):
             item = _BATCH["items"][n]
@@ -1221,6 +1231,8 @@ def render_lane(preset_id, lane_id, pl, seq):
     l'entrée MIDI), ses scènes = celles du morceau ; la DI de chaque scène suit la distribution du patch d'origine
     par le NOM de l'état. Rend (clips, raison du refus)."""
     from . import patches as P, tones_jobs
+    if not C.has_ffmpeg():
+        return None, C.FFMPEG_MISSING
     preset, lane = pl["preset"], pl["lane"]
     try:
         doc = P.v2_fields(preset, [lane_id], with_config=False)

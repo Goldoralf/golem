@@ -19,6 +19,7 @@ import json
 import re, os, shutil, threading, time, urllib.error, urllib.parse, urllib.request
 
 from . import config as C
+from . import winfs
 from .golog import get
 
 log = get("golemfm")
@@ -842,7 +843,7 @@ def _dl_worker(slug):
                 tmp = os.path.join(d, f".{name}.tmp")
                 with open(tmp, "wb") as f:
                     f.write(blob)
-                os.replace(tmp, os.path.join(d, name + ext))
+                winfs.replace(tmp, os.path.join(d, name + ext))   # Windows : un stem rejoué est ouvert par REAPER
                 files[name] = os.path.relpath(os.path.join(d, name + ext), C.ROOT)
             elif st != 404:                          # 404 = stem absent (toléré) ; le reste = erreur
                 raise RuntimeError(f"stem {name} failed ({st})")
@@ -1199,7 +1200,7 @@ def listen_path(slug):
         return out
     os.makedirs(os.path.dirname(out), exist_ok=True)
     tmp = out + ".part.mp3"
-    cmd = ["ffmpeg", "-loglevel", "error", "-y"]
+    cmd = [C.ffmpeg(), "-loglevel", "error", "-y"]
     for x in stems.values():
         cmd += ["-i", x]
     # normalize=0 : les stems se SOMMENT (c'est l'original), un limiteur doux pour les crêtes de la somme

@@ -466,6 +466,8 @@ def validate(body, current):
                 raise ValueError("Invalid channel range")
             updates[f"asio_{prefix}0"] = str(first)
             updates[f"asio_{prefix}1"] = str(last)
+        if body.get("full_range"):
+            updates["_full_range"] = "1"           # toutes les voies du pilote, lues REAPER fermé (_apply_worker)
         return "audioconfig", updates
     devices = coreaudio_devices()
     updates = {"coreaudiosrate": str(rate), "coreaudiosrateuse": str(int(body["sample_rate_use"])),
@@ -616,6 +618,8 @@ def _apply_worker(section, updates, was_running, project_state, ensure_running=F
         if section == "audioconfig":
             with contextlib.suppress(Exception):
                 probe_asio_if_missing(updates["asio_driver_name"].strip('"'))
+            if updates.pop("_full_range", None):
+                _open_all_channels(updates)
         from . import inputmap
         before = inputmap._card_device()
         apply_ini(section, updates)
@@ -709,6 +713,26 @@ def start_apply(body, *, ensure_running=False):
     return _status
 
 
+def _open_all_channels(updates):
+    """Windows, REAPER FERMÉ : ouvre TOUTES les voies du pilote ASIO choisi (asio_input0..1, asio_output0..1). Audit
+    2026-12-25 : chaque bascule de carte forçait les voies 1-2 — une XR18 ou une 18i8 ne montrait que 2 entrées et
+    2 sorties (voix sur l'entrée 3 muette, retours 3+ absents), et le réglage élargi dans « ASIO Configuration » était
+    remis à 1-2 à la bascule suivante. Le pilote illisible (tenu, absent) : la plage demandée reste."""
+    try:
+        from . import roundtrip_asio
+        n = roundtrip_asio.channels(updates["asio_driver_name"].strip('"'))
+    except Exception as exc:
+        from .golog import get
+        get("desktop-audio").warning("voies du pilote ASIO illisibles, plage gardée : %s", exc)
+        return updates
+    for direction, key in (("input", "inputs"), ("output", "outputs")):
+        count = n.get(key) if isinstance(n, dict) else None
+        if type(count) is int and count > 0:
+            updates[f"asio_{direction}0"] = "0"
+            updates[f"asio_{direction}1"] = str(min(count, 128) - 1)
+    return updates
+
+
 def _mac_adopt_request(current, device):
     """macOS : la requête de start_apply qui joue sur le périphérique Core Audio `device`. Sa sortie suit quand il en a
     une (une interface USB) ; sinon la sortie actuelle reste (un micro USB seul, le casque sur le Mac)."""
@@ -736,7 +760,13 @@ def adopt(driver, why="adopt"):
         if driver not in current["drivers"]:
             raise ValueError("Choose an installed ASIO driver")
         request = {key: current[key] for key in ("sample_rate", "sample_rate_use", "buffer_size", "buffer_size_use")}
-        request.update(driver=driver, input_first=0, input_last=1, output_first=0, output_last=1)
+        if driver == current.get("driver"):
+            # le même pilote : la plage que la personne a réglée reste
+            request.update(driver=driver, **{k: current[k] for k in ("input_first", "input_last",
+                                                                    "output_first", "output_last")})
+        else:
+            # un autre pilote : toutes ses voies (_open_all_channels, REAPER fermé) ; 1-2 si on ne peut pas les lire
+            request.update(driver=driver, input_first=0, input_last=1, output_first=0, output_last=1, full_range=True)
     # LES PRISES DIN SUIVENT LA CARTE (2026-11-29) : le pédalier et la Whammy restaient « sur Volt 276 », débranchée.
     # AVANT d'écrire : les masques MIDI de REAPER (desktop_midi.apply_reaper_masks, dans start_apply) rendent alors la
     # bonne prise au bridge. Hors de la boucle asyncio (card_ports y rendrait sa dernière réponse, pas celle-ci).
@@ -750,6 +780,11 @@ def adopt(driver, why="adopt"):
             from . import app as _app
             if _app._foot:
                 _app._foot.rebind()
+        if moved.get("out"):
+            # la Whammy a changé de prise : la sortie MIDI ouverte visait l'ancienne (comme sous Linux, adopt_alsa)
+            with contextlib.suppress(Exception):
+                from . import midi_out
+                midi_out.reset_ports()
     try:
         from . import engines
         on_engine = engines.current() == "ardour"

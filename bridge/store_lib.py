@@ -129,7 +129,7 @@ def parse_name(filename):
 def _peak_db(path):
     """Crête du fichier en dB (ffmpeg volumedetect), None si illisible. Remplacée dans les tests."""
     try:
-        r = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", path, "-af", "volumedetect", "-f", "null", "-"],
+        r = subprocess.run([C.ffmpeg(), "-hide_banner", "-nostats", "-i", path, "-af", "volumedetect", "-f", "null", "-"],
                            capture_output=True, text=True, timeout=60,
                            **({"creationflags": 0x08000000} if os.name == "nt" else {}))
     except (OSError, subprocess.SubprocessError):

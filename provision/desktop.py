@@ -219,10 +219,14 @@ def configure_ini(path, audio_driver=None, dummy_audio=False, prior=None, coreau
         if audio_start is None or not any(line.startswith("mode=")
                                            for line in lines[audio_start + 1:audio_end]):
             if audio_driver is not None:
-                name, index = audio_driver
+                # (nom, index) ou (nom, index, entrées, sorties) : toutes les voies du pilote quand on les connaît —
+                # 1-2 seulement laissait une XR18 ou une 18i8 à 2 entrées / 2 sorties (audit 2026-12-25)
+                name, index = audio_driver[0], audio_driver[1]
+                n_in = audio_driver[2] if len(audio_driver) > 2 and audio_driver[2] else 2
+                n_out = audio_driver[3] if len(audio_driver) > 3 and audio_driver[3] else 2
                 settings = ["mode=3", f"asio_driver={index}",
-                            f'asio_driver_name="{name}"', "asio_input0=0", "asio_input1=1",
-                            "asio_output0=0", "asio_output1=1", "asio_srate_use=0",
+                            f'asio_driver_name="{name}"', "asio_input0=0", f"asio_input1={min(n_in, 128) - 1}",
+                            "asio_output0=0", f"asio_output1={min(n_out, 128) - 1}", "asio_srate_use=0",
                             "asio_bsize_use=0"]
             else:
                 # ⚠ SANS AUCUN réglage audio, REAPER ouvre à CHAQUE lancement une boîte modale
@@ -352,7 +356,7 @@ def present_media():
              "Get-PnpDevice -PresentOnly -Class MEDIA | "
              "Where-Object Status -eq OK | "
              "Select-Object FriendlyName,InstanceId | ConvertTo-Json -Compress"],
-            capture_output=True, text=True, encoding="utf-8", timeout=10, check=True,
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=10, check=True,
             creationflags=NO_WINDOW)
         media = json.loads(result.stdout) if result.stdout.strip() else []
         return [media] if isinstance(media, dict) else media
@@ -453,6 +457,13 @@ def setup():
     install_capture_player()
     step("looking for the sound card's ASIO driver" if sys.platform == "win32" else "audio device (Core Audio)")
     driver = windows_asio_driver()
+    if driver is not None:
+        # REAPER n'a pas encore démarré : le pilote dit combien de voies il ouvre (bridge.roundtrip_asio, sous-process)
+        with contextlib.suppress(Exception):
+            from bridge import roundtrip_asio
+            ch = roundtrip_asio.channels(driver[0])
+            if ch.get("inputs") and ch.get("outputs"):
+                driver = (driver[0], driver[1], int(ch["inputs"]), int(ch["outputs"]))
     configure_ini(dest / "reaper.ini", driver, dummy_audio=sys.platform == "win32",
                   prior=(lambda k, v: _record("prior", k, v)) if R is not None else None,
                   coreaudio=sys.platform == "darwin")
@@ -602,8 +613,17 @@ def launch_reaper(args, **kwargs):
         binary = PurePosixPath(args[0])
         app = next((parent for parent in binary.parents if parent.suffix == ".app"), None)
         if app is not None:
-            return subprocess.Popen(["open", "-j", "-a", str(app), "--args", *args[1:]], **kwargs)
+            # `open` détache REAPER : sans --stdout/--stderr (macOS 10.13+) son stderr était perdu — il va au MÊME
+            # journal que sous Linux (provision/start.sh, lu par bridge/diag.py)
+            log = reaper_log_path()
+            return subprocess.Popen(["open", "-j", "--stdout", log, "--stderr", log, "-a", str(app),
+                                     "--args", *args[1:]], **kwargs)
     return subprocess.Popen(args, **kwargs)
+
+
+def reaper_log_path():
+    """Le journal de REAPER (stdout+stderr), celui de provision/start.sh et de bridge/diag.py."""
+    return os.environ.get("GOLEM_REAPER_LOG", "/tmp/golem-reaper.log")
 
 
 def _backend_pids_file():
@@ -657,7 +677,12 @@ def show_reaper():
 
 def start_reaper_window_guard():
     """Catch REAPER windows that appear after startup or an audio restart."""
-    if sys.platform != "win32" or show_reaper():
+    if show_reaper():
+        return
+    if sys.platform == "darwin":
+        _start_mac_reaper_hide_guard()
+        return
+    if sys.platform != "win32":
         return
     from provision.desktop_window import set_reaper_windows_visible, focus_window
 
@@ -692,6 +717,42 @@ def start_reaper_window_guard():
             except OSError:
                 pass
             time.sleep(0.025 if fast else 0.5)
+
+    threading.Thread(target=watch, name="golem-reaper-window", daemon=True).start()
+
+
+def _mac_booting():
+    try:
+        from bridge import boot_progress
+        d = boot_progress.doc()
+        return d.get("done") is None and (d.get("now", 0) - d.get("t0", 0)) < 90
+    except Exception:
+        return False
+
+
+def _mac_hide_reaper_tick():
+    """Un passage du garde macOS : remasque REAPER (`open -j` ne le cache qu'au lancement ; il se remontre au
+    chargement d'un projet ou d'un plugin). Jamais d'exception. Rend le délai avant le passage suivant :
+    1 s pendant le démarrage, 5 s ensuite (osascript coûte ~50 ms).
+    Après le démarrage, un REAPER AU PREMIER PLAN est laissé visible : c'est l'utilisateur qui l'a appelé
+    (la fenêtre d'un plugin, desktop_window.focus_reaper_fx) — le masquer cacherait aussi ce plugin."""
+    fast = _mac_booting()
+    try:
+        from provision import desktop_window as W
+        if fast:
+            W.mac_set_reaper_visible(False)
+        else:
+            W._osascript('tell application "System Events" to tell (first process whose bundle identifier is '
+                         f'"{W.MAC_BUNDLE}") to if not frontmost then set visible to false')
+    except Exception:
+        pass
+    return 1.0 if fast else 5.0
+
+
+def _start_mac_reaper_hide_guard():
+    def watch():
+        while True:
+            time.sleep(_mac_hide_reaper_tick())
 
     threading.Thread(target=watch, name="golem-reaper-window", daemon=True).start()
 
@@ -764,7 +825,8 @@ def app_window_pids():
                  "[Console]::OutputEncoding=[Text.Encoding]::UTF8; "
                  "Get-CimInstance Win32_Process -Filter \"Name='chrome.exe' or Name='msedge.exe'\" | "
                  "Select-Object ProcessId,CommandLine | ConvertTo-Json -Compress"],
-                capture_output=True, text=True, encoding="utf-8", timeout=15, creationflags=NO_WINDOW).stdout
+                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=15,
+                creationflags=NO_WINDOW).stdout
             rows = json.loads(out) if out.strip() else []
         except (OSError, subprocess.SubprocessError, ValueError):
             return []
@@ -1023,8 +1085,11 @@ def install_shortcuts():
             f"$l.TargetPath = {q(target)}; $l.Arguments = {q(arguments)}; "
             f"$l.WorkingDirectory = {q(workdir)}; $l.IconLocation = {q(str(icon) + ',0')}; "
             f"$l.Description = {q(about)}; $l.Save(); Write-Output $l.FullName")
+    # la sortie en UTF-8 : PowerShell 5.1 écrit sinon le tube dans la page OEM, et un profil au nom accentué (« Hélène ») cassait
+    # le décodage (PYTHONUTF8=1 côté Python)
     out = subprocess.run(["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command",
-                          "; ".join(script)], capture_output=True, text=True, timeout=60,
+                          "[Console]::OutputEncoding=[Text.Encoding]::UTF8; " + "; ".join(script)],
+                         capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60,
                          creationflags=NO_WINDOW)
     if out.returncode != 0:
         raise RuntimeError(f"Could not create the golem shortcuts: {out.stderr.strip()}")
@@ -1064,7 +1129,15 @@ def mac_app_plist(name, about):
     return plistlib.dumps({"CFBundleName": name, "CFBundleDisplayName": name, "CFBundleExecutable": "run",
                            "CFBundleIdentifier": "fm.golem." + name.lower().replace(" ", "-"),
                            "CFBundlePackageType": "APPL", "CFBundleShortVersionString": "1.0",
-                           "CFBundleGetInfoString": about, "LSUIElement": True})
+                           "CFBundleGetInfoString": about, "LSUIElement": True,
+                           # les invites de confidentialité de macOS (TCC) : sans ces textes, l'accès est refusé
+                           # en silence au lieu d'être demandé
+                           "NSMicrophoneUsageDescription":
+                               "golem plays your instrument through REAPER: it needs your audio interface's inputs.",
+                           "NSAppleEventsUsageDescription":
+                               "golem hides and shows the REAPER window while it runs your rig.",
+                           "NSLocalNetworkUsageDescription":
+                               "golem serves its app to your tablet and phones on this network."})
 
 
 def mac_shortcuts(dest=None):
@@ -1181,8 +1254,10 @@ def _golem_reaper_pids():
     script = ("Get-CimInstance Win32_Process -Filter \"Name='reaper.exe'\" | "
               "ForEach-Object { \"$($_.ProcessId)`t$($_.CommandLine)\" }")
     try:
-        out = subprocess.run(["powershell", "-NoProfile", "-Command", script], capture_output=True,
-                             text=True, timeout=20, creationflags=NO_WINDOW).stdout
+        out = subprocess.run(["powershell", "-NoProfile", "-Command",
+                              "[Console]::OutputEncoding=[Text.Encoding]::UTF8; " + script], capture_output=True,
+                             text=True, encoding="utf-8", errors="replace", timeout=20,
+                             creationflags=NO_WINDOW).stdout
     except (OSError, subprocess.SubprocessError):
         return set()
     sets = str(ROOT / "sets").casefold()
@@ -1539,8 +1614,10 @@ def autostart(state="status"):
         script = (f"$s = New-Object -ComObject WScript.Shell; $l = $s.CreateShortcut({q(target)}); "
                   f"$l.TargetPath = {q(pythonw)}; $l.Arguments = '-m provision.desktop server'; "
                   f"$l.WorkingDirectory = {q(ROOT)}; $l.IconLocation = {q(str(ICON) + ',0')}; $l.Save()")
-        out = subprocess.run(["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", script],
-                             capture_output=True, text=True, timeout=60, creationflags=NO_WINDOW)
+        out = subprocess.run(["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command",
+                              "[Console]::OutputEncoding=[Text.Encoding]::UTF8; " + script],
+                             capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60,
+                             creationflags=NO_WINDOW)
         if out.returncode != 0:
             raise RuntimeError(f"Could not create the startup shortcut: {out.stderr.strip()}")
         # le reçu : le lien de démarrage (son nom est le nôtre : même déjà là, c'est un golem d'avant qui l'a posé)
@@ -1699,6 +1776,11 @@ def main():
             start(args.shell, args.reset, args.fullscreen)
     except (OSError, RuntimeError, subprocess.CalledProcessError) as exc:
         _tell(str(exc), error=True)
+        raise SystemExit(1) from exc
+    except ValueError as exc:
+        # UnicodeDecodeError en tête : une sortie de console dans une autre page de codes (profil non ASCII)
+        _tell(f"golem could not read a system command's output ({exc.__class__.__name__}: {exc}). "
+              "Please report this with the folder name of your Windows profile.", error=True)
         raise SystemExit(1) from exc
 
 

@@ -967,6 +967,7 @@ def collect_logs(window_s, sc=None):
     elif _engine_id() == "reaper":
         missing.append("reaper.log")
     _engine_log(out, missing)
+    _lua_errors_log(out)
     ap = "/var/log/apport.log"
     if os.path.exists(ap):
         try:
@@ -987,6 +988,16 @@ def collect_logs(window_s, sc=None):
     return {k: "\n".join(sc(ln) for ln in v.splitlines()) for k, v in out.items()}, missing
 
 
+def _lua_errors_log(out):
+    """presets/.lua-errors.log — les erreurs Lua côté REAPER (garde-fou xpcall de __startup.lua, lu par
+    health.py) : le seul témoin d'un script mort sur TOUS les systèmes, absent du paquet jusqu'au 2026-12-25. Pas
+    d'entrée « missing » : un fichier absent veut dire aucune erreur, pas un journal perdu."""
+    p = os.path.join(C.PRESETS_DIR, ".lua-errors.log")
+    with contextlib.suppress(OSError):
+        if os.path.isfile(p) and os.path.getsize(p) > 0:
+            out["lua-errors.log"] = _tail(p, LOG_BUDGET_BYTES // 12)   # _fit_logs garde le plafond total
+
+
 def _collect_desktop_logs(window_s, sc):
     """Windows / macOS : ni journald ni apport — le paquet partait sans un journal (« absents: journald:user,
     journald:kernel, reaper.log, apport.log », premier Mac réel 2026-11-04). Les journaux que golem y écrit
@@ -1000,6 +1011,7 @@ def _collect_desktop_logs(window_s, sc):
     if "bridge.log" not in out:
         missing.append("bridge.log")
     _engine_log(out, missing)
+    _lua_errors_log(out)
     if sys.platform == "darwin":
         home = os.path.expanduser("~")
         ll = os.path.join(home, "Library", "Logs", "GoleM-launcher.log")

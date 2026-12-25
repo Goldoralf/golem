@@ -144,7 +144,7 @@ def hotspot(action="status", ssid=None, psk=None):
     try:
         p = subprocess.run(["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script,
                             "-Action", action], capture_output=True, text=True, encoding="utf-8",
-                           timeout=60, env=env, creationflags=NO_WINDOW)
+                           errors="replace", timeout=60, env=env, creationflags=NO_WINDOW)
         return json.loads((p.stdout or "").strip().splitlines()[-1])
     except Exception as e:
         return {"state": "Off", "error": str(e)}
@@ -159,9 +159,11 @@ def reachability():
     l'appairement des appareils (bridge/auth.py), comme sur le rack."""
     try:
         p = subprocess.run(["powershell.exe", "-NoProfile", "-Command",
+                            "[Console]::OutputEncoding=[Text.Encoding]::UTF8; "
                             f"[bool](Get-NetFirewallRule -DisplayName '{FIREWALL_RULE}' -ErrorAction SilentlyContinue | "
                             "Where-Object Enabled -eq 'True')"],
-                           capture_output=True, text=True, timeout=15, creationflags=NO_WINDOW)
+                           capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=15,
+                           creationflags=NO_WINDOW)
         return {"rule": p.stdout.strip().lower() == "true"}
     except Exception:
         return {"rule": None}
@@ -184,12 +186,12 @@ def open_firewall():
     rcpt = install_receipt.path()
     if rcpt:
         inner += ["-Receipt", f'"{rcpt}"']
-    cmd = ("try { $p = Start-Process -FilePath powershell.exe -Verb RunAs -WindowStyle Hidden -Wait -PassThru "
+    cmd = ("[Console]::OutputEncoding=[Text.Encoding]::UTF8; try { $p = Start-Process -FilePath powershell.exe -Verb RunAs -WindowStyle Hidden -Wait -PassThru "
            "-ArgumentList @(" + ",".join(q(a) for a in inner) + "); exit $p.ExitCode } "
            "catch { Write-Output $_.Exception.Message; exit 1223 }")
     try:
         p = subprocess.run(["powershell.exe", "-NoProfile", "-Command", cmd], capture_output=True,
-                           text=True, timeout=300, creationflags=NO_WINDOW)
+                           text=True, encoding="utf-8", errors="replace", timeout=300, creationflags=NO_WINDOW)
         with open(logf, encoding="utf-8-sig", errors="replace") as f:
             text = f.read().strip()
         if p.returncode == 1223:
@@ -207,9 +209,11 @@ def lan_ips():
     """Les adresses IPv4 de ce poste sur ses réseaux (pour dire où GoleM POURRAIT être joint)."""
     try:
         p = subprocess.run(["powershell.exe", "-NoProfile", "-Command",
+                            "[Console]::OutputEncoding=[Text.Encoding]::UTF8; "
                             "Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.IPAddress -notlike '127.*' "
                             "-and $_.IPAddress -notlike '169.254.*' } | Select-Object -ExpandProperty IPAddress"],
-                           capture_output=True, text=True, timeout=15, creationflags=NO_WINDOW)
+                           capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=15,
+                           creationflags=NO_WINDOW)
         return [ln.strip() for ln in p.stdout.splitlines() if ln.strip()]
     except Exception:
         return []

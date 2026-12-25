@@ -770,7 +770,7 @@ function DashboardPanel({ rig, admin, acts }) {
             </button>`; })}
           </div>
           <div class="dash-buf-hint">
-            ${!audioReady && desktopAudio ? html`<span class="dash-hint">Restart the golem desktop launcher to load Windows audio controls.</span>`
+            ${!audioReady && desktopAudio ? html`<span class="dash-hint">Restart the golem desktop launcher to load the audio controls.</span>`
               : applying ? html`<span class="dash-hint">⏳ applying ${applying} — audio engine restarting (~10 s)…</span>`
               : html`<span class="muted">${bsize ? `${bsize} smp — ${BUF_HINT[bsize] || ''}` : '…'}${!desktopAudio && xr > 0 ? ' · ⚠ dropouts: step the buffer UP' : ''}</span>`}
             ${!applying ? html`<${LatencySplit} split=${s.latency_split} />` : ''}

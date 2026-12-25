@@ -207,11 +207,55 @@ def checks():
          "detail": (f"{home_free / 1024:.1f} GB free" if home_free else "?") + ("" if home_free and home_free >= 4000 else " — 4 GB minimum without the optional sound packs")},
         {"id": "net", "label": "Internet", "ok": net, "blocking": True,
          "detail": "reaper.fm reachable" if net else "no route — Reaper, plugins and sounds are downloaded during the install"},
-        {"id": "sudo", "label": "Administrator rights (sudo)", "ok": shutil.which("sudo") is not None, "blocking": True,
-         "detail": "sudo present — your password is asked once, in the install screen" if shutil.which("sudo") else "sudo is missing"},
-        {"id": "python", "label": "Python 3", "ok": sys.version_info >= (3, 10), "blocking": True,
-         "detail": sys.version.split()[0]},
+        sudo_row(),
+        {"id": "python", "label": "Python 3.12 or newer", "ok": sys.version_info >= (3, 12), "blocking": True,
+         "detail": sys.version.split()[0] + ("" if sys.version_info >= (3, 12) else
+                                             " — golem needs Python 3.12 or newer (" + TESTED_LABEL + " have it)")},
+        glibc_row(),
     ]
+
+
+# AUDIT 2026-12-25 (Debian 12 en conteneur) : toutes les vérifications au vert, puis l'install mourait au bout de 4 min
+# (numpy 2.5.4 : Python ≥ 3.12), et les amplis NAM, le lecteur de captures et Stretch, précompilés sur Ubuntu 24.04,
+# étaient posés mais ne se chargeaient pas (GLIBC_2.38 / GLIBCXX_3.4.32). On le dit AVANT d'installer.
+GLIBC_MIN = (2, 38)
+
+
+def glibc_version():
+    """(majeur, mineur) de la glibc, ou None (musl, illisible)."""
+    try:
+        name, ver = os.confstr("CS_GNU_LIBC_VERSION").split()
+        return tuple(int(x) for x in ver.split(".")[:2]) if name == "glibc" else None
+    except (ValueError, OSError, AttributeError):
+        return None
+
+
+def glibc_row():
+    v = glibc_version()
+    ok = v is not None and v >= GLIBC_MIN
+    shown = ".".join(map(str, v)) if v else "unknown"
+    return {"id": "glibc", "label": "System libraries (glibc 2.38 or newer)", "ok": ok, "blocking": not ok,
+            "detail": f"glibc {shown}" + ("" if ok else
+                      " — the amp, capture and stretch plugins golem ships need glibc 2.38 or newer: they would install"
+                      " but stay silent here (" + TESTED_LABEL + " have it)")}
+
+
+def sudo_row():
+    """sudo PRÉSENT ne suffit pas : un Debian installé avec un mot de passe root laisse le premier compte hors du groupe
+    sudo — la vérification était verte, puis « Sorry, user … may not run sudo » à l'écran du mot de passe."""
+    if shutil.which("sudo") is None:
+        return {"id": "sudo", "label": "Administrator rights (sudo)", "ok": False, "blocking": True,
+                "detail": "sudo is missing"}
+    try:
+        import grp
+        groups = {grp.getgrgid(g).gr_name for g in os.getgroups()}
+    except Exception:
+        groups = None
+    admin = os.geteuid() == 0 or groups is None or bool(groups & {"sudo", "admin", "wheel"})
+    return {"id": "sudo", "label": "Administrator rights (sudo)", "ok": admin, "blocking": False,
+            "detail": "sudo present — your password is asked once, in the install screen" if admin else
+                      "your account is not in the sudo group — run su -c \"usermod -aG sudo $USER\", log out and in,"
+                      " then start the installer again (ignore this if sudo was set up for you another way)"}
 
 
 # ── Reaper (écran 2) ──────────────────────────────────────────────────────────────────

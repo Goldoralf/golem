@@ -368,7 +368,8 @@ async def audio_buffer(body: dict):
                                                                 "output_first", "output_last")})
             else:
                 request.update({key: current[key] for key in ("input_device", "output_device")})
-            apply = await asyncio.to_thread(desktop_audio.start_apply, request)
+            # REAPER arrêté : relancé avec le nouveau buffer, comme sous Linux (_restart_reaper_async relance toujours)
+            apply = await asyncio.to_thread(lambda: desktop_audio.start_apply(request, ensure_running=True))
             monitors.xruns_clear()                            # les xruns d'avant jugeaient l'ancien buffer
             return {"ok": True, "size": size, "restarting": True, "apply": apply}
         except ValueError as e:
@@ -610,7 +611,9 @@ async def cards_adopt(body: dict):
         # DIN suivent, REAPER fermé puis rouvert) — et la même bascule de démarrage le prend (monitors._mac_card_absent)
         from . import desktop_audio
         try:
-            desktop_audio._mac_adopt_request(desktop_audio.settings(), cid)     # 400 : pas une entrée branchée
+            # settings() interroge system_profiler (~1 s, cache froid) : hors de la boucle, sinon tout le bridge gèle
+            current = await asyncio.to_thread(desktop_audio.settings)
+            desktop_audio._mac_adopt_request(current, cid)                      # 400 : pas une entrée branchée
         except ValueError as e:
             return JSONResponse({"error": str(e)}, status_code=400)
         try:

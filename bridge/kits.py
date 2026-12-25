@@ -419,11 +419,21 @@ KINDS_FILE = os.path.join(SAMPLES_DIR, ".kinds.json")
 LOUD_TARGET_DB = -18.0        # même cible que les captures (compile_rig.LOUD_TARGET) : un stem local sort au niveau d'un stem golem.fm
 
 
+def _key(rel):
+    """Le chemin d'un sample tel qu'on le RANGE et le RENVOIE : relatif au dépôt, à « / » sur tous les systèmes (audit
+    2026-12-25 : sous Windows, save_sample/list_samples rendaient assets\\samples\\…, les kits les rangent à « / » —
+    la vérification « utilisé par un kit » d'une suppression ne trouvait jamais rien)."""
+    return os.path.normpath(str(rel or "")).replace(os.sep, "/")
+
+
 def _kinds():
-    return _read_json(KINDS_FILE, {}) or {}
+    d = _read_json(KINDS_FILE, {}) or {}
+    # une clé écrite à « \\ » par un ancien bridge Windows se relit à « / »
+    return {_key(k): v for k, v in d.items()} if isinstance(d, dict) else {}
 
 
 def _set_kind(rel, kind, loudness_db=None):
+    rel = _key(rel)
     d = _kinds()
     entry = dict(d.get(rel) or {})
     entry["kind"] = kind if kind in SAMPLE_KINDS else "short"
@@ -436,13 +446,13 @@ def _set_kind(rel, kind, loudness_db=None):
 
 
 def sample_kind(rel):
-    return ((_kinds().get(rel) or {}).get("kind")) or "short"
+    return ((_kinds().get(_key(rel)) or {}).get("kind")) or "short"
 
 
 def set_sample_kind(rel, kind):
     """Corrige le type d'un sample existant (le geste « → Songs » / « → Short » de la Library)."""
-    rel = os.path.normpath(rel)
-    if not rel.startswith(os.path.join("assets", "samples")) or not os.path.isfile(os.path.join(C.ROOT, rel)):
+    rel = _key(rel)
+    if not rel.startswith("assets/samples/") or not os.path.isfile(os.path.join(C.ROOT, rel)):
         return {"ok": False, "error": "unknown sample"}
     if kind not in SAMPLE_KINDS:
         return {"ok": False, "error": f"kind must be one of {SAMPLE_KINDS}"}
@@ -477,7 +487,7 @@ def sample_loudness_db(path):
 def stem_gain(rel):
     """Le gain LINÉAIRE qui ramène un sample song à LOUD_TARGET_DB (borné ×0,1..×4) ; 1.0 si la
     loudness n'est pas connue."""
-    ld = (_kinds().get(os.path.normpath(rel)) or {}).get("loudness_db")
+    ld = (_kinds().get(_key(rel)) or {}).get("loudness_db")
     if ld is None:
         return 1.0
     return max(0.1, min(4.0, 10 ** ((LOUD_TARGET_DB - float(ld)) / 20)))
@@ -525,7 +535,7 @@ def list_samples(kind=None):
         for dirp, _, files in os.walk(SAMPLES_DIR):
             for fn in sorted(files):
                 if os.path.splitext(fn)[1].lower() in _EXTS:
-                    rel = os.path.relpath(os.path.join(dirp, fn), C.ROOT)
+                    rel = _key(os.path.relpath(os.path.join(dirp, fn), C.ROOT))
                     k = (kinds.get(rel) or {}).get("kind") or "short"
                     if kind and k != kind:
                         continue
@@ -548,8 +558,8 @@ def backing_usage():
         from . import golemfm
         for b in golemfm.list_local_backings():
             for rel in (b.get("stems") or {}).values():
-                if rel and b["slug"] not in used.setdefault(rel, []):
-                    used[rel].append(b["slug"])
+                if rel and b["slug"] not in used.setdefault(_key(rel), []):
+                    used[_key(rel)].append(b["slug"])
     except Exception:
         pass
     return used
@@ -560,14 +570,14 @@ def sample_usage():
     used = {}
     for k in list_kits():
         for p in k.get("pads", []):
-            if p.get("sample") and k["id"] not in used.setdefault(p["sample"], []):
-                used[p["sample"]].append(k["id"])
+            if p.get("sample") and k["id"] not in used.setdefault(_key(p["sample"]), []):
+                used[_key(p["sample"])].append(k["id"])
     return used
 
 
 def delete_sample(rel):
-    rel = os.path.normpath(rel)
-    if not rel.startswith(os.path.join("assets", "samples")):
+    rel = _key(rel)
+    if not rel.startswith("assets/samples/"):
         return {"ok": False, "error": "not a sample path"}
     users = sample_usage().get(rel)
     if users:
@@ -708,11 +718,11 @@ def save_sample(name, data, kind="short"):
         return {"ok": False, "error": "empty body"}
     stem = _safe_id(os.path.splitext(base)[0])
     os.makedirs(SAMPLES_DIR, exist_ok=True)
-    rel = os.path.join("assets", "samples", f"{stem}{ext}")
+    rel = f"assets/samples/{stem}{ext}"                # « / » partout : c'est ce que les kits rangent
     dest = os.path.join(C.ROOT, rel)
     i = 2
     while os.path.exists(dest):                    # jamais d'écrasement silencieux
-        rel = os.path.join("assets", "samples", f"{stem}-{i}{ext}")
+        rel = f"assets/samples/{stem}-{i}{ext}"
         dest = os.path.join(C.ROOT, rel)
         i += 1
     tmp = dest + ".tmp"

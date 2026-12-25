@@ -163,3 +163,78 @@ BRIDGE_OSC_RECV_PORT = int(os.environ.get("GOLEM_OSC_RECV", "9000"))   # Reaper 
 # Action ReaScript déclenchée par le bridge pour appliquer un preset/scène.
 # À remplacer par l'ID réel (_RS...) une fois le script enregistré dans Reaper (cf. P1 wiring).
 RECALL_ACTION = os.environ.get("GOLEM_RECALL_ACTION", "_RS_GOLEM_APPLY")
+
+
+# ── ffmpeg / ffprobe ─────────────────────────────────────────────────────────────────────────────────────────────
+# Linux les installe par provision/packages.txt ; Windows et macOS n'ont AUCUN installateur qui les pose (audit
+# 2026-12-25) : un « ffmpeg » nu lève alors FileNotFoundError ([WinError 2]) au milieu d'une prise ou d'un rendu.
+# Ordre : GOLEM_FFMPEG_DIR, puis le dossier local du dépôt native/ffmpeg/bin/ (même famille que native/capture),
+# puis le PATH, puis les emplacements habituels qu'un bridge lancé hors terminal ne voit pas toujours dans son PATH
+# (C:\ffmpeg\bin de provision/vm/win/tools.ps1, Homebrew sur Mac).
+FFMPEG_LOCAL_DIR = os.path.join(ROOT, "native", "ffmpeg", "bin")
+FFMPEG_MISSING = "ffmpeg is not installed"
+
+
+class FfmpegMissing(OSError):
+    """ffmpeg/ffprobe introuvable : un état PASSAGER (on peut l'installer), jamais un refus définitif."""
+
+    def __init__(self, msg=FFMPEG_MISSING):
+        super().__init__(msg)
+
+
+def _ffmpeg_dirs():
+    dirs = []
+    if os.environ.get("GOLEM_FFMPEG_DIR"):
+        dirs.append(os.environ["GOLEM_FFMPEG_DIR"])
+    dirs.append(FFMPEG_LOCAL_DIR)
+    return dirs
+
+
+def _ffmpeg_fallback_dirs():
+    if sys.platform == "win32":
+        return [r"C:\ffmpeg\bin", os.path.join(os.environ.get("ProgramFiles") or r"C:\Program Files", "ffmpeg", "bin")]
+    if sys.platform == "darwin":
+        return ["/opt/homebrew/bin", "/usr/local/bin", "/opt/local/bin"]
+    return []
+
+
+def _find_tool(name):
+    """Chemin absolu de l'outil, ou None."""
+    import shutil
+    exe = name + (".exe" if sys.platform == "win32" else "")
+    for d in _ffmpeg_dirs():
+        p = os.path.join(d, exe)
+        if os.path.isfile(p):
+            return p
+    found = shutil.which(name)
+    if found:
+        return found
+    for d in _ffmpeg_fallback_dirs():
+        p = os.path.join(d, exe)
+        if os.path.isfile(p):
+            return p
+    return None
+
+
+def ffmpeg():
+    """La commande ffmpeg à lancer : un chemin absolu si on l'a trouvé, sinon le nom nu (l'appel échouera alors en
+    OSError, que chaque site traduit en FFMPEG_MISSING)."""
+    return _find_tool("ffmpeg") or "ffmpeg"
+
+
+def ffprobe():
+    return _find_tool("ffprobe") or "ffprobe"
+
+
+_HAS_FFMPEG = {"at": -1e9, "v": False}
+_HAS_FFMPEG_TTL = 30.0
+
+
+def has_ffmpeg(fresh=False):
+    """ffmpeg est-il là ? Gardé 30 s : le battement le demande souvent, une installation en cours finit par se voir."""
+    import time
+    now = time.monotonic()
+    if fresh or now - _HAS_FFMPEG["at"] > _HAS_FFMPEG_TTL:
+        _HAS_FFMPEG["v"] = _find_tool("ffmpeg") is not None
+        _HAS_FFMPEG["at"] = now
+    return _HAS_FFMPEG["v"]

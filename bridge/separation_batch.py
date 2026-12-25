@@ -27,6 +27,7 @@ import time
 import uuid
 
 from . import golemfile as G
+from . import config as C
 from . import separation as S
 
 log = logging.getLogger("golem.separation")
@@ -76,7 +77,7 @@ def _save(b):
 def _probe(path):
     """ffprobe : durée et tags (title, artist, album). None si le fichier n'est pas un audio lisible."""
     try:
-        r = subprocess.run(["ffprobe", "-v", "error", "-print_format", "json", "-show_entries",
+        r = subprocess.run([C.ffprobe(), "-v", "error", "-print_format", "json", "-show_entries",
                             "format=duration:format_tags=title,artist,album,album_artist:stream=codec_type",
                             path], capture_output=True, timeout=30, text=True)
         d = json.loads(r.stdout or "{}")
@@ -125,6 +126,9 @@ def scan(folder):
     root = os.path.abspath(os.path.expanduser(folder or ""))
     if not folder or not os.path.isdir(root):
         raise S.SeparationError("folder not found")
+    if not C.has_ffmpeg():
+        # sans ffprobe, CHAQUE fichier serait « unreadable » : dire la vraie raison, une fois
+        raise S.SeparationError(C.FFMPEG_MISSING, "source_unreadable")
     found, n = [], 0
     for cur, dirs, files in os.walk(root):
         depth = os.path.relpath(cur, root).count(os.sep) + (0 if cur == root else 1)

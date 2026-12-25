@@ -50,7 +50,8 @@ patched by role, pedals come from descriptors ([`docs/gear-registry.md`](docs/ge
 The normal path on every OS is the graphical installer ([`docs/installer.md`](docs/installer.md)).
 
 **Linux** (x86-64) — tested on Ubuntu 24.04 and 26.04, Debian 13 and Linux Mint 22; other apt-based
-distributions install with a warning, Fedora, Arch and openSUSE are not supported yet. One line, no sudo needed to start it:
+distributions install with a warning if they ship Python 3.12 and glibc 2.38 or newer (Debian 12, Ubuntu 22.04 and
+Mint 21 are too old); Fedora, Arch and openSUSE are not supported yet. One line, no sudo needed to start it:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/Goldoralf/golem/main/provision/bootstrap.sh | bash

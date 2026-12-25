@@ -33,6 +33,7 @@ receipt_add /etc/sudoers.d/golem-perf file system --owner root
 # règle udev l'ouvre au groupe audio (celui des limites temps réel), et on l'applique tout de suite.
 RULE=/etc/udev/rules.d/60-golem-cpu-dma-latency.rules
 echo "→ règle udev $RULE (cœurs éveillés : /dev/cpu_dma_latency au groupe audio)…"
+sudo install -d /etc/udev/rules.d                       # absent sans udev (conteneur) : tee mourait, et l'étape avec
 echo 'KERNEL=="cpu_dma_latency", GROUP="audio", MODE="0660"' | sudo tee "$RULE" >/dev/null
 receipt_add "$RULE" file system --owner root
 if [ -e /dev/cpu_dma_latency ]; then

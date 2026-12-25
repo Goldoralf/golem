@@ -14,6 +14,7 @@ import contextlib, os, re, json, sys, shutil, hashlib, tempfile
 COMPILE_TARGET = sys.platform
 
 from . import config as C
+from . import winfs
 from . import rig
 from .golog import get
 
@@ -983,7 +984,7 @@ def compile_preset(preset: dict) -> str:
     try:
         with os.fdopen(fd, "w") as f:
             json.dump(plan, f, ensure_ascii=False, indent=2)
-        os.replace(tmp, path)
+        winfs.replace(tmp, path)                 # Windows : golem_rig peut lire le plan en même temps
     except BaseException:
         with contextlib.suppress(OSError):        # jamais de .tmp orphelin dans reaper/FXChains
             os.remove(tmp)

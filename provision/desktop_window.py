@@ -6,7 +6,9 @@ même pas le PID de REAPER. La fermeture polie et la visibilité passent par App
 l'IDENTIFIANT de l'app (`com.cockos.reaper`), pas à son nom (« REAPER » ou « REAPER64 » selon la
 version). ⚠ Le masquage passe par « System Events » : macOS demande une fois l'autorisation
 d'automatisation (Réglages ▸ Confidentialité ▸ Automatisation) ; refusée, REAPER reste visible et rien
-d'autre ne casse. La fermeture (« quit ») n'en demande pas : c'est REAPER lui-même qu'on adresse.
+d'autre ne casse. La fermeture (« quit ») adresse REAPER lui-même : selon les versions de macOS elle demande
+aussi une autorisation d'automatisation ; refusée, ou bloquée par une boîte modale, on termine le process
+(_mac_force_close).
 """
 import ctypes
 import subprocess
@@ -207,9 +209,44 @@ def reaper_hung(allowed_pids, seconds=15.0):
         time.sleep(0.5)
 
 
+def _mac_force_close(allowed_pids, grace=5.0):
+    """macOS : SIGTERM puis, après `grace` s, SIGKILL aux REAPER de GoleM. Ni WM_CLOSE ni registre de PID ici
+    (`open -j` ne rend pas le PID) : on ne vise QUE les REAPER dont la ligne de commande ouvre un projet de sets/
+    (desktop._golem_reaper_pids) — un REAPER ouvert à la main n'est jamais touché, même s'il figure dans
+    `allowed_pids`. Rend le nombre de process visés (audit 2026-12-25 : « Restart REAPER » échouait toujours sur
+    un Mac dont les scripts n'avaient pas démarré — une boîte modale bloque aussi le « quit » par Apple Event)."""
+    import os
+    import signal
+    import time
+    from provision import desktop
+    golem = desktop._golem_reaper_pids()
+    targets = (set(allowed_pids) & golem) if allowed_pids else golem
+    if not targets:
+        return 0
+    for pid in targets:
+        try:
+            os.kill(pid, signal.SIGTERM)
+        except OSError:
+            pass
+    deadline = time.monotonic() + grace
+    alive = set(targets)
+    while alive and time.monotonic() < deadline:
+        time.sleep(0.25)
+        alive &= desktop.reaper_pids()
+    for pid in alive:
+        try:
+            os.kill(pid, signal.SIGKILL)
+        except OSError:
+            pass
+    return len(targets)
+
+
 def force_close_reaper(allowed_pids):
     """Termine les reaper.exe de cette session (et eux seuls). Réservé à un REAPER que `reaper_hung`
-    a déclaré figé : le projet non enregistré est perdu, mais celui de GoleM est réécrit au rebuild."""
+    a déclaré figé : le projet non enregistré est perdu, mais celui de GoleM est réécrit au rebuild.
+    macOS : _mac_force_close (les REAPER de GoleM seuls, retrouvés par leur projet)."""
+    if sys.platform == "darwin":
+        return _mac_force_close(allowed_pids)
     if sys.platform != "win32" or not allowed_pids:
         return 0
     kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)

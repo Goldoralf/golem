@@ -125,6 +125,8 @@ def demo(k):
 def _render(kit, dur, lines, opus, seq, scene):
     """Le cœur commun (comme preview.render_block) : pose le kit, rend, refuse un silence, encode. (ok, raison)."""
     from . import preview as PV, drums as D
+    if not C.has_ffmpeg():                               # l'encodage opus échouerait : ne pas rendre pour rien
+        return False, C.FFMPEG_MISSING
     files = []
     os.makedirs(os.path.dirname(opus), exist_ok=True)
     f = opus[:-5] + ".midi.txt"

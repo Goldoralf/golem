@@ -90,14 +90,20 @@ def _ref_wav(role):
     if os.path.isfile(dst) and os.path.getmtime(dst) >= os.path.getmtime(src):
         return dst
     os.makedirs(WORK, exist_ok=True)
-    r = subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", src, "-ac", "1", "-ar", "48000", "-c:a", "pcm_f32le", dst],
-                       capture_output=True, timeout=60)
+    try:
+        r = subprocess.run([C.ffmpeg(), "-v", "error", "-y", "-i", src, "-ac", "1", "-ar", "48000", "-c:a", "pcm_f32le", dst],
+                           capture_output=True, timeout=60)
+    except (OSError, subprocess.SubprocessError):         # ffmpeg absent : pas de mesure, jamais d'exception
+        return None
     return dst if r.returncode == 0 else None
 
 
 def _lufs(wav):
-    r = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", wav, "-af", "ebur128", "-f", "null", "-"],
-                       capture_output=True, text=True, timeout=60)
+    try:
+        r = subprocess.run([C.ffmpeg(), "-hide_banner", "-nostats", "-i", wav, "-af", "ebur128", "-f", "null", "-"],
+                           capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.SubprocessError):
+        return None
     m = re.findall(r"I:\s+(-?[\d.]+) LUFS", r.stderr or "")
     v = float(m[-1]) if m else None
     return v if v is not None and v > -70 else None          # -70 = la porte d'ebur128 : rien mesuré

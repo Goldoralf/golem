@@ -27,6 +27,7 @@ import time
 import urllib.request
 
 from . import config as C
+from . import winfs
 from . import golemfm
 from .golog import get
 from .state import state
@@ -300,7 +301,7 @@ def fetch(kid, rev=None, msg=None):
             tmp = os.path.join(d, f".{stem}.tmp")
             with open(tmp, "wb") as f:
                 f.write(blob)
-            os.replace(tmp, os.path.join(d, f"{stem}{ext}"))
+            winfs.replace(tmp, os.path.join(d, f"{stem}{ext}"))   # Windows : un stem rejoué est ouvert par REAPER
             files[stem] = C.rel(os.path.join(d, f"{stem}{ext}"))
             done_b += len(blob)
             now = time.time()

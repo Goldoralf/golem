@@ -1581,6 +1581,12 @@ to end on the dev box with g4). Linux stayed pinned to 9.9-g3 until the Linux pa
       `tools/bump.py` both handle it now).
     - Both systems pinned to g10 (`provision/golem_engine.py`, `provision/downloads.sha256`,
       `provision/windows/pins.json`, through `tools/bump.py`). macOS: still REAPER only ([platforms.md](platforms.md)).
+- **golem-fx meters for the rack** (2026-12-25, `golem-engine-9.9-g14`, tag on `f16ce3035`, golem-binaries run
+  51829216514, Linux and Windows): the watcher's `meters` command reads golem-fx meters by name (read-only VST3
+  parameters, plain values) and the route's peak into `presets/.meters.json` at 10 Hz, armed for up to 10 minutes —
+  the Anti-Feedback's Ring out, the Leveler's panel, the step grid's playhead ([golem-fx-sheet.md](golem-fx-sheet.md)
+  §7). Its state is a global: the watcher's main chunk is at Lua's 200-local limit. Windows test:
+  [windows-test-2026-12-25-g14.md](windows-test-2026-12-25-g14.md).
 - **The Windows crashes on recall** (2026-12-22, `golem-engine-9.9-g13`, tag on `80b8a9ac6`, golem-binaries run
   51004141911). g11 and g12 (tempo per section, NAM LV2 0.2.4) are described in their release notes; g13 fixes
   the engine deaths that 3 of 4 `check-rig-materialize --all --chain 30` series hit under g12 on Windows. The full

@@ -58,10 +58,10 @@
   "sha256": "d5b37bc5c5efaa47276809e8c18198299491dabbe6772954797f19b63bae8603"
  },
  "golem_engine": {
-  "_comment": "Le Golem Engine pour Windows (golem docs/ardour-plan.md §7e) : release golem-engine-9.9-g13 de Goldoralf/golem-binaries, construite par MSYS2 UCRT64 depuis le tag golem-engine-9.9-g13 du fork (4061ba79f : les cycles en retard que l'ASIO ne signale pas, late_cycles/late_starts, patch 16) et golem/tools/bundle.py ; empreinte recalculée sur l'archive téléchargée et comparée au SHA256SUMS de la release (2026-11-25). Posé par provision/golem_engine.py (provision/desktop.py setup) dans ~/opt/golem-engine, sans droits d'administrateur. Linux garde sa propre épingle (VERSION de golem_engine.py, provision/downloads.sha256).",
-  "version": "9.9-g13",
-  "url": "https://github.com/Goldoralf/golem-binaries/releases/download/golem-engine-9.9-g13/golem-engine-windows-x86_64.tar.gz",
-  "sha256": "a26dbbfee2d4d2f6d04b7b5a0a2e38d8f169b448d4e87c018ecf47339b0f7295"
+  "_comment": "Le Golem Engine pour Windows (golem docs/ardour-plan.md §7e) : release golem-engine-9.9-g14 de Goldoralf/golem-binaries, construite par MSYS2 UCRT64 depuis le tag golem-engine-9.9-g14 du fork (4061ba79f : les cycles en retard que l'ASIO ne signale pas, late_cycles/late_starts, patch 16) et golem/tools/bundle.py ; empreinte recalculée sur l'archive téléchargée et comparée au SHA256SUMS de la release (2026-11-25). Posé par provision/golem_engine.py (provision/desktop.py setup) dans ~/opt/golem-engine, sans droits d'administrateur. Linux garde sa propre épingle (VERSION de golem_engine.py, provision/downloads.sha256).",
+  "version": "9.9-g14",
+  "url": "https://github.com/Goldoralf/golem-binaries/releases/download/golem-engine-9.9-g14/golem-engine-windows-x86_64.tar.gz",
+  "sha256": "08124e38de21ee2928d94bef1aba4e6c9e4dacbef9665064e87bf3a5c9c7c78c"
  },
  "ffmpeg": {
   "_comment": "ffmpeg 9.1 (2026-12-25, audit d'install) : ffmpeg.exe, ffprobe.exe et leurs DLL (build LGPL « shared », ffplay retiré), release ffmpeg-9.1 de Goldoralf/golem-binaries — sources : BtbN/FFmpeg-Builds « Latest Auto-Build (2026-12-24 14:01) », ffmpeg-n9.1-latest-win64-lgpl-shared-9.1.zip (empreinte amont vérifiée), et ffmpeg.martin-riedl.de builds macOS « release » 9.1 arm64 1795207104 / amd64 1795212433 (empreintes amont vérifiées) ; source ffmpeg-9.1.tar.xz signée par la clé de release FFmpeg, dans la même release. Posé par provision/golem_ffmpeg.py (provision/desktop.py setup) dans <ROOT>\\native\\ffmpeg\\bin, que bridge/config.py cherche en premier ; non fatal : sans lui, les prises attendent sur le rack.",

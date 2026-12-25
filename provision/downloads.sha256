@@ -28,7 +28,7 @@ c464c9afe478b03b2ce92535c0916bc1119485597bd376c0f639985f8e333514  https://github
 # provision/install-golem-fx.sh. Windows et macOS : leurs pins.json (clé golem_fx).
 41f90ba397e874eaa084d5d1129fee04e28bf17410943dd3fe588f332c0c941f  https://github.com/Goldoralf/golem-binaries/releases/download/golem-fx-0.8.6/golem-fx-linux-x86_64.tar.gz
 
-# Golem Engine (le moteur audio de golem, construit depuis Ardour, GPL-2.0-or-later) — release golem-engine-9.9-g13 de
-# Goldoralf/golem-binaries (golem-engine 80b8a9ac6 ; empreinte recalculée sur l'archive téléchargée et comparée au
-# SHA256SUMS de la release, 2026-12-22) ; provision/install-golem-engine.sh, provision/golem_engine.py.
-fa6cab5b9a8d5fa771af83c7fa1ca970043b279741f93ee732db024beed1dd55  https://github.com/Goldoralf/golem-binaries/releases/download/golem-engine-9.9-g13/golem-engine-linux-x86_64.tar.gz
+# Golem Engine (le moteur audio de golem, construit depuis Ardour, GPL-2.0-or-later) — release golem-engine-9.9-g14 de
+# Goldoralf/golem-binaries (golem-engine f16ce3035 ; empreinte recalculée sur l'archive téléchargée et comparée au
+# SHA256SUMS de la release, 2026-12-25) ; provision/install-golem-engine.sh, provision/golem_engine.py.
+04780b1aee2b06e0221925be645d29686f94110bfa391cac89e3ab0682a7a4bb  https://github.com/Goldoralf/golem-binaries/releases/download/golem-engine-9.9-g14/golem-engine-linux-x86_64.tar.gz

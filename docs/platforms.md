@@ -529,7 +529,7 @@ jack cable; a MIDI foot controller on the interface's DIN port if it has one; a 
    double-click `install-macos.command`. *Expect* the checks page, an Install screen with five phases
    (`installer/platform_macos.phases`, durations borrowed from Windows), **one** administrator window, Rosetta asked
    before PawPaw. Afterwards: REAPER 7.86 in `/Applications`, NAM 0.8.2 (golem build) with its `/Library/Audio/Plug-Ins/VST3/.golem-nam-version` witness, AVL
-   Drumkits, sfizz, Vitalium, and 65 `GoleM FX *.vst3` in `~/Library/Audio/Plug-Ins/VST3` (golem-fx 0.8.5,
+   Drumkits, sfizz, Vitalium, and 65 `GoleM FX *.vst3` in `~/Library/Audio/Plug-Ins/VST3` (golem-fx 0.8.6,
    `provision/golem_fx.py`). *If not*: the installer log, `installer/platform_macos.run_elevated`,
    `provision/macos/install-system.sh`, `provision/macos/pins.json`; Gatekeeper quarantine: `xattr -lr` on the bundle.
    Write down the real duration of each phase and put them in `platform_macos.phases`.

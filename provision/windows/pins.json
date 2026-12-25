@@ -52,10 +52,10 @@
   "signer": "Microsoft Corporation"
  },
  "golem_fx": {
-  "_comment": "golem-fx (les effets de golem, GPL-3) : 65 VST3 « GoleM FX <Nom>.vst3 » à la racine de l'archive, release golem-fx-0.8.5 de Goldoralf/golem-binaries (golem-fx 91ca55d ; empreinte recalculée sur l'archive téléchargée et comparée au SHA256SUMS de la release, 2026-12-25). Posés par provision/golem_fx.py (provision/desktop.py setup) dans %LOCALAPPDATA%\\Programs\\Common\\VST3\\GoleM (sans droits d'administrateur, à côté de Surge et Dexed) ; un échec n'est pas fatal, mais les blocs sans JSFX de golem en repli sont alors indisponibles (Dragonfly n'est plus posé depuis le 2026-11-27).",
-  "version": "0.8.5",
-  "url": "https://github.com/Goldoralf/golem-binaries/releases/download/golem-fx-0.8.5/golem-fx-windows-x86_64.zip",
-  "sha256": "58803c1cab13c9638486a2c729e0c8c937c30350b0a73f0cddd3162fc17da187"
+  "_comment": "golem-fx (les effets de golem, GPL-3) : 65 VST3 « GoleM FX <Nom>.vst3 » à la racine de l'archive, release golem-fx-0.8.6 de Goldoralf/golem-binaries (golem-fx cf61851 ; empreinte recalculée sur l'archive téléchargée et comparée au SHA256SUMS de la release, 2026-12-25). Posés par provision/golem_fx.py (provision/desktop.py setup) dans %LOCALAPPDATA%\\Programs\\Common\\VST3\\GoleM (sans droits d'administrateur, à côté de Surge et Dexed) ; un échec n'est pas fatal, mais les blocs sans JSFX de golem en repli sont alors indisponibles (Dragonfly n'est plus posé depuis le 2026-11-27).",
+  "version": "0.8.6",
+  "url": "https://github.com/Goldoralf/golem-binaries/releases/download/golem-fx-0.8.6/golem-fx-windows-x86_64.zip",
+  "sha256": "d5b37bc5c5efaa47276809e8c18198299491dabbe6772954797f19b63bae8603"
  },
  "golem_engine": {
   "_comment": "Le Golem Engine pour Windows (golem docs/ardour-plan.md §7e) : release golem-engine-9.9-g13 de Goldoralf/golem-binaries, construite par MSYS2 UCRT64 depuis le tag golem-engine-9.9-g13 du fork (4061ba79f : les cycles en retard que l'ASIO ne signale pas, late_cycles/late_starts, patch 16) et golem/tools/bundle.py ; empreinte recalculée sur l'archive téléchargée et comparée au SHA256SUMS de la release (2026-11-25). Posé par provision/golem_engine.py (provision/desktop.py setup) dans ~/opt/golem-engine, sans droits d'administrateur. Linux garde sa propre épingle (VERSION de golem_engine.py, provision/downloads.sha256).",

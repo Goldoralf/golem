@@ -2668,7 +2668,11 @@ export function DesignerPage({ rig, sub }) {
           // L'IDENTITÉ du type (Plate, Room, GCB-95) est cachée : jamais écrite.
           const base = GOLEM_FX.has(b.type) ? Object.fromEntries(((fxDef(b.type) || {}).params || [])
             .filter(pm => !pm.hidden && pm.default !== undefined && pm.default !== null).map(pm => [pm.id, pm.default])) : (b.params || {});
-          b.params = { ...base, ...ps };                                    // preset de bloc -> BASE
+          // … SAUF ce que le musicien a appris sur place (`preset_keeps` de /api/effects : la banque Fixed de l'anti-larsen,
+          // la cible du leveler, 2026-12-25) : un preset ne l'efface jamais
+          const keeps = Object.fromEntries(((fxDef(b.type) || {}).preset_keeps || [])
+            .filter(k => b.params && b.params[k] !== undefined).map(k => [k, b.params[k]]));
+          b.params = { ...base, ...ps, ...keeps };                          // preset de bloc -> BASE
           n.scenes.forEach(s => { if (s.params) delete s.params[b.id]; }); // + purge overrides (global)
         })}
         onMove=${d => move(sel, d)} onRemove=${['rec', 'click', 'compo'].includes(selBlock.type) ? null : () => rmBlock(sel)}

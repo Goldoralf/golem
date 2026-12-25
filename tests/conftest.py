@@ -18,6 +18,7 @@ os.environ["GOLEM_KEYS_IDLE_RENDER"] = "0"
 # ── LES DÉMOS D'USINE TÉLÉCHARGÉES (bridge/factory_demos.py) : jamais de réseau ni d'écriture pendant la suite
 os.environ["GOLEM_FACTORY_DEMOS"] = "0"
 os.environ["GOLEM_FFMPEG_CATCH_UP"] = "0"           # jamais de téléchargement de ffmpeg depuis les tests
+os.environ["GOLEM_GFX_PULSES"] = "0"                # jamais d'impulsion golem-fx vers un vrai moteur (bridge/gfx_pulses.py)
 # ── LE NIVEAU JOUÉ DES CAPTURES (bridge/nam_play_level.py, 2026-12-20) : jamais mesuré pendant la suite — il dépend du
 # plugin NAM de la machine et écrirait le cache du vrai rack. Les tests du module le rallument eux-mêmes.
 os.environ["GOLEM_NAM_PLAY_LEVEL"] = "0"

@@ -3202,7 +3202,10 @@ local function livemap_entry(tr, fx, id, btype, effects, out, native_core, block
     end
   end
   for _, def in ipairs((schema and schema.params) or {}) do
-    if def.type ~= "enum" and def.type ~= "bool" and def.type ~= "kitref" and def.type ~= "midilist" then   -- contenu, pas un slider (P5)
+    -- un BOOLÉEN d'un bloc joué par golem-fx entre aussi (2026-12-25) : ses gestes (le `clear` de l'anti-larsen, `hold`,
+    -- `freeze`) s'écrivent par ce chemin rapide, comme sous le Golem Engine dont le livemap les porte déjà
+    local gfx_bool = def.type == "bool" and schema and schema.gfx
+    if def.type ~= "enum" and (def.type ~= "bool" or gfx_bool) and def.type ~= "kitref" and def.type ~= "midilist" then   -- contenu, pas un slider (P5)
       local map = def.map
       local native_name = native_core and ((btype == "cab" and def.id == "level") and "Output" or
                            (def.id == "input" and "Input" or def.id == "output" and "Output"))

@@ -179,3 +179,36 @@ preset as `<type>/<id>`. The id is stable forever. Rules decided with the mainta
 - The pedals in the Add-block shelf and on `/live` still draw golem-fx's defaults, not the block's values.
 
 Tests: `tests/test_golem_fx_sheet.py`, `tests/test_rig_lua.py::test_un_reglage_de_la_pedale_golem_fx_s_ecrit_sous_reaper`.
+
+## 7. golem-fx 0.8.5 on the rack: what the seven pedals need
+
+**CODED 2026-12-25**, not yet tried on the rig nor heard. From the "As coded" sections of the crates' READMEs.
+
+- **What a preset or a scene never touches** (`bridge/golem_fx.never_in_preset`, one source): the Anti-Feedback's
+  Fixed bank (`fix1_hz` … `fix6_w`, the room the player learned) and the gestures that write it (`learn`, `clear`);
+  the Leveler's `target` and `output` (absolute levels, the lane's). The preset sync drops them from the complete
+  export, a scene override of them is dropped at bake (`scene_bake._bake_block`), and the Designer keeps their current
+  value when it loads a block preset (`preset_keeps` in `/api/effects`). golem-fx 0.8.6 will flag them in its
+  descriptor (`never_in_preset: true`); the flag adds to the list.
+- **`clear` pulsed after a recall** (`bridge/gfx_pulses.py`): 1 then 0, once the rig check has passed (never in the
+  SETTLE window), only when the patch changed or an Anti-Feedback appeared — a scene change clears nothing. It goes
+  through the EXP fast path (livemap + `set_fx_param`), the same on REAPER and the Golem Engine; REAPER's livemap now
+  carries the booleans of golem-fx blocks.
+- **Ring out** (`app/ringout.js`, `POST /api/gfx/ringout`): the button latches `learn` on the plugin (never stored);
+  on REAPER the block meter loop reads the plugin's `liveN_*` meters by name (their displayed value) for 5 minutes,
+  armed once. "Keep" copies the sticky notches (`liveN_kind` = 4) into free Fixed slots (cut 0 = free) in the order
+  w, hz, cut, through the Designer's own edit path; "Forget room" sets every Fixed cut to 0. On the Golem Engine the
+  latch works but the notches are not shown yet (its meter loop is not written).
+- **EXP**: a Talkbox added takes the free block pedal on `talk`; a pedal on a range in Hz moves in octaves.
+- **Arpeggiator**: follows the song's key when its harmony is Scale (`compile_rig._expand_pitch_harmony`).
+
+**Not done:**
+- The momentary footswitch for gestures (`hold` of Arp, Seq Filter, Talkbox; `freeze` of the Leveler; and the
+  older Pitch `bend`, Ducker `force`, Swell `fire`): the foot chip sends no release in stomp mode.
+- Reading golem-fx meters on the Golem Engine (golem-engine repository), hence the Ring out notches and the
+  Talkbox's `talk_pos` there.
+- The step grid shared by Killswitch, Arp and Seq Filter (a proposal; the patterns ship as presets).
+- The Leveler's Learn (writes `target` from the `loud` meter).
+
+Tests: `tests/test_gfx_preset_never.py`, `tests/test_gfx_pulses.py`, `tests/test_gfx_step2.py`,
+`app/ringout-model.test.mjs`.

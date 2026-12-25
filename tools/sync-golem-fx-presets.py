@@ -34,12 +34,6 @@ OUT = ROOT / "library" / "block-presets"
 # PAS `refs` (2026-11-22, le mainteneur) : les références de golem-fx (artiste, morceau, source) servent ses prompts
 # d'IA et restent chez lui — ce dépôt est public et ne nomme aucun artiste. Semées par erreur du 2026-11-13 au
 # 2026-11-22 ; tests/test_block_presets_no_refs.py garde la porte.
-# CE QU'UN PRESET NE TOUCHE JAMAIS (2026-12-25, READMEs « As coded » de golem-fx 0.8.5) : descriptors.json exporte chaque
-# preset COMPLET, donc avec ces réglages à leur défaut — l'appliquer effacerait la banque Fixed apprise de l'anti-larsen
-# (fixN_*), armerait ou viderait l'apprentissage (learn, clear), ou imposerait au leveler sa cible et sa sortie, qui sont
-# celles de la lane. Retirés ici, quoi que dise l'export.
-NEVER = {"feedback-suppressor": lambda k: k.startswith("fix") or k in ("learn", "clear"),
-         "leveler": lambda k: k in ("target", "output")}
 FIELDS = ("id", "type", "name", "desc", "inst", "genres", "subgenres", "gain", "use", "level_db", "sync", "tags",
           "default", "params", "notes")
 
@@ -64,8 +58,10 @@ def build(src):
                 problems.append(f"{t}/{pid}: " + "; ".join(bad))
                 continue
             o = {k: pr.get(k) for k in FIELDS if k in pr}
-            never = NEVER.get(t)
-            o["params"] = {k: v for k, v in params.items() if not (never and never(k))}
+            # ce qu'un preset ne touche jamais (golem_fx.never_in_preset) : descriptors.json exporte chaque preset COMPLET,
+            # ces réglages à leur défaut — appliqué, il effacerait la banque Fixed apprise ou la cible du leveler
+            never = golem_fx.never_in_preset(t, params)
+            o["params"] = {k: v for k, v in params.items() if k not in never}
             o["factory"] = True
             o["golem_fx_seed"] = crate                    # la marque du semis : ce que ce script possède
             key = (t, pr.get("inst") or "any")

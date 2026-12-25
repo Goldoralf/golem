@@ -3,6 +3,7 @@
 import { html, useState, useEffect, useRef, useAsync, cls, esc, go, LIVE_PALETTE, GENRE_FAMILIES } from './lib.js';
 import { ANIM_STYLES, blkColor, ICON, animClass, animPackOf, ensurePackCss, refKey } from './designer-model.js';
 import { PCell, PDial, PToggle, PFader, PFaderBank, fmtVal, DynMeter } from './designer-widgets.js';
+import { RingOut } from './ringout.js';   // le ring out de l'anti-larsen (golem-fx 0.8.5)
 import { BlockPresetsPane } from './designer-block-presets.js';   // presets en colonne + façade (maquette Chorus drawer, 2026-11-15)
 import { StandardSheet } from './designer-standard.js';
 import { BackingDrawer } from './designer-backing.js';
@@ -655,6 +656,8 @@ export function ParamSheet({ cpu, block, def, tones, ovr, sceneId, sceneOff, fxI
         : (visible.length || capCell) ? html`
             ${['gate', 'comp', 'limiter'].includes(block.type) ? html`<${DynMeter}
               blockId=${block.id} kind=${block.type} />` : ''}
+            ${block.type === 'feedback-suppressor' ? html`<${RingOut}
+              blockId=${block.id} params=${block.params || {}} onParam=${onParam} />` : ''}
             ${isOrgan ? html`<div class="organ-top">
               <${DrawbarsCtl} vals=${DB_IDS.map(id => val(params.find(x => x.id === id) || { id }))}
                 ovr=${DB_IDS.some(id => isOvr({ id }))} onChange=${(i, v) => onParam(DB_IDS[i], v)} />

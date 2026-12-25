@@ -244,8 +244,24 @@ local function meters_arm(cmd)
   -- jouait (2026-09-20) : l'instrument de mesure changeait ce qu'il mesurait. Un diagnostic long
   -- s'arme UNE fois et se tait. Plafond 600 s : une boucle oubliée doit finir par mourir.
   local hold = math.min(math.max(tonumber(cmd.hold) or 10, 1), 600)
+  -- `names` (2026-12-25, golem-fx) : des METERS du plugin par leur nom — les paramètres en lecture seule de golem-fx
+  -- (les crans de l'anti-larsen liveN_*, la bouche de la talkbox…), lus par leur valeur AFFICHÉE (unités du plugin :
+  -- Hz, dB, cents), l'index résolu une fois à l'armement
+  local named = {}
+  do
+    local tr = reaper.GetTrack(0, (tonumber(cmd.track) or 0) - 1)
+    local fx = tonumber(cmd.fx) or 0
+    if tr and type(cmd.names) == "table" and #cmd.names > 0 then
+      local want = {}
+      for _, n in ipairs(cmd.names) do want[tostring(n)] = true end
+      for i = 0, reaper.TrackFX_GetNumParams(tr, fx) - 1 do
+        local _, pn = reaper.TrackFX_GetParamName(tr, fx, i, "")
+        if pn and want[pn] then named[#named + 1] = { name = pn, idx = i } end
+      end
+    end
+  end
   _G._GOLEM_METERS = { tnum = tonumber(cmd.track) or 0, fx = tonumber(cmd.fx) or 0,
-                       until_t = reaper.time_precise() + hold }
+                       until_t = reaper.time_precise() + hold, named = named }
   -- corps de tick dans un global REDÉFINI à chaque dofile : la boucle defer (immortelle une fois
   -- lancée) exécute toujours la DERNIÈRE version — un edit de ce fichier prend effet au prochain
   -- arm, sans restart Reaper (même esprit que le piège gmem re-attach : la closure d'origine, elle,
@@ -258,10 +274,16 @@ local function meters_arm(cmd)
     local pk = math.max(reaper.Track_GetPeakInfo(tr, 0), reaper.Track_GetPeakInfo(tr, 1))
     local pdb = pk > 0 and (20 * math.log(pk, 10)) or -150
     local ok, gr = reaper.TrackFX_GetNamedConfigParm(tr, M.fx, "GainReduction_dB")
+    local vals = {}
+    for _, m in ipairs(M.named or {}) do
+      local _, txt = reaper.TrackFX_GetFormattedParamValue(tr, M.fx, m.idx, "")
+      local v = tonumber((tostring(txt or "")):match("[-+]?%d+%.?%d*"))
+      if v then vals[#vals + 1] = string.format('"%s":%.3f', m.name, v) end
+    end
     local f = io.open(runtime.runtime_file("golem-meters.json"), "w")
     if f then
-      f:write(string.format('{"peak_db":%.1f,"gr_db":%.1f,"gr_ok":%s,"t":%.2f}',
-        pdb, (ok and tonumber(gr)) or 0, ok and "true" or "false", reaper.time_precise()))
+      f:write(string.format('{"peak_db":%.1f,"gr_db":%.1f,"gr_ok":%s,"t":%.2f,"vals":{%s}}',
+        pdb, (ok and tonumber(gr)) or 0, ok and "true" or "false", reaper.time_precise(), table.concat(vals, ",")))
       f:close()
     end
   end

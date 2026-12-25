@@ -129,6 +129,11 @@ def _bake_block(b, scene_blocks, scene_params=None, touched=None):
         setup = golem_fx.setup_ids(btype)
         if setup:
             ovr = {k: v for k, v in ovr.items() if k not in setup}
+        # ce que le musicien a appris sur place (golem_fx.never_in_preset : la banque Fixed de l'anti-larsen, la cible du
+        # leveler) n'est jamais un réglage de scène : la base seule
+        never = golem_fx.never_in_preset(btype, ovr)
+        if never:
+            ovr = {k: v for k, v in ovr.items() if k not in never}
         b["params"] = {**(b.get("params") or {}), **ovr}   # base <- override scène
     need = (touched or {}).get(bid)
     if need:

@@ -101,6 +101,10 @@ def get_effects():
             params, sheet = _gfx.merged(e["type"], e.get("params"))
             if sheet:
                 e["params"], e["gfx_sheet"] = params, sheet
+            # ce que le Designer garde quand il charge un preset de bloc (golem_fx.never_in_preset)
+            keep = _gfx.never_in_preset(e["type"], [d.get("id") for d in (e.get("params") or []) if d.get("id")])
+            if keep:
+                e["preset_keeps"] = sorted(keep)
     data["vst_host"] = True
     data["vst_capture"] = sys.platform in ("win32", "darwin")
     data["effects"] = [*data.get("effects", []), {"type": "vst-host", "name": "VST Host",

@@ -119,6 +119,40 @@ async def meters_arm(req: Request):
     return {"ok": True, "track": ent.get("track"), "fx": ent.get("fx")}
 
 
+# ── RING OUT de l'anti-larsen (golem-fx 0.8.5, README de gfx-suppressor « As coded » §4) ──
+# POST {block, on} : `on` VERROUILLE `learn` sur le plugin (chemin rapide du livemap, jamais stocké dans le patch :
+# un rappel le remet à 0) et arme UNE fois la boucle des meters pour 5 min, avec les crans liveN_* — on ne réarme pas
+# (le slot unique `.command.json` porte aussi les scènes). Le musicien monte la sono jusqu'au larsen, puis arrête :
+# `on: false` relâche `learn`. La recopie des crans collants dans la banque Fixed est un réglage du bloc : le Designer
+# l'écrit par son chemin d'édition (la sandbox), pas cette route.
+RINGOUT_METERS = ["state", "count"] + [f"live{i}_{k}" for i in range(1, 7) for k in ("hz", "cut", "w", "kind")]
+
+
+@router.post("/api/gfx/ringout")
+async def gfx_ringout(req: Request):
+    body = await req.json()
+    bid, on = str(body.get("block") or ""), bool(body.get("on"))
+    try:
+        lm = json.load(open(os.path.join(C.PRESETS_DIR, ".livemap.json"), encoding="utf-8"))
+    except Exception:
+        return JSONResponse({"ok": False, "error": "no livemap"}, status_code=404)
+    ent = (lm.get("blocks") or {}).get(bid)
+    if not ent or ent.get("type") != "feedback-suppressor":
+        return JSONResponse({"ok": False, "error": "no live Anti-Feedback block"}, status_code=404)
+    learn = (ent.get("params") or {}).get("learn")
+    if not learn:
+        return JSONResponse({"ok": False, "error": "Ring-out is not reachable on this engine yet"}, status_code=409)
+    from . import engine as _engine
+    eng = _engine.active()
+    eng.set_fx_param(ent["track"], ent["fx"], learn["p"], 1.0 if on else 0.0)
+    meters = False
+    if on and getattr(eng, "id", "reaper") == "reaper":
+        write_command({"action": "meters", "track": ent.get("track"), "fx": ent.get("fx"),
+                       "names": RINGOUT_METERS, "hold": 300})
+        meters = True
+    return {"ok": True, "on": on, "meters": meters}
+
+
 @router.get("/api/meters/read")
 def meters_read():
     # Un remplacement de fichier de télémétrie Windows peut créer un trou bref.

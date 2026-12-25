@@ -1105,8 +1105,13 @@ async def _monitor_audio():
                               kinds=sorted({str(i.get("kind")) for i in rc.get("issues") or [] if isinstance(i, dict)}))
             if bool(rc.get("ok")) != bool((state.rig_check or {}).get("ok", True)):
                 _diag_event("chip", chip="FX FILE", on=not rc.get("ok"))
+            new_pass = rc.get("t") != (state.rig_check or {}).get("t")
             state.rig_check = rc
             changed = True
+            # golem-fx (2026-12-25) : l'impulsion `clear` de l'anti-larsen, une fois le rig vérifié (bridge/gfx_pulses.py)
+            if new_pass:
+                from . import engine as _engine, gfx_pulses as _gp
+                await loop.run_in_executor(None, _gp.after_rig_check, _engine.active().set_fx_param)
         if mh is not None and mh != (state.midi or None):
             if not mh["ok"] and (state.midi or {}).get("ok") is not False:
                 for i in mh["issues"]:

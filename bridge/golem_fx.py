@@ -207,6 +207,31 @@ def setup_ids(btype):
         return set()
 
 
+# CE QU'UN PRESET OU UNE SCÈNE NE TOUCHENT JAMAIS (2026-12-25, golem-fx 0.8.5, READMEs « As coded ») : ce que le
+# musicien a réglé ou appris sur place. L'anti-larsen : sa banque Fixed (fixN_*, la salle apprise) et les deux gestes
+# qui l'écrivent (learn, clear) ; le leveler : sa cible et sa sortie (des niveaux absolus, ceux de la lane). golem-fx
+# 0.8.6 le dira dans descriptors.json (`never_in_preset: true`) : le drapeau, quand il est là, s'ajoute à cette liste.
+_NEVER = {"feedback-suppressor": lambda k: k.startswith("fix") or k in ("learn", "clear"),
+          "leveler": lambda k: k in ("target", "output")}
+
+
+def never_in_preset(btype, keys=None):
+    """Les ids de bloc qu'un preset (de bloc ou d'usine) et une scène ne touchent jamais, pour ce type. Avec `keys`,
+    ceux de `keys` qui en sont ; sans, ceux que le descripteur connaît."""
+    rule = _NEVER.get(btype)
+    flagged = set()
+    try:
+        desc, _spec = descriptor_for(btype)
+        for gid, dp in ((desc or {}).get("params") or {}).items():
+            if isinstance(dp, dict) and dp.get("never_in_preset"):
+                flagged.add(gid)
+        known = set(((desc or {}).get("params") or {}).keys())
+    except Exception:
+        known = set()
+    pool = set(keys) if keys is not None else known
+    return {k for k in pool if k in flagged or (rule and rule(k))}
+
+
 def gfx_only_keys(btype, catalog_params):
     """Les ids de bloc qui n'existent QUE sur le plugin golem-fx (retirés là où golem-fx ne joue pas le bloc)."""
     params, sheet = merged(btype, catalog_params)

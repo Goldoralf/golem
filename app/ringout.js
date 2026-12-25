@@ -32,7 +32,6 @@ export function RingOut({ blockId, params, onParam }) {
     setErr(null); setSaid(null); setNotches([]);
     const r = await post(blockId, true);
     if (!r.ok) { setErr(r.error || 'Ring out failed'); return; }
-    if (!r.meters) setErr('Learning, but this engine cannot show the notches yet: use REAPER to keep them.');
     setOn(true);
   };
   const stop = async () => { await post(blockId, false); setOn(false); };

@@ -2538,6 +2538,9 @@ export function DesignerPage({ rig, sub }) {
           expOn, expLabel, canExp: !!pmA, fxName, fxShort,
           pedals: (rig && rig.state && rig.state.pedals) || undefined,
           onSwitch: nn => upd(x => { const b = blockAt(x, sel); if (nn) b.foot = nn; else delete b.foot; }),
+          // le GESTE golem-fx que le switch pilote à la place du bypass (bridge/gfx_gestures.py) : null = on / off
+          footGestures: fxDef(selBlock.type).foot_gestures || [],
+          onGesture: g => upd(x => { const b = blockAt(x, sel); if (g) b.foot_gesture = g; else delete b.foot_gesture; }),
           // « voir tout le pédalier » : c'est /live désormais (2026-09-16) — la grille y est déjà,
           // et on n'assigne pas sur un plan quand on peut assigner sur l'objet
           onBoard: null,

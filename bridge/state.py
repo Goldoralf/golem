@@ -164,6 +164,7 @@ class RigState:
         self.samples = {}            # block_id -> {playing, idx} (état des one-shots, retour golem_sample)
         self.drum_switches = {}      # switch -> {block, patterns, fills, kit} des boîtes à rythmes
         self.standard_switches = {}  # switch -> {block, params} des blocs `standard` au pied
+        self.gesture_switches = {}   # switch -> {block, param} : un geste golem-fx au pied (gfx_gestures)
         self.standard = {}           # {playing} du lecteur de grilles (retour golem_chordseq)
         self.standard_meta = {}      # {slug: {title, composer}} des standards CITÉS par le preset :
                                      # /live nomme la chanson sur la tuile, le slug seul ne suffit pas
@@ -277,6 +278,7 @@ class RigState:
             "samples": self.samples,
             "drum_switches": self.drum_switches,
             "standard_switches": self.standard_switches,
+            "gesture_switches": self.gesture_switches,
             "standard_block": self.standard_block,
             "standard_meta": self.standard_meta,
             "standard": self.standard,

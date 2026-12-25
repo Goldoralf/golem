@@ -156,6 +156,7 @@ chain is not mounted.
 | `params` | `{param id: value}`. Absent params are **not written** to the plugin (it keeps its own default) — except types marked `defaults: "compile"` in the catalog. Out-of-range numbers are clamped at compile (`compile_rig._clamp_params`). |
 | `bypass` | base state; absent = on |
 | `foot` | FCB switch. 6–10 = stomp row (one switch may hold several blocks, any lane). 1–5 = scene row, only for blocks whose type has `foot_scene_claim` (tuner, rec, click, whammy-dt, backing…). |
+| `foot_gesture` | Optional, with `foot`, golem-fx blocks only: the id of a gesture of the pedal (`hold`, `freeze`, `kill`, `bend`, `force`, `fire`…, the descriptor's `gesture` flag; never the Anti-Feedback's `learn` / `clear`). The switch then drives that parameter instead of the block's bypass: held while down on a switch that sends releases (`pedalboard.edge_switches`), toggled on one that does not, toggled by a tap on the screen. Never stored on: a recall sets it back to 0 (`bridge/gfx_gestures.py`). |
 | `ref`, `model` | capture identity (below) |
 | `label`, `variant` | display name of a named amp/pedal (shown instead of the capture title) |
 

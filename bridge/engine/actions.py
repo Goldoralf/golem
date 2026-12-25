@@ -47,7 +47,9 @@ COMMANDS = {
     "plugin_trial": {"ardour": None, "why": "written by bridge/plugin_trial.py to its own separate trial engine, never to the one that plays"},
     "vst_open": {"ardour": None, "why": "the Golem Engine has no plugin window (headless)"},
     "plugin_window": {"ardour": None, "why": "plugin windows are not on this engine yet"},
-    "meters": {"ardour": None, "why": "the per-block meter (dev route) is not on this engine yet"},
+    # les meters d'un bloc (golem-engine golem_watch.lua METERS, 2026-12-25) : les meters golem-fx par leur nom et la crête
+    # de la route, dans presets/.meters.json ; la réduction de gain des Rea* n'existe pas ici
+    "meters": {"ardour": True},
     # sondes et outils de REAPER
     "chunkdump": {"ardour": None, "why": REAPER_PROBE}, "dumpfx": {"ardour": None, "why": REAPER_PROBE},
     "fxinventory": {"ardour": None, "why": "REAPER's plugin inventory; this engine answers `plugins`"},

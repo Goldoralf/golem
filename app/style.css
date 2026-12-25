@@ -3498,6 +3498,41 @@ html.tiles-still .lpad .lcy-it{animation:none}
 .ro-lb { font-size: 10px; font-weight: 700; color: #6b7889; letter-spacing: .5px; min-width: 44px; }
 .ringout p { margin: 0; font-size: 12px; }
 .ringout .chip { text-transform: none; }
+/* le panneau du leveler (app/leveler-learn.js) : un fader de gain centré sur 0 dB */
+.dynmeter.lvl { flex-wrap: wrap; }
+.lvl-bar { position: relative; }
+.lvl-bar .lvl-fill { position: absolute; top: 0; background: #3d9be9; border-radius: 0; }
+.lvl-zero { position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: #6b7889; }
+.dynmeter.lvl .chip { text-transform: none; }
+.lvl-said { font-size: 12px; }
+/* la grille de pas (app/step-grid.js) : 16 colonnes, une valeur tirée au doigt, des rangées de bascules */
+.sgrid { flex: 1 1 100%; padding: 8px 10px; background: #0d1117; border: 1px solid #1e2630; border-radius: 10px;
+  margin-bottom: 8px; }
+.sgrid.sg-off .sg-cols { opacity: .45; }
+.sg-note { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #9aa7b6; margin-bottom: 6px; }
+.sg-note .chip { text-transform: none; }
+.sg-cols { display: flex; gap: 3px; }
+.sg-col, .sg-legend { flex: 1 1 0; display: flex; flex-direction: column; align-items: stretch; gap: 3px; min-width: 0; }
+.sg-legend { flex: 0 0 52px; }
+.sg-legend .sg-num { background: none; }
+.sg-col.out { opacity: .35; }
+.sg-num { height: 22px; border: 0; border-radius: 6px; background: #141b23; color: #9aa7b6; font-size: 11px; padding: 0; }
+.sg-num.end { background: #3d9be9; color: #0d1117; font-weight: 700; }
+.sg-col.now .sg-num { box-shadow: inset 0 -3px 0 #2ecc71; }
+.sg-val { position: relative; height: 96px; background: #141b23; border-radius: 6px; touch-action: none; cursor: ns-resize; }
+.sg-zero { position: absolute; left: 0; right: 0; height: 1px; background: #3a4654; }
+.sg-bar { position: absolute; left: 3px; right: 3px; background: var(--tc, #3d9be9); border-radius: 3px; }
+.sg-col.now .sg-bar { background: #2ecc71; }
+.sg-iv, .sg-val-lb { height: 14px; font-size: 10px; color: #9aa7b6; text-align: center; white-space: nowrap; overflow: hidden; }
+.sg-val-lb { height: 96px; display: flex; align-items: center; justify-content: center; }
+.sg-tg { height: 26px; border: 1px solid #263140; border-radius: 6px; background: #10161d; padding: 0; }
+.sg-tg.on { background: #e8c33a; border-color: #e8c33a; }
+.sg-tg.sg-accent.on { background: #ff5a3c; border-color: #ff5a3c; }
+.sg-tg.sg-ties.on, .sg-tg.sg-slide.on { background: #3d9be9; border-color: #3d9be9; }
+/* le geste que tient un switch (AssignBoard, bridge/gfx_gestures.py) */
+.asg-gesture { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 4px 0 8px; font-size: 12px; }
+.sg-row-lb { height: 26px; font-size: 10px; font-weight: 700; color: #6b7889; display: flex; align-items: center;
+  padding-left: 4px; letter-spacing: .3px; }
 
 /* ── Backing v2 : bande de cartes horizontale + panneau chanson (stems) ── */
 .bkg-strip { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 6px; scrollbar-width: thin; }

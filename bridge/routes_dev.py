@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Routes DEV (rig_recall de test + outils fxprobe/namtest/loadtest/chunkdump/fxdump/projreload)
 — extrait d'app.py (P3). Exécutées par golem_watch -> golem_apply/golem_rig."""
-import os, json, contextlib, subprocess, sys, time, asyncio
+import os, json, contextlib, re, subprocess, sys, time, asyncio
 
 from fastapi import APIRouter, Body, Request
 from fastapi.responses import JSONResponse
@@ -104,6 +104,9 @@ async def fxdump():
 # POST {block:id} : résout piste+fx via la livemap et ARME la boucle golem_apply (auto-désarmée
 # 10 s après le dernier arm ; le navigateur ré-arme toutes les 4 s tant que la feuille est ouverte).
 # GET /read : relit /dev/shm/golem-meters.json (tmpfs, écrit ~30 Hz par Reaper).
+_METER_NAME = re.compile(r"[a-z][a-z0-9_]{0,31}")   # un id de meter golem-fx
+
+
 @router.post("/api/meters")
 async def meters_arm(req: Request):
     body = await req.json()
@@ -115,7 +118,14 @@ async def meters_arm(req: Request):
     ent = (lm.get("blocks") or {}).get(bid)
     if not ent:
         return JSONResponse({"ok": False, "error": "block not live"}, status_code=404)
-    write_command({"action": "meters", "track": ent.get("track"), "fx": ent.get("fx")})
+    cmd = {"action": "meters", "block": bid, "track": ent.get("track"), "fx": ent.get("fx")}
+    # `names` (2026-12-25) : des meters golem-fx par leur nom (feuille du leveler : ride, loud, state), armés UNE fois
+    # pour `hold` s (600 au plus) — le slot unique de commandes porte aussi les scènes, on ne réarme pas toutes les 4 s
+    names = [str(n) for n in (body.get("names") or []) if isinstance(n, str) and _METER_NAME.fullmatch(n)][:40]
+    if names:
+        cmd["names"] = names
+        cmd["hold"] = max(1, min(600, int(body.get("hold") or 120)))
+    write_command(cmd)
     return {"ok": True, "track": ent.get("track"), "fx": ent.get("fx")}
 
 
@@ -141,22 +151,26 @@ async def gfx_ringout(req: Request):
         return JSONResponse({"ok": False, "error": "no live Anti-Feedback block"}, status_code=404)
     learn = (ent.get("params") or {}).get("learn")
     if not learn:
-        return JSONResponse({"ok": False, "error": "Ring-out is not reachable on this engine yet"}, status_code=409)
+        return JSONResponse({"ok": False, "error": "Ring out: the plugin's Learn is not reachable"}, status_code=409)
     from . import engine as _engine
     eng = _engine.active()
     eng.set_fx_param(ent["track"], ent["fx"], learn["p"], 1.0 if on else 0.0)
-    meters = False
-    if on and getattr(eng, "id", "reaper") == "reaper":
-        write_command({"action": "meters", "track": ent.get("track"), "fx": ent.get("fx"),
+    # les deux moteurs lisent les meters par leur nom : REAPER par la piste et le fx, le Golem Engine par le bloc
+    if on:
+        write_command({"action": "meters", "block": bid, "track": ent.get("track"), "fx": ent.get("fx"),
                        "names": RINGOUT_METERS, "hold": 300})
-        meters = True
+    meters = on
     return {"ok": True, "on": on, "meters": meters}
 
 
 @router.get("/api/meters/read")
 def meters_read():
     # Un remplacement de fichier de télémétrie Windows peut créer un trou bref.
+    # le Golem Engine écrit presets/.meters.json (il ne connaît pas le dossier fugitif du bridge) ; REAPER, le tmpfs
+    from . import engine as _engine
     try:
+        if getattr(_engine.active(), "id", "reaper") == "ardour":
+            return json.load(open(os.path.join(C.PRESETS_DIR, ".meters.json"), encoding="utf-8"))
         return json.load(open(C.runtime_file("golem-meters.json")))
     except Exception:
         return {}

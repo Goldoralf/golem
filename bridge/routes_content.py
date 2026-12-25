@@ -105,6 +105,11 @@ def get_effects():
             keep = _gfx.never_in_preset(e["type"], [d.get("id") for d in (e.get("params") or []) if d.get("id")])
             if keep:
                 e["preset_keeps"] = sorted(keep)
+            # les gestes qu'un switch peut tenir à la place du bypass (bridge/gfx_gestures.py)
+            from . import gfx_gestures as _gg
+            gest = _gg.gesture_ids(e["type"])
+            if gest:
+                e["foot_gestures"] = sorted(gest)
     data["vst_host"] = True
     data["vst_capture"] = sys.platform in ("win32", "darwin")
     data["effects"] = [*data.get("effects", []), {"type": "vst-host", "name": "VST Host",

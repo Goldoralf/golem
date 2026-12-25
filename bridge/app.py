@@ -737,6 +737,18 @@ def _on_stomp_edge(sw, on):
     if state.arr_switch is not None and sw == state.arr_switch:
         _arr_ctl.on_edge(sw, on, recall_mod.effective_preset(load_preset(state.preset_id)) if state.preset_id else None)
         return
+    # UN GESTE golem-fx (le `hold` de l'Arp, le `kill` du Killswitch… bridge/gfx_gestures.py) : momentané si le switch
+    # relâche vraiment (pedalboard.edge_switches), une bascule sinon — le relâchement que foot.py fabrique n'éteint rien
+    gst = (state.gesture_switches or {}).get(sw)
+    if gst:
+        from . import foot as _foot_mod, gfx_gestures as _gg
+        es = _foot_mod._DEVICE.get("edge_switches")
+        got = _gg.edge(sw, on, gst, _cached_json(_LIVEMAP, _LIVEMAP_PATH, lambda d: d),
+                       momentary=es is not None and sw in es)
+        if got is not None:
+            st = dict(state.stomps or {}); st[sw] = got; state.stomps = st
+            state.touch()
+        return
     if recall_mod.backing_sw is not None and sw == recall_mod.backing_sw:
         if _rec_with_backing(sw):
             return          # le CC de ce switch a déjà lancé prise + backing : un seul geste, pas deux
@@ -1646,6 +1658,10 @@ def _bind_foot_services(cur):
     state.standard_block = standards_mod.block_of(cur) if cur and modes_mod.allows("standard", state.mode) else None
     state.standard_meta = standards_mod.meta_of(cur) if cur else {}
     state.arr_switch = arrangement_mod.foot_switch(cur) if cur else None
+    # LES GESTES golem-fx AU PIED (bridge/gfx_gestures.py) : un rappel remet le plugin à 0, la bascule aussi
+    from . import gfx_gestures as _gg
+    _gg.reset()
+    state.gesture_switches = _gg.switches(cur) if cur else {}
 
 
 def _on_foot_select(info):
@@ -1990,7 +2006,7 @@ def _led_desired():
     fs = store._foot_summary(cur) if cur else {"switches": []}
     blocks = {e["sw"]: {b["type"] for b in e["blocks"]} for e in fs["switches"]}
     edge = (set(state.sample_switches or {}) | set(state.drum_switches or {}) | set(state.standard_switches or {})
-            | {state.arr_switch, recall_mod.backing_sw})
+            | set(state.gesture_switches or {}) | {state.arr_switch, recall_mod.backing_sw})
     if cur and state.looper.get("enabled"):
         edge |= set(_looper_ctl.switches())
     if cur:
@@ -2071,6 +2087,16 @@ def _do_stomp(sw, want=None, source="foot"):
     try:
         sw = int(sw)
     except (TypeError, ValueError):
+        return
+    gst = (state.gesture_switches or {}).get(sw)
+    if gst:
+        # un GESTE golem-fx : au pied, les fronts de Note s'en chargent (_on_stomp_edge) ; depuis l'écran, le tap bascule
+        if source == "ui":
+            from . import gfx_gestures as _gg
+            got = _gg.tap(sw, gst, _cached_json(_LIVEMAP, _LIVEMAP_PATH, lambda d: d))
+            if got is not None:
+                st = dict(state.stomps or {}); st[sw] = got; state.stomps = st
+                state.touch()
         return
     if ((state.sample_switches or {}).get(sw) or (state.drum_switches or {}).get(sw)
             or (state.standard_switches or {}).get(sw) or state.arr_switch == sw):

@@ -202,13 +202,26 @@ Tests: `tests/test_golem_fx_sheet.py`, `tests/test_rig_lua.py::test_un_reglage_d
 - **EXP**: a Talkbox added takes the free block pedal on `talk`; a pedal on a range in Hz moves in octaves.
 - **Arpeggiator**: follows the song's key when its harmony is Scale (`compile_rig._expand_pitch_harmony`).
 
+- **Meters on the Golem Engine** (golem-engine `golem_watch.lua`, `METERS`): the `meters` command reads golem-fx
+  meters by name (read-only VST3 parameters, plain values) and the route's peak into `presets/.meters.json` at
+  10 Hz, armed once for up to 10 minutes; `/api/meters/read` reads that file under the Golem Engine. Needs an
+  engine build that carries it: an older one ignores the command (the panels then show no meters).
+- **The Leveler's panel** (`app/leveler-learn.js`): `ride` as a fader around 0 dB, `state` as a Ride / Idle light,
+  `loud`; **Learn target** reads `loud` over 5 s of `state` = 1 (pauses not counted) and writes `target`, kept in
+  the parameter's range. `output` is never written.
+- **The step grid** (`app/step-grid.js`, `app/step-grid-model.mjs`) in the expert group that holds `pattern`:
+  Arp (values ±24 st, Gate / Tie / Accent), Seq Filter (±48 st, Fire / Accent / Slide), Killswitch (Gate /
+  Accent, no values). Tap a column number to make it the last step; drag a column for its value; the `step` meter
+  lights the sounding column. The Arp's grid is greyed until its figure is Custom ("Play these steps").
+- **Gestures on a footswitch** (`foot_gesture`, `bridge/gfx_gestures.py`, docs/preset-format.md): the switch holds
+  the gesture while down when it sends releases, toggles it when it does not (today's UnO2 stomps), and a tap on
+  the screen toggles it. The block's MIDI assign tab offers the pedal's gestures next to On / off.
+
 **Not done:**
-- The momentary footswitch for gestures (`hold` of Arp, Seq Filter, Talkbox; `freeze` of the Leveler; and the
-  older Pitch `bend`, Ducker `force`, Swell `fire`): the foot chip sends no release in stomp mode.
-- Reading golem-fx meters on the Golem Engine (golem-engine repository), hence the Ring out notches and the
-  Talkbox's `talk_pos` there.
-- The step grid shared by Killswitch, Arp and Seq Filter (a proposal; the patterns ship as presets).
-- The Leveler's Learn (writes `target` from the `loud` meter).
+- A switch that sends releases needs the pedalboard intent to declare it `gestures` and the chip reflashed:
+  until then every gesture toggles.
+- Nothing above has been tried on the rig or heard: the meters, the panels and the gestures were checked by tests
+  and headless renders only.
 
 Tests: `tests/test_gfx_preset_never.py`, `tests/test_gfx_pulses.py`, `tests/test_gfx_step2.py`,
 `app/ringout-model.test.mjs`.

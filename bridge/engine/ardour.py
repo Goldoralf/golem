@@ -569,7 +569,7 @@ def _console_python():
 class ArdourEngine(EngineAdapter):
     id = "ardour"
     actions = frozenset({"ping", "status", "rig_recall", "scene_apply", "stomp", "rig_verify", "dump", "audio_set",
-                         "plugins", "snapshot", "gapmeter", "dspstats", "mixer_apply", "peaks", "audio_reset",
+                         "plugins", "snapshot", "gapmeter", "dspstats", "meters", "mixer_apply", "peaks", "audio_reset",
                          "midi_reinit", "midi_send", "perf_rec", "click", "drums",
                          "standard", "tuner", "extstate", "backing",
                          "preview", "sample", "sample_preview",

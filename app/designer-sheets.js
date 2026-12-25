@@ -4,6 +4,9 @@ import { html, useState, useEffect, useRef, useAsync, cls, esc, go, LIVE_PALETTE
 import { ANIM_STYLES, blkColor, ICON, animClass, animPackOf, ensurePackCss, refKey } from './designer-model.js';
 import { PCell, PDial, PToggle, PFader, PFaderBank, fmtVal, DynMeter } from './designer-widgets.js';
 import { RingOut } from './ringout.js';   // le ring out de l'anti-larsen (golem-fx 0.8.5)
+import { LevelerLearn } from './leveler-learn.js';   // le Learn du leveler (golem-fx 0.8.5)
+import { StepGrid } from './step-grid.js';   // la grille de pas : Arp, Seq Filter, Killswitch (golem-fx 0.8.5)
+import { GRIDS, gridIds } from './step-grid-model.mjs';
 import { BlockPresetsPane } from './designer-block-presets.js';   // presets en colonne + façade (maquette Chorus drawer, 2026-11-15)
 import { StandardSheet } from './designer-standard.js';
 import { BackingDrawer } from './designer-backing.js';
@@ -656,6 +659,9 @@ export function ParamSheet({ cpu, block, def, tones, ovr, sceneId, sceneOff, fxI
         : (visible.length || capCell) ? html`
             ${['gate', 'comp', 'limiter'].includes(block.type) ? html`<${DynMeter}
               blockId=${block.id} kind=${block.type} />` : ''}
+            ${block.type === 'leveler' ? html`<${LevelerLearn} blockId=${block.id} onParam=${onParam}
+              range=${(() => { const t = (def.params || []).find(pm => pm.id === 'target') || {};
+                               return { min: t.min ?? -40, max: t.max ?? -6 }; })()} />` : ''}
             ${block.type === 'feedback-suppressor' ? html`<${RingOut}
               blockId=${block.id} params=${block.params || {}} onParam=${onParam} />` : ''}
             ${isOrgan ? html`<div class="organ-top">
@@ -690,7 +696,14 @@ export function ParamSheet({ cpu, block, def, tones, ovr, sceneId, sceneOff, fxI
               <button class="mini" onClick=${() => onParam0(xCur.custom, false)} title="this group follows the profile again">↺ Back to profile</button>`
             : html`<span class="gx-st">follows the profile — touch a setting to make it yours</span>`}
         </div>` : ''}
-        ${renderGrid(xList.filter(pm => pm.id !== xCur.custom))}
+        ${(() => {
+          // la GRILLE DE PAS dans le groupe qui porte le masque `pattern` (step-grid-model.mjs) : ses réglages quittent la
+          // liste ordinaire ; seulement quand la pédale golem-fx les a (le JSFX Killswitch sous REAPER n'en a pas)
+          const gids = GRIDS[block.type] && xList.some(pm => pm.id === 'pattern') ? gridIds(block.type) : null;
+          const rest = xList.filter(pm => pm.id !== xCur.custom && !(gids && gids.has(pm.id)));
+          return html`${gids ? html`<${StepGrid} type=${block.type} blockId=${block.id} onParam=${onParam}
+            get=${id => val(params.find(x => x.id === id) || { id })} />` : ''}${renderGrid(rest)}`;
+        })()}
       </div>` : ''}
   </div>` : '';
   const split = hasPresets;
@@ -1142,7 +1155,7 @@ export function LooperTutor(props) {
 // effet contrôlé), rangée basse = 5 scènes (cliquables pour les blocs à foot_scene_claim), colonne
 // droite = les 2 pédales EXP. Depuis 2026-07-20 c'est le CONTENU de l'onglet « MIDI assign » du
 // tiroir de bloc (l'ancien modal a disparu — appui long = tiroir ouvert sur cet onglet).
-export function AssignBoard({ block, blocks, scenes, sceneIdx, sceneClaim, transport, transportLoops, transportLanes, expOn, expLabel, canExp, pedals, fxIcon, fxName, fxShort, onSwitch, onExp, onBoard }) {
+export function AssignBoard({ block, blocks, scenes, sceneIdx, sceneClaim, transport, transportLoops, transportLanes, expOn, expLabel, canExp, pedals, fxIcon, fxName, fxShort, onSwitch, onExp, onBoard, footGestures, onGesture }) {
   const gt = useGestures();                        // en tête : il y a un retour anticipé (bloc transport) plus bas
   const volN = (pedals && pedals.volume) === 'exp2' ? 2 : 1;
   // ── LA PORTÉE « ce bloc / tout le switch » EST RETIRÉE (2026-09-15 : « trop compliqué ») ──
@@ -1224,6 +1237,11 @@ export function AssignBoard({ block, blocks, scenes, sceneIdx, sceneClaim, trans
   else if (mates.length && group.some(b => GESTURE[b.type]) && group.some(b => !GESTURE[b.type]))
     notes.push(group.filter(b => GESTURE[b.type]).map(b => fxName(b.type)).join(' + ') + ' is driven by tap / hold gestures and keeps switch ' + block.foot
       + ' to itself: ' + group.filter(b => !GESTURE[b.type]).map(b => fxName(b.type)).join(' + ') + ' will not fire from the pedalboard here.');
+  // un GESTE golem-fx (foot_gesture) garde le switch : les autres blocs posés là ne s'allument plus au pied
+  const holder = group.find(b => b.foot_gesture);
+  if (holder && mates.length)
+    notes.push(fxName(holder.type) + ' holds its ' + holder.foot_gesture + ' on switch ' + block.foot + ' and keeps it to itself: '
+      + group.filter(b => b !== holder).map(b => fxName(b.type)).join(' + ') + ' will not turn on from the pedalboard here.');
   if (block.foot >= 1 && block.foot <= 5 && scenes[block.foot - 1])
     notes.push('Scene ' + scenes[block.foot - 1].id + ' can no longer be reached from the pedalboard (it still is from the screen).');
   return html`<div class="asg-embed">
@@ -1233,10 +1251,24 @@ export function AssignBoard({ block, blocks, scenes, sceneIdx, sceneClaim, trans
             pas sur /live où la barre du haut est pleine). Même table que les glyphes de /live. */''}
       <${GestureLegend} t=${gt} block=${has('rec') && has('backing-track') ? 'take' : block.type}
         extra=${[...(gt && !gt.blocks[block.type] && !(has('rec') && has('backing-track'))
-                     ? [{ label: '', gestures: [{ g: 'tap', text: 'On / off' }] }] : []),
+                     ? [{ label: '', gestures: [{ g: 'tap', text: block.foot_gesture
+                       ? block.foot_gesture[0].toUpperCase() + block.foot_gesture.slice(1) + ' while held (toggles on a switch with no release)'
+                       : 'On / off' }] }] : []),
                  ...(gt && block.foot === gt.select_switch
                      ? [{ label: 'Switch ' + gt.select_switch, gestures: gt.blocks.select.states.any.gestures }] : [])]} />
       ${notes.map(n => html`<p class="asg-note">⚠ ${n}</p>`)}
+      ${/* LE GESTE golem-fx (bridge/gfx_gestures.py) : le switch tient `hold` / `freeze` / `kill`… au lieu d'allumer le
+            bloc — momentané si le switch relâche, une bascule sinon */''}
+      ${(footGestures || []).length && block.foot && onGesture ? html`<div class="asg-gesture">
+        <span>Switch ${block.foot} does</span>
+        <div class="tb-seg">
+          <button class=${cls(!block.foot_gesture && 'on')} onClick=${() => onGesture(null)}>On / off</button>
+          ${footGestures.map(g => html`<button class=${cls(block.foot_gesture === g && 'on')}
+            onClick=${() => onGesture(g)}>${g[0].toUpperCase() + g.slice(1)}</button>`)}
+        </div>
+        ${block.foot_gesture ? html`<span class="muted">held while the switch is down; a switch that sends no
+          release toggles it</span>` : ''}
+      </div>` : ''}
       ${onBoard ? html`<div class="asg-scope">
         <span>Move a whole switch, or see what every switch holds across the lanes</span>
         <button class="mini" onClick=${onBoard}>Open the pedalboard</button></div>` : ''}

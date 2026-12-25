@@ -1,0 +1,45 @@
+{
+ "id": "mic-wanderer",
+ "type": "leveler",
+ "name": "Mic wanderer",
+ "desc": "Wider, quicker ride for a singer who moves a lot: up to 12 dB of boost, phrase starts caught 5.5 times faster",
+ "inst": "voice",
+ "genres": [
+  "rock",
+  "punk",
+  "pop"
+ ],
+ "subgenres": [
+  "garage-rock",
+  "punk-rock",
+  "indie-rock"
+ ],
+ "gain": "any",
+ "use": "utility",
+ "level_db": 0,
+ "tags": [],
+ "default": false,
+ "params": {
+  "time": 450,
+  "boost": 12,
+  "cut": 15,
+  "detect": "Voice",
+  "freeze": false,
+  "amount": 100,
+  "cut_rate": 250,
+  "catch": 90,
+  "pause": "Hold",
+  "integ": 400,
+  "window": 18,
+  "floor": -50,
+  "voicing": 50,
+  "hpf": 100,
+  "music": 0,
+  "above": 3,
+  "bypass": false
+ },
+ "notes": "Faster ride and catch trade transparency for following head turns (prototype p95 5.8 dB at 0.4 s). 12 dB of boost: in-ears or a PA with margin",
+ "factory": true,
+ "golem_fx_seed": "gfx-leveler",
+ "golem_fx": true
+}

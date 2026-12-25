@@ -1,0 +1,59 @@
+{
+ "id": "wow-lead",
+ "type": "talkbox",
+ "name": "Wow lead",
+ "desc": "Driven guitar through the talk box, heel 'oo' to toe 'ah' on the expression pedal: rock it to say wow",
+ "inst": "guitar",
+ "genres": [
+  "rock"
+ ],
+ "subgenres": [
+  "classic-rock",
+  "hard-rock"
+ ],
+ "gain": "crunch",
+ "use": "lead",
+ "level_db": 0,
+ "tags": [
+  "vintage"
+ ],
+ "default": true,
+ "params": {
+  "talk": 50,
+  "q": 120,
+  "tube": 100,
+  "drive": 40,
+  "path": "Wow",
+  "source": "Pedal",
+  "mouth": "Man",
+  "formant": 0,
+  "points": 3,
+  "v1": "OO",
+  "v2": "AH",
+  "v3": "EE",
+  "v4": "EE",
+  "depth": 100,
+  "env_sens": 50,
+  "env_att": 10,
+  "env_rel": 150,
+  "rate": 1,
+  "sync": "Off",
+  "sens": 50,
+  "pick_shape": "Rise-Fall",
+  "glide": 200,
+  "length": 2,
+  "even": 75,
+  "auto_engage": false,
+  "engage_pos": 3,
+  "engage_wait": 300,
+  "mix": 100,
+  "bass_keep": 0,
+  "level": -2.5,
+  "bypass": false,
+  "hold": false
+ },
+ "notes": "Drive 40 % gives the partials the formants need; Throat 120 % for a little chew",
+ "factory": true,
+ "golem_fx_seed": "gfx-talkbox",
+ "golem_fx": true
+}

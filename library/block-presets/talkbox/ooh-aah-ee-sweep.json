@@ -1,0 +1,58 @@
+{
+ "id": "ooh-aah-ee-sweep",
+ "type": "talkbox",
+ "name": "Ooh-aah-ee sweep",
+ "desc": "Three vowels on the pedal, 'oo' to 'ah' to 'ee': the full talking sweep on a lead line",
+ "inst": "guitar",
+ "genres": [
+  "rock",
+  "pop"
+ ],
+ "subgenres": [
+  "pop-rock"
+ ],
+ "gain": "crunch",
+ "use": "lead",
+ "level_db": 0,
+ "tags": [
+  "modern"
+ ],
+ "default": false,
+ "params": {
+  "talk": 50,
+  "q": 120,
+  "tube": 80,
+  "drive": 35,
+  "path": "Ooh-Aah-Ee",
+  "source": "Pedal",
+  "mouth": "Man",
+  "formant": 0,
+  "points": 3,
+  "v1": "OO",
+  "v2": "AH",
+  "v3": "EE",
+  "v4": "EE",
+  "depth": 100,
+  "env_sens": 50,
+  "env_att": 10,
+  "env_rel": 150,
+  "rate": 1,
+  "sync": "Off",
+  "sens": 50,
+  "pick_shape": "Rise-Fall",
+  "glide": 200,
+  "length": 2,
+  "even": 75,
+  "auto_engage": false,
+  "engage_pos": 3,
+  "engage_wait": 300,
+  "mix": 100,
+  "bass_keep": 0,
+  "level": -3.5,
+  "bypass": false,
+  "hold": false
+ },
+ "factory": true,
+ "golem_fx_seed": "gfx-talkbox",
+ "golem_fx": true
+}

@@ -1,0 +1,35 @@
+{
+ "id": "harmonica-mic",
+ "type": "feedback-suppressor",
+ "name": "Harmonica / bullet mic",
+ "desc": "Ring-out notches from 150 Hz, 80 ¢ wide, for a cupped harp mic into an amp or PA",
+ "inst": "any",
+ "genres": [
+  "blues",
+  "folk",
+  "rock"
+ ],
+ "gain": "any",
+ "use": "utility",
+ "level_db": 0,
+ "tags": [],
+ "default": false,
+ "params": {
+  "sens": 35,
+  "depth": 18,
+  "width": 80,
+  "lift": 60,
+  "content": "Music",
+  "live_count": 0,
+  "lowest": 150,
+  "highest": 12000,
+  "floor": -70,
+  "shift": 0,
+  "polarity": false,
+  "bypass": false
+ },
+ "notes": "Live off in v1: Music Live failed the voice gate (README As coded); ring out, then only the Fixed notches act",
+ "factory": true,
+ "golem_fx_seed": "gfx-suppressor",
+ "golem_fx": true
+}

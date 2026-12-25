@@ -1,0 +1,45 @@
+{
+ "id": "rap-in-hand",
+ "type": "leveler",
+ "name": "Handheld rap mic",
+ "desc": "Fast ride for rapid delivery with the mic in hand: 300 ms ride, quick cuts when it comes to the mouth",
+ "inst": "voice",
+ "genres": [
+  "hip-hop"
+ ],
+ "subgenres": [
+  "boom-bap",
+  "hardcore-hip-hop",
+  "east-coast-hip-hop"
+ ],
+ "gain": "any",
+ "use": "utility",
+ "level_db": 0,
+ "tags": [
+  "tight"
+ ],
+ "default": false,
+ "params": {
+  "time": 300,
+  "boost": 12,
+  "cut": 15,
+  "detect": "Voice",
+  "freeze": false,
+  "amount": 100,
+  "cut_rate": 300,
+  "catch": 80,
+  "pause": "Hold",
+  "integ": 250,
+  "window": 18,
+  "floor": -50,
+  "voicing": 50,
+  "hpf": 100,
+  "music": 0,
+  "above": 3,
+  "bypass": false
+ },
+ "notes": "Rap is dense and close-miked: shorter loudness window and ride, the comp after it does the rest",
+ "factory": true,
+ "golem_fx_seed": "gfx-leveler",
+ "golem_fx": true
+}

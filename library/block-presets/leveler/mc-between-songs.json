@@ -1,0 +1,43 @@
+{
+ "id": "mc-between-songs",
+ "type": "leveler",
+ "name": "Talking between songs",
+ "desc": "Speech levelling for announcements: quick catch, returns to 0 dB when the talking stops",
+ "inst": "voice",
+ "genres": [
+  "other",
+  "pop",
+  "rock"
+ ],
+ "subgenres": [
+  "spoken-word"
+ ],
+ "gain": "any",
+ "use": "utility",
+ "level_db": 0,
+ "tags": [],
+ "default": false,
+ "params": {
+  "time": 500,
+  "boost": 9,
+  "cut": 12,
+  "detect": "Voice",
+  "freeze": false,
+  "amount": 100,
+  "cut_rate": 200,
+  "catch": 100,
+  "pause": "Return",
+  "integ": 300,
+  "window": 18,
+  "floor": -50,
+  "voicing": 50,
+  "hpf": 100,
+  "music": 0,
+  "above": 3,
+  "bypass": false
+ },
+ "notes": "Speech is less voiced than singing: Voice mode still works on its vowels",
+ "factory": true,
+ "golem_fx_seed": "gfx-leveler",
+ "golem_fx": true
+}

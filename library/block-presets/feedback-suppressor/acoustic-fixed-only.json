@@ -1,0 +1,37 @@
+{
+ "id": "acoustic-fixed-only",
+ "type": "feedback-suppressor",
+ "name": "Ring-out only, no live",
+ "desc": "Fixed notches from the ring-out only; nothing is notched during the song",
+ "inst": "guitar",
+ "genres": [
+  "folk",
+  "jazz",
+  "classical"
+ ],
+ "gain": "any",
+ "use": "utility",
+ "level_db": 0,
+ "tags": [
+  "subtle"
+ ],
+ "default": true,
+ "params": {
+  "sens": 50,
+  "depth": 18,
+  "width": 60,
+  "lift": 60,
+  "content": "Music",
+  "live_count": 0,
+  "lowest": 100,
+  "highest": 12000,
+  "floor": -70,
+  "shift": 0,
+  "polarity": false,
+  "bypass": false
+ },
+ "notes": "The pros' way: ring out at soundcheck, then no live decisions at all",
+ "factory": true,
+ "golem_fx_seed": "gfx-suppressor",
+ "golem_fx": true
+}

@@ -18,6 +18,11 @@ export const GLYPHS = {
 "uni": "▦",
 "label": "Head (NAM)"
 },
+"arpeggiator": {
+"svg": "<path d='M2.5 16h4M8.5 11.5h4M14.5 7h4M19.5 16h2'/><path d='M2.5 20.5h19' opacity='.45'/><path d='M4.5 20.5v.01M10.5 20.5v.01M16.5 20.5v.01M20.5 20.5v.01' stroke-width='3.4'/>",
+"uni": "⋰",
+"label": "Arpeggiator (gfx)"
+},
 "arrangement": {
 "svg": "<rect x='2.5' y='5' width='6' height='5' rx='1'/><rect x='9.5' y='5' width='12' height='5' rx='1'/><rect x='2.5' y='14' width='10' height='5' rx='1'/><rect x='13.5' y='14' width='8' height='5' rx='1' opacity='.55'/>",
 "uni": "▤",
@@ -37,6 +42,11 @@ export const GLYPHS = {
 "svg": "<path d='M2 12h3M19 12h3'/><path d='M5 12l3-5h8l3 5'/><path d='M5 12c2 4 4.5 6 7 6s5-2 7-6'/>",
 "uni": "⫘",
 "label": "Bass DI (gfx)"
+},
+"bass-sim": {
+"svg": "<circle cx='9.5' cy='4.6' r='1.5'/><circle cx='6.5' cy='19.2' r='1.9'/><path d='M9.5 6.1C11.5 9.5 4.5 13.5 6.5 17.3'/><path d='M6.4 11.8h3'/><path d='M16 2V22'/><path d='M19.5 6c-1.4 2 1.4 4 0 6s1.4 4 0 6' opacity='.45'/>",
+"uni": "𝄢",
+"label": "Upright / fretless bass (gfx)"
 },
 "bitcrusher": {
 "svg": "<path d='M2.5 16h4v-4h4V7h4v5h4v4h3'/><path d='M2.5 16c3 0 5-9 8.5-9s5 9 10.5 9' opacity='.35'/>",
@@ -143,6 +153,11 @@ export const GLYPHS = {
 "uni": "▽",
 "label": "Ducker"
 },
+"dyn-eq": {
+"svg": "<path d='M2.5 8.5H7c2 0 2.5 7 5 7s3-7 5-7h4.5'/><path d='M7 8.5c2 0 2.5 3 5 3s3-3 5-3' opacity='.45'/><path d='M12 2.5v3.6M10.4 4.5 12 6.1l1.6-1.6'/><path d='M3 20.5h4l1.5-3.5 1.5 3.5h11' opacity='.7'/>",
+"uni": "≋",
+"label": "Dynamic EQ (gfx)"
+},
 "emet": {
 "svg": "<path d='M12 3c1 4 5 5.5 5 10a5 5 0 0 1-10 0c0-3 2-4 2-6 1 1 1.5 2 1.5 3 .5-2 1.5-4 1.5-7z'/><path d='M12 21a2 2 0 0 1-2-2c0-1.5 2-2.5 2-4 0 1.5 2 2.5 2 4a2 2 0 0 1-2 2z' opacity='.55'/>",
 "uni": "✶",
@@ -167,6 +182,11 @@ export const GLYPHS = {
 "svg": "<path d='M2.5 14c2.5 0 3-6 4.5-6S9 14 11 14s2.6 4 4 4 2.5-7 4-7h2.5'/><circle cx='7' cy='8' r='1.5'/><circle cx='15' cy='18' r='1.5'/><circle cx='19' cy='11' r='1.5'/>",
 "uni": "∿",
 "label": "Parametric EQ"
+},
+"feedback-suppressor": {
+"svg": "<path d='M2.5 6.5H10L12 19l2-12.5h7.5'/><path d='M4.5 11.5c.8-1.5 1.7-1.5 2.5 0M17 11.5c.8-1.5 1.7-1.5 2.5 0' opacity='.5'/>",
+"uni": "⩛",
+"label": "Feedback suppressor (gfx)"
 },
 "flanger-js": {
 "svg": "<path d='M3 5c6 0 6 14 18 14'/><path d='M3 19C9 19 9 5 21 5'/><path d='M12 2.5v19' opacity='.4'/>",
@@ -237,6 +257,11 @@ export const GLYPHS = {
 "svg": "<path d='M2.5 12h3l1-3 1 6 1-3h2.5'/><path d='M14 7v10'/><path d='M17 7v10' /><path d='M19.5 12h2'/>",
 "uni": "⊘",
 "label": "Kill switch"
+},
+"leveler": {
+"svg": "<path d='M12 3v18' opacity='.45'/><path d='M9.5 10h5v4h-5z'/><path d='M2 8.5C4 8.5 4 16 6 16S8 12 9.5 12'/><path d='M14.5 12H22'/>",
+"uni": "≑",
+"label": "Leveler (gfx)"
 },
 "limiter": {
 "svg": "<path d='M3 5h18'/><path d='M3 19l4.5-11h9L21 19'/><path d='M7.5 8h9' stroke-width='3' opacity='.35'/>",
@@ -388,6 +413,11 @@ export const GLYPHS = {
 "uni": "✱",
 "label": "Sample"
 },
+"seq-filter": {
+"svg": "<path d='M2 15H5.5L7 8H10L11.5 12.5H14L15.5 5H18L19.5 10H22'/><path d='M3.75 20.5h.01M8.5 20.5h.01M12.75 20.5h.01M20.75 20.5h.01' stroke-width='2.4' opacity='.5'/><circle cx='16.75' cy='20.5' r='1.6' fill='currentColor' stroke='none'/>",
+"uni": "⫶",
+"label": "Seq filter (gfx)"
+},
 "shem": {
 "svg": "<path d='M3 19c5 0 5-12 10-12h8'/><path d='M17 3.5l4 3.5-4 3.5'/><path d='M3 21h18' opacity='.35'/>",
 "uni": "⤴",
@@ -432,6 +462,11 @@ export const GLYPHS = {
 "svg": "<path d='M2.5 20h19' opacity='.4'/><path d='M4 20V12.5' opacity='.35'/><path d='M4 20C10 20 11.5 7 16 7h5.5'/>",
 "uni": "◢",
 "label": "Auto swell"
+},
+"talkbox": {
+"svg": "<path d='M2.5 21.5C2.5 15 5 12 9.5 12'/><path d='M9.5 12C12 7.5 19 7.5 21.5 12C19 16.5 12 16.5 9.5 12Z'/><path d='M12.5 12H18.5' opacity='.5'/><path d='M13 4.5q1.5-1.6 3 0t3 0' opacity='.6'/>",
+"uni": "◡",
+"label": "Talk box (gfx)"
 },
 "tape": {
 "svg": "<rect x='2.5' y='5' width='19' height='14' rx='1.5'/><circle cx='8.5' cy='11' r='2'/><circle cx='15.5' cy='11' r='2'/><path d='M7 19l1.5-3h7l1.5 3'/><path d='M10.5 11c1-1 2-1 3 0' opacity='.5'/>",

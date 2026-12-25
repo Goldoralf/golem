@@ -1,0 +1,51 @@
+{
+ "id": "upright-walking",
+ "type": "bass-sim",
+ "name": "Walking upright",
+ "desc": "Steel-string upright pizzicato: thump, short woody notes, weak low fundamentals, light growl",
+ "inst": "bass",
+ "genres": [
+  "jazz"
+ ],
+ "subgenres": [
+  "straight-ahead-jazz",
+  "hard-bop"
+ ],
+ "gain": "clean",
+ "use": "rhythm",
+ "level_db": 0,
+ "tags": [
+  "warm",
+  "vintage"
+ ],
+ "default": true,
+ "params": {
+  "model": "Upright",
+  "growl": 50,
+  "decay": 50,
+  "body": 50,
+  "attack": 50,
+  "mix": 100,
+  "pickup": "Single Coil",
+  "pickup_pos": "Neck",
+  "low_note": 41.2,
+  "sens": 50,
+  "legato": 50,
+  "floor": -70,
+  "growl_pitch": 50,
+  "growl_speed": 50,
+  "top": 50,
+  "size": 100,
+  "piezo": 0,
+  "slap": 0,
+  "low_cut": 20,
+  "comp": 0,
+  "width": 40,
+  "level": 0,
+  "bypass": false
+ },
+ "notes": "The model at its own voicing; neck pickup, fingers",
+ "factory": true,
+ "golem_fx_seed": "gfx-upright",
+ "golem_fx": true
+}

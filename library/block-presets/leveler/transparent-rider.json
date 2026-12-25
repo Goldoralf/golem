@@ -1,0 +1,47 @@
+{
+ "id": "transparent-rider",
+ "type": "leveler",
+ "name": "Transparent rider",
+ "desc": "Corrects 60 % of the level drift, slowly, within 6 dB: an engineer's light hand on the fader",
+ "inst": "voice",
+ "genres": [
+  "jazz",
+  "folk",
+  "pop"
+ ],
+ "subgenres": [
+  "vocal-jazz",
+  "contemporary-folk",
+  "singer-songwriter"
+ ],
+ "gain": "any",
+ "use": "utility",
+ "level_db": 0,
+ "tags": [
+  "subtle"
+ ],
+ "default": false,
+ "params": {
+  "time": 1500,
+  "boost": 6,
+  "cut": 6,
+  "detect": "Voice",
+  "freeze": false,
+  "amount": 60,
+  "cut_rate": 200,
+  "catch": 40,
+  "pause": "Hold",
+  "integ": 400,
+  "window": 18,
+  "floor": -50,
+  "voicing": 50,
+  "hpf": 100,
+  "music": 0,
+  "above": 3,
+  "bypass": false
+ },
+ "notes": "For trained singers who work the mic on purpose: their moves are reduced, not erased",
+ "factory": true,
+ "golem_fx_seed": "gfx-leveler",
+ "golem_fx": true
+}

@@ -1,0 +1,60 @@
+{
+ "id": "child-mouth",
+ "type": "talkbox",
+ "name": "Small mouth",
+ "desc": "A child's vowel set, mouth a little smaller still: a high, squeaky 'ee-er-oh' talker",
+ "inst": "guitar",
+ "genres": [
+  "pop",
+  "electronic"
+ ],
+ "subgenres": [
+  "hyperpop",
+  "electropop"
+ ],
+ "gain": "clean",
+ "use": "texture",
+ "level_db": 0,
+ "tags": [
+  "extreme",
+  "bright"
+ ],
+ "default": false,
+ "params": {
+  "talk": 50,
+  "q": 150,
+  "tube": 60,
+  "drive": 20,
+  "path": "Ee-Oh",
+  "source": "Pedal",
+  "mouth": "Child",
+  "formant": 2,
+  "points": 3,
+  "v1": "OO",
+  "v2": "AH",
+  "v3": "EE",
+  "v4": "EE",
+  "depth": 100,
+  "env_sens": 50,
+  "env_att": 10,
+  "env_rel": 150,
+  "rate": 1,
+  "sync": "Off",
+  "sens": 50,
+  "pick_shape": "Rise-Fall",
+  "glide": 200,
+  "length": 2,
+  "even": 75,
+  "auto_engage": false,
+  "engage_pos": 3,
+  "engage_wait": 300,
+  "mix": 100,
+  "bass_keep": 0,
+  "level": -1.5,
+  "bypass": false,
+  "hold": false
+ },
+ "factory": true,
+ "golem_fx_seed": "gfx-talkbox",
+ "golem_fx": true
+}

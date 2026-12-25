@@ -1,0 +1,50 @@
+{
+ "id": "upright-hard-growl",
+ "type": "bass-sim",
+ "name": "Hard-plucked growl",
+ "desc": "Upright with a strong fingerboard growl on hard plucks and a forward attack",
+ "inst": "bass",
+ "genres": [
+  "jazz"
+ ],
+ "subgenres": [
+  "post-bop",
+  "hard-bop"
+ ],
+ "gain": "clean",
+ "use": "solo",
+ "level_db": 0,
+ "tags": [
+  "aggressive",
+  "vintage"
+ ],
+ "default": false,
+ "params": {
+  "model": "Upright",
+  "growl": 85,
+  "decay": 50,
+  "body": 50,
+  "attack": 70,
+  "mix": 100,
+  "pickup": "Single Coil",
+  "pickup_pos": "Neck",
+  "low_note": 41.2,
+  "sens": 50,
+  "legato": 50,
+  "floor": -70,
+  "growl_pitch": 45,
+  "growl_speed": 50,
+  "top": 50,
+  "size": 100,
+  "piezo": 0,
+  "slap": 0,
+  "low_cut": 20,
+  "comp": 0,
+  "width": 40,
+  "level": 0,
+  "bypass": false
+ },
+ "factory": true,
+ "golem_fx_seed": "gfx-upright",
+ "golem_fx": true
+}

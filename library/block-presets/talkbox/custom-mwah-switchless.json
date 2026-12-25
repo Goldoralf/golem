@@ -1,0 +1,59 @@
+{
+ "id": "custom-mwah-switchless",
+ "type": "talkbox",
+ "name": "Mwah, switchless",
+ "desc": "Closed lips at the heel, then 'oo', 'ah', 'ae'; parked at the heel the talk box steps aside by itself",
+ "inst": "guitar",
+ "genres": [
+  "rock",
+  "pop"
+ ],
+ "subgenres": [
+  "pop-rock",
+  "power-pop"
+ ],
+ "gain": "crunch",
+ "use": "lead",
+ "level_db": 0,
+ "tags": [
+  "modern"
+ ],
+ "default": false,
+ "params": {
+  "talk": 50,
+  "q": 120,
+  "tube": 100,
+  "drive": 40,
+  "path": "Custom",
+  "source": "Pedal",
+  "mouth": "Man",
+  "formant": 0,
+  "points": 4,
+  "v1": "Closed",
+  "v2": "OO",
+  "v3": "AH",
+  "v4": "AE",
+  "depth": 100,
+  "env_sens": 50,
+  "env_att": 10,
+  "env_rel": 150,
+  "rate": 1,
+  "sync": "Off",
+  "sens": 50,
+  "pick_shape": "Rise-Fall",
+  "glide": 200,
+  "length": 2,
+  "even": 75,
+  "auto_engage": true,
+  "engage_pos": 3,
+  "engage_wait": 300,
+  "mix": 100,
+  "bass_keep": 0,
+  "level": -2.5,
+  "bypass": false,
+  "hold": false
+ },
+ "factory": true,
+ "golem_fx_seed": "gfx-talkbox",
+ "golem_fx": true
+}

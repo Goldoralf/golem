@@ -1,0 +1,51 @@
+{
+ "id": "rockabilly-slap",
+ "type": "bass-sim",
+ "name": "Rockabilly slap",
+ "desc": "Gut-string upright with a fingerboard snap on every pluck, very short notes, big thump",
+ "inst": "bass",
+ "genres": [
+  "rock",
+  "punk"
+ ],
+ "subgenres": [
+  "rockabilly",
+  "psychobilly"
+ ],
+ "gain": "clean",
+ "use": "rhythm",
+ "level_db": 0,
+ "tags": [
+  "vintage",
+  "tight"
+ ],
+ "default": false,
+ "params": {
+  "model": "Gut Upright",
+  "growl": 40,
+  "decay": 55,
+  "body": 50,
+  "attack": 65,
+  "mix": 100,
+  "pickup": "Single Coil",
+  "pickup_pos": "Neck",
+  "low_note": 41.2,
+  "sens": 50,
+  "legato": 50,
+  "floor": -70,
+  "growl_pitch": 50,
+  "growl_speed": 50,
+  "top": 50,
+  "size": 100,
+  "piezo": 0,
+  "slap": 70,
+  "low_cut": 20,
+  "comp": 0,
+  "width": 40,
+  "level": 2.5,
+  "bypass": false
+ },
+ "factory": true,
+ "golem_fx_seed": "gfx-upright",
+ "golem_fx": true
+}

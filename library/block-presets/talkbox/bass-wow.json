@@ -1,0 +1,59 @@
+{
+ "id": "bass-wow",
+ "type": "talkbox",
+ "name": "Talking bass",
+ "desc": "Bass through a bigger mouth, 'oo' to 'ah' on the pedal, the lows kept dry under 120 Hz",
+ "inst": "bass",
+ "genres": [
+  "rnb"
+ ],
+ "subgenres": [
+  "funk",
+  "p-funk"
+ ],
+ "gain": "any",
+ "use": "rhythm",
+ "level_db": 0,
+ "tags": [
+  "warm"
+ ],
+ "default": true,
+ "params": {
+  "talk": 50,
+  "q": 120,
+  "tube": 80,
+  "drive": 30,
+  "path": "Wow",
+  "source": "Pedal",
+  "mouth": "Man",
+  "formant": -2,
+  "points": 3,
+  "v1": "OO",
+  "v2": "AH",
+  "v3": "EE",
+  "v4": "EE",
+  "depth": 100,
+  "env_sens": 50,
+  "env_att": 10,
+  "env_rel": 150,
+  "rate": 1,
+  "sync": "Off",
+  "sens": 50,
+  "pick_shape": "Rise-Fall",
+  "glide": 200,
+  "length": 2,
+  "even": 75,
+  "auto_engage": false,
+  "engage_pos": 3,
+  "engage_wait": 300,
+  "mix": 100,
+  "bass_keep": 120,
+  "level": -0.5,
+  "bypass": false,
+  "hold": false
+ },
+ "notes": "The design's 'w' at each pick waits for gate (e) (consonants not offered in v1)",
+ "factory": true,
+ "golem_fx_seed": "gfx-talkbox",
+ "golem_fx": true
+}

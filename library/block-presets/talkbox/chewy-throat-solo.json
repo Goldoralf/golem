@@ -1,0 +1,60 @@
+{
+ "id": "chewy-throat-solo",
+ "type": "talkbox",
+ "name": "Chewy throat",
+ "desc": "Narrow formants and heavy drive, 'oo' to 'ah': the throaty, chewing talk box for a high-gain solo",
+ "inst": "guitar",
+ "genres": [
+  "metal",
+  "rock"
+ ],
+ "subgenres": [
+  "heavy-metal",
+  "hard-rock"
+ ],
+ "gain": "high",
+ "use": "solo",
+ "level_db": 0,
+ "tags": [
+  "aggressive"
+ ],
+ "default": false,
+ "params": {
+  "talk": 50,
+  "q": 220,
+  "tube": 100,
+  "drive": 70,
+  "path": "Wow",
+  "source": "Pedal",
+  "mouth": "Man",
+  "formant": 0,
+  "points": 3,
+  "v1": "OO",
+  "v2": "AH",
+  "v3": "EE",
+  "v4": "EE",
+  "depth": 100,
+  "env_sens": 50,
+  "env_att": 10,
+  "env_rel": 150,
+  "rate": 1,
+  "sync": "Off",
+  "sens": 50,
+  "pick_shape": "Rise-Fall",
+  "glide": 200,
+  "length": 2,
+  "even": 75,
+  "auto_engage": false,
+  "engage_pos": 3,
+  "engage_wait": 300,
+  "mix": 100,
+  "bass_keep": 0,
+  "level": -5.5,
+  "bypass": false,
+  "hold": false
+ },
+ "notes": "The design's 'd' at each pick waits for gate (e) (consonants not offered in v1)",
+ "factory": true,
+ "golem_fx_seed": "gfx-talkbox",
+ "golem_fx": true
+}

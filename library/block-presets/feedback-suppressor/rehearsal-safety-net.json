@@ -1,0 +1,37 @@
+{
+ "id": "rehearsal-safety-net",
+ "type": "feedback-suppressor",
+ "name": "Rehearsal safety net",
+ "desc": "Deep, wide ring-out notches (30 dB, 90 ¢) from 90 Hz for an unattended rehearsal PA",
+ "inst": "any",
+ "genres": [
+  "rock",
+  "metal",
+  "punk"
+ ],
+ "gain": "any",
+ "use": "utility",
+ "level_db": 0,
+ "tags": [
+  "aggressive"
+ ],
+ "default": false,
+ "params": {
+  "sens": 70,
+  "depth": 30,
+  "width": 90,
+  "lift": 300,
+  "content": "Music",
+  "live_count": 0,
+  "lowest": 90,
+  "highest": 12000,
+  "floor": -70,
+  "shift": 0,
+  "polarity": false,
+  "bypass": false
+ },
+ "notes": "Live off in v1: Music Live failed the voice gate (README As coded); ring out, then only the Fixed notches act",
+ "factory": true,
+ "golem_fx_seed": "gfx-suppressor",
+ "golem_fx": true
+}

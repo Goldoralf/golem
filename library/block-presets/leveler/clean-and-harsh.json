@@ -1,0 +1,46 @@
+{
+ "id": "clean-and-harsh",
+ "type": "leveler",
+ "name": "Clean and harsh vocals",
+ "desc": "Level detection so screams count too: rides clean and harsh parts alike, cuts fast, boosts little",
+ "inst": "voice",
+ "genres": [
+  "metal",
+  "punk"
+ ],
+ "subgenres": [
+  "metalcore",
+  "post-hardcore",
+  "nu-metal"
+ ],
+ "gain": "any",
+ "use": "utility",
+ "level_db": 0,
+ "tags": [
+  "aggressive"
+ ],
+ "default": false,
+ "params": {
+  "time": 700,
+  "boost": 6,
+  "cut": 15,
+  "detect": "Level",
+  "freeze": false,
+  "amount": 100,
+  "cut_rate": 400,
+  "catch": 60,
+  "pause": "Hold",
+  "integ": 400,
+  "window": 15,
+  "floor": -40,
+  "voicing": 50,
+  "hpf": 150,
+  "music": 0,
+  "above": 3,
+  "bypass": false
+ },
+ "notes": "Voice mode ignores unpitched screams; Level sees them. Use with a gate before it: Level rides any bleed",
+ "factory": true,
+ "golem_fx_seed": "gfx-leveler",
+ "golem_fx": true
+}

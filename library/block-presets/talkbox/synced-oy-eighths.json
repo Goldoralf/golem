@@ -1,0 +1,60 @@
+{
+ "id": "synced-oy-eighths",
+ "type": "talkbox",
+ "name": "Oy-oy in eighths",
+ "desc": "An LFO locked to the tempo says 'oy' every eighth note: a rhythmic talking pulse on a held chord",
+ "inst": "guitar",
+ "genres": [
+  "electronic",
+  "rnb"
+ ],
+ "subgenres": [
+  "nu-disco",
+  "funk"
+ ],
+ "gain": "clean",
+ "use": "texture",
+ "level_db": 0,
+ "sync": "1/8",
+ "tags": [
+  "modern"
+ ],
+ "default": false,
+ "params": {
+  "talk": 50,
+  "q": 120,
+  "tube": 80,
+  "drive": 25,
+  "path": "Oy",
+  "source": "LFO",
+  "mouth": "Man",
+  "formant": 0,
+  "points": 3,
+  "v1": "OO",
+  "v2": "AH",
+  "v3": "EE",
+  "v4": "EE",
+  "depth": 90,
+  "env_sens": 50,
+  "env_att": 10,
+  "env_rel": 150,
+  "rate": 1,
+  "sync": "1/8",
+  "sens": 50,
+  "pick_shape": "Rise-Fall",
+  "glide": 200,
+  "length": 2,
+  "even": 75,
+  "auto_engage": false,
+  "engage_pos": 3,
+  "engage_wait": 300,
+  "mix": 100,
+  "bass_keep": 0,
+  "level": 0.5,
+  "bypass": false,
+  "hold": false
+ },
+ "factory": true,
+ "golem_fx_seed": "gfx-talkbox",
+ "golem_fx": true
+}

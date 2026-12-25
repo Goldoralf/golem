@@ -1,0 +1,45 @@
+{
+ "id": "loud-room-rehearsal",
+ "type": "leveler",
+ "name": "Loud rehearsal room",
+ "desc": "Strict voice detection for a mic full of band bleed: pitched voice only, 15 dB window, high floor",
+ "inst": "voice",
+ "genres": [
+  "rock",
+  "metal",
+  "punk"
+ ],
+ "subgenres": [
+  "hard-rock",
+  "alternative-rock",
+  "punk-rock"
+ ],
+ "gain": "any",
+ "use": "utility",
+ "level_db": 0,
+ "tags": [],
+ "default": false,
+ "params": {
+  "time": 700,
+  "boost": 9,
+  "cut": 12,
+  "detect": "Voice",
+  "freeze": false,
+  "amount": 100,
+  "cut_rate": 200,
+  "catch": 60,
+  "pause": "Hold",
+  "integ": 400,
+  "window": 15,
+  "floor": -40,
+  "voicing": 35,
+  "hpf": 150,
+  "music": 0,
+  "above": 3,
+  "bypass": false
+ },
+ "notes": "Measured at -15 dB of bleed: 0.1 % false activity (defaults 2.1 %), 42 % of sung time counted. Put a gate before it",
+ "factory": true,
+ "golem_fx_seed": "gfx-leveler",
+ "golem_fx": true
+}

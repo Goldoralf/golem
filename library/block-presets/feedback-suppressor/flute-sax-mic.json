@@ -1,0 +1,37 @@
+{
+ "id": "flute-sax-mic",
+ "type": "feedback-suppressor",
+ "name": "Flute or sax mic",
+ "desc": "Shallow, narrow ring-out notches from 200 Hz for near-pure wind tones",
+ "inst": "any",
+ "genres": [
+  "jazz",
+  "latin",
+  "pop"
+ ],
+ "gain": "any",
+ "use": "utility",
+ "level_db": 0,
+ "tags": [
+  "subtle"
+ ],
+ "default": false,
+ "params": {
+  "sens": 25,
+  "depth": 12,
+  "width": 40,
+  "lift": 30,
+  "content": "Music",
+  "live_count": 0,
+  "lowest": 200,
+  "highest": 12000,
+  "floor": -70,
+  "shift": 0,
+  "polarity": false,
+  "bypass": false
+ },
+ "notes": "Live off in v1: Music Live failed the voice gate (README As coded); ring out, then only the Fixed notches act",
+ "factory": true,
+ "golem_fx_seed": "gfx-suppressor",
+ "golem_fx": true
+}

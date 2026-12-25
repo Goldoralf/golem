@@ -1,0 +1,37 @@
+{
+ "id": "vocal-wedges-loud",
+ "type": "feedback-suppressor",
+ "name": "Vocal into loud wedges",
+ "desc": "Ring-out notches up to 24 dB from a more sensitive ring-out, for a singer close to the wedges",
+ "inst": "voice",
+ "genres": [
+  "rock",
+  "metal",
+  "punk"
+ ],
+ "gain": "any",
+ "use": "utility",
+ "level_db": 0,
+ "tags": [
+  "aggressive"
+ ],
+ "default": false,
+ "params": {
+  "sens": 65,
+  "depth": 24,
+  "width": 60,
+  "lift": 120,
+  "content": "Music",
+  "live_count": 0,
+  "lowest": 120,
+  "highest": 12000,
+  "floor": -70,
+  "shift": 0,
+  "polarity": false,
+  "bypass": false
+ },
+ "notes": "Live off in v1: Music Live failed the voice gate (README As coded); ring out, then only the Fixed notches act",
+ "factory": true,
+ "golem_fx_seed": "gfx-suppressor",
+ "golem_fx": true
+}

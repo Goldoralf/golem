@@ -1,0 +1,47 @@
+{
+ "id": "backing-vocals",
+ "type": "leveler",
+ "name": "Backing vocal mic",
+ "desc": "Gentle levelling for a backing singer who steps in and out: slow ride, returns to 0 dB in long gaps",
+ "inst": "voice",
+ "genres": [
+  "pop",
+  "rock",
+  "rnb"
+ ],
+ "subgenres": [
+  "pop-rock",
+  "classic-soul",
+  "dance-pop"
+ ],
+ "gain": "any",
+ "use": "utility",
+ "level_db": 0,
+ "tags": [
+  "subtle"
+ ],
+ "default": false,
+ "params": {
+  "time": 1200,
+  "boost": 9,
+  "cut": 9,
+  "detect": "Voice",
+  "freeze": false,
+  "amount": 80,
+  "cut_rate": 200,
+  "catch": 60,
+  "pause": "Return",
+  "integ": 400,
+  "window": 18,
+  "floor": -50,
+  "voicing": 50,
+  "hpf": 100,
+  "music": 0,
+  "above": 3,
+  "bypass": false
+ },
+ "notes": "Return: a backing mic sits unused for minutes; the next entry starts from 0 dB, not a stale boost",
+ "factory": true,
+ "golem_fx_seed": "gfx-leveler",
+ "golem_fx": true
+}

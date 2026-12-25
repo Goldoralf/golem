@@ -1,0 +1,59 @@
+{
+ "id": "funk-yow-per-note",
+ "type": "talkbox",
+ "name": "Yow on every note",
+ "desc": "No pedal: each picked note says 'yow' by itself, the mouth opening and closing in 180 ms",
+ "inst": "guitar",
+ "genres": [
+  "rnb"
+ ],
+ "subgenres": [
+  "funk",
+  "p-funk"
+ ],
+ "gain": "clean",
+ "use": "rhythm",
+ "level_db": 0,
+ "tags": [
+  "tight"
+ ],
+ "default": false,
+ "params": {
+  "talk": 50,
+  "q": 130,
+  "tube": 70,
+  "drive": 20,
+  "path": "Why",
+  "source": "Pick",
+  "mouth": "Man",
+  "formant": 0,
+  "points": 3,
+  "v1": "OO",
+  "v2": "AH",
+  "v3": "EE",
+  "v4": "EE",
+  "depth": 100,
+  "env_sens": 50,
+  "env_att": 10,
+  "env_rel": 150,
+  "rate": 1,
+  "sync": "Off",
+  "sens": 50,
+  "pick_shape": "Rise-Fall",
+  "glide": 180,
+  "length": 2,
+  "even": 75,
+  "auto_engage": false,
+  "engage_pos": 3,
+  "engage_wait": 300,
+  "mix": 100,
+  "bass_keep": 0,
+  "level": -2.5,
+  "bypass": false,
+  "hold": false
+ },
+ "notes": "The design's 'y' at each pick waits for gate (e) (consonants not offered in v1); Rise-Fall still says 'ow'",
+ "factory": true,
+ "golem_fx_seed": "gfx-talkbox",
+ "golem_fx": true
+}

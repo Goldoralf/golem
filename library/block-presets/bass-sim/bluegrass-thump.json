@@ -1,0 +1,50 @@
+{
+ "id": "bluegrass-thump",
+ "type": "bass-sim",
+ "name": "Bluegrass thump",
+ "desc": "Gut-string upright, round thump on the beat, short notes, a little snap",
+ "inst": "bass",
+ "genres": [
+  "folk"
+ ],
+ "subgenres": [
+  "bluegrass",
+  "americana"
+ ],
+ "gain": "clean",
+ "use": "rhythm",
+ "level_db": 0,
+ "tags": [
+  "warm",
+  "vintage"
+ ],
+ "default": false,
+ "params": {
+  "model": "Gut Upright",
+  "growl": 30,
+  "decay": 50,
+  "body": 60,
+  "attack": 55,
+  "mix": 100,
+  "pickup": "Single Coil",
+  "pickup_pos": "Neck",
+  "low_note": 41.2,
+  "sens": 50,
+  "legato": 50,
+  "floor": -70,
+  "growl_pitch": 50,
+  "growl_speed": 50,
+  "top": 50,
+  "size": 100,
+  "piezo": 0,
+  "slap": 15,
+  "low_cut": 20,
+  "comp": 0,
+  "width": 40,
+  "level": 0,
+  "bypass": false
+ },
+ "factory": true,
+ "golem_fx_seed": "gfx-upright",
+ "golem_fx": true
+}

@@ -1,0 +1,47 @@
+{
+ "id": "live-lead-vocal",
+ "type": "leveler",
+ "name": "Live lead vocal",
+ "desc": "Holds a lead vocal at its target loudness as the singer moves, up to +6 / -12 dB; holds the gain in the gaps",
+ "inst": "voice",
+ "genres": [
+  "rock",
+  "pop",
+  "folk"
+ ],
+ "subgenres": [
+  "pop-rock",
+  "indie-rock",
+  "singer-songwriter"
+ ],
+ "gain": "any",
+ "use": "utility",
+ "level_db": 0,
+ "tags": [
+  "subtle"
+ ],
+ "default": true,
+ "params": {
+  "time": 700,
+  "boost": 6,
+  "cut": 12,
+  "detect": "Voice",
+  "freeze": false,
+  "amount": 100,
+  "cut_rate": 200,
+  "catch": 60,
+  "pause": "Hold",
+  "integ": 400,
+  "window": 18,
+  "floor": -50,
+  "voicing": 50,
+  "hpf": 100,
+  "music": 0,
+  "above": 3,
+  "bypass": false
+ },
+ "notes": "The prototype's defaults: 0.5 % false activity at -22 dB of band bleed, 1.3 dB median walk error. Boost 6: safe with wedges",
+ "factory": true,
+ "golem_fx_seed": "gfx-leveler",
+ "golem_fx": true
+}

@@ -1,0 +1,47 @@
+{
+ "id": "bass-section-rider",
+ "type": "leveler",
+ "name": "Bass section rider",
+ "desc": "Evens bass level between fingers, pick and slap sections over seconds, never note by note",
+ "inst": "bass",
+ "genres": [
+  "rock",
+  "rnb",
+  "pop"
+ ],
+ "subgenres": [
+  "funk",
+  "pop-rock",
+  "hard-rock"
+ ],
+ "gain": "any",
+ "use": "utility",
+ "level_db": 0,
+ "tags": [
+  "subtle"
+ ],
+ "default": true,
+ "params": {
+  "time": 2000,
+  "boost": 6,
+  "cut": 6,
+  "detect": "Level",
+  "freeze": false,
+  "amount": 70,
+  "cut_rate": 200,
+  "catch": 60,
+  "pause": "Hold",
+  "integ": 1500,
+  "window": 24,
+  "floor": -55,
+  "voicing": 50,
+  "hpf": 0,
+  "music": 0,
+  "above": 3,
+  "bypass": false
+ },
+ "notes": "Detector low cut off: the bass's lows are its level. 1.5 s window: sections, not notes",
+ "factory": true,
+ "golem_fx_seed": "gfx-leveler",
+ "golem_fx": true
+}

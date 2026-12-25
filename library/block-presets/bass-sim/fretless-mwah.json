@@ -1,0 +1,50 @@
+{
+ "id": "fretless-mwah",
+ "type": "bass-sim",
+ "name": "Fretless mwah",
+ "desc": "Fretless roundwound: no fret clank, soft attack then a down-sweeping mwah, singing upper mids",
+ "inst": "bass",
+ "genres": [
+  "jazz"
+ ],
+ "subgenres": [
+  "jazz-fusion",
+  "jazz-funk"
+ ],
+ "gain": "clean",
+ "use": "lead",
+ "level_db": 0,
+ "tags": [
+  "bright"
+ ],
+ "default": false,
+ "params": {
+  "model": "Fretless",
+  "growl": 55,
+  "decay": 50,
+  "body": 50,
+  "attack": 50,
+  "mix": 100,
+  "pickup": "Single Coil",
+  "pickup_pos": "Neck",
+  "low_note": 41.2,
+  "sens": 50,
+  "legato": 50,
+  "floor": -70,
+  "growl_pitch": 50,
+  "growl_speed": 50,
+  "top": 50,
+  "size": 100,
+  "piezo": 0,
+  "slap": 0,
+  "low_cut": 20,
+  "comp": 0,
+  "width": 40,
+  "level": 0,
+  "bypass": false
+ },
+ "notes": "Bridge pickup works best; the mwah shows on held notes",
+ "factory": true,
+ "golem_fx_seed": "gfx-upright",
+ "golem_fx": true
+}

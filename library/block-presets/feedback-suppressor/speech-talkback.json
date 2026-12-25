@@ -1,0 +1,33 @@
+{
+ "id": "speech-talkback",
+ "type": "feedback-suppressor",
+ "name": "Spoken word, fast",
+ "desc": "Speech policy: notches set at once and deepened fast, for announcements and talk between songs",
+ "inst": "voice",
+ "genres": [
+  "other"
+ ],
+ "gain": "any",
+ "use": "utility",
+ "level_db": 0,
+ "tags": [],
+ "default": false,
+ "params": {
+  "sens": 60,
+  "depth": 24,
+  "width": 80,
+  "lift": 60,
+  "content": "Speech",
+  "live_count": 6,
+  "lowest": 120,
+  "highest": 12000,
+  "floor": -70,
+  "shift": 0,
+  "polarity": false,
+  "bypass": false
+ },
+ "notes": "Speech notches held tones by design: spoken word only",
+ "factory": true,
+ "golem_fx_seed": "gfx-suppressor",
+ "golem_fx": true
+}

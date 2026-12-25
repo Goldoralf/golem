@@ -35,10 +35,10 @@
   "sha256": "97a1187b2afdf5b7b59f041256dd0b4de22f4c041fed25a7f8e536a7822b39fe"
  },
  "golem_fx": {
-  "_comment": "golem-fx (les effets de golem, GPL-3) : 58 VST3 « GoleM FX <Nom>.vst3 » à la racine de l'archive, release golem-fx-0.8.4 de Goldoralf/golem-binaries (golem-fx 2777e15 ; empreinte recalculée sur l'archive téléchargée et comparée au SHA256SUMS de la release, 2026-12-15). Posés par provision/golem_fx.py (provision/desktop.py setup) dans ~/Library/Audio/Plug-Ins/VST3 (sans droits d'administrateur ; bundles universels, signés ad hoc) ; un échec n'est pas fatal, les blocs gardent leurs plugins d'origine.",
-  "version": "0.8.4",
-  "url": "https://github.com/Goldoralf/golem-binaries/releases/download/golem-fx-0.8.4/golem-fx-macos-universal.tar.gz",
-  "sha256": "a29f2dec8e76392bc4d8183a1413aab2136e7955fac25d247d26568e6944cd43"
+  "_comment": "golem-fx (les effets de golem, GPL-3) : 65 VST3 « GoleM FX <Nom>.vst3 » à la racine de l'archive, release golem-fx-0.8.5 de Goldoralf/golem-binaries (golem-fx 91ca55d ; empreinte recalculée sur l'archive téléchargée et comparée au SHA256SUMS de la release, 2026-12-25). Posés par provision/golem_fx.py (provision/desktop.py setup) dans ~/Library/Audio/Plug-Ins/VST3 (sans droits d'administrateur ; bundles universels, signés ad hoc) ; un échec n'est pas fatal, les blocs gardent leurs plugins d'origine.",
+  "version": "0.8.5",
+  "url": "https://github.com/Goldoralf/golem-binaries/releases/download/golem-fx-0.8.5/golem-fx-macos-universal.tar.gz",
+  "sha256": "b11af4d52b08c307ac69858478cac12560ebe7074a30ee13e4e3c747f866aa87"
  },
  "ffmpeg": {
   "_comment": "ffmpeg 9.1 (2026-12-25, audit d'install) : ffmpeg et ffprobe statiques (GPL), UN binaire par processeur, release ffmpeg-9.1 de Goldoralf/golem-binaries — sources : BtbN/FFmpeg-Builds « Latest Auto-Build (2026-12-24 14:01) », ffmpeg-n9.1-latest-win64-lgpl-shared-9.1.zip (empreinte amont vérifiée), et ffmpeg.martin-riedl.de builds macOS « release » 9.1 arm64 1795207104 / amd64 1795212433 (empreintes amont vérifiées) ; source ffmpeg-9.1.tar.xz signée par la clé de release FFmpeg, dans la même release. Posé par provision/golem_ffmpeg.py (provision/desktop.py setup) dans <ROOT>/native/ffmpeg/bin selon platform.machine() ; non fatal.",

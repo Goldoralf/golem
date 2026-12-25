@@ -1,0 +1,50 @@
+{
+ "id": "dub-round-thud",
+ "type": "bass-sim",
+ "name": "Dub round thud",
+ "desc": "Muted model with the attack softened: deep, round, short notes for reggae and dub",
+ "inst": "bass",
+ "genres": [
+  "caribbean"
+ ],
+ "subgenres": [
+  "roots-reggae",
+  "dub"
+ ],
+ "gain": "clean",
+ "use": "rhythm",
+ "level_db": 0,
+ "tags": [
+  "dark",
+  "warm"
+ ],
+ "default": false,
+ "params": {
+  "model": "Muted",
+  "growl": 50,
+  "decay": 35,
+  "body": 50,
+  "attack": 20,
+  "mix": 100,
+  "pickup": "Single Coil",
+  "pickup_pos": "Neck",
+  "low_note": 41.2,
+  "sens": 50,
+  "legato": 50,
+  "floor": -70,
+  "growl_pitch": 50,
+  "growl_speed": 50,
+  "top": 50,
+  "size": 100,
+  "piezo": 0,
+  "slap": 0,
+  "low_cut": 20,
+  "comp": 25,
+  "width": 40,
+  "level": 2.0,
+  "bypass": false
+ },
+ "factory": true,
+ "golem_fx_seed": "gfx-upright",
+ "golem_fx": true
+}

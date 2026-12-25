@@ -409,10 +409,28 @@ ${stompSwitch(W / 2, H - 21, 8.5)}
     'gfx-morph': '#9a0d2a',
     // midnight blue: a lacquered console at night, the darkest blue of the family (gfx-organ's design:
     // ΔE*ab 41 from the eq blue, 41 from gfx-correct's plum, 43 from the dynamics slate)
-    'gfx-organ': '#20226a' };
+    'gfx-organ': '#20226a',
+    // neon mint: a step sequencer's lit LEDs (gfx-arp's design and review: ΔE*ab 33 from modulation's
+    // green, 47 from the cab teal, 54 from gfx-glitch's lime, 78 from gfx-seqfilter's chartreuse)
+    'gfx-arp': '#00ffb0',
+    // ebony: the fingerboard of an upright and of a lined fretless, black anodized (gfx-upright's design:
+    // ΔE*ab 33 from gfx-acoustic's rosewood; told from the blackwork family by the satin metal, the
+    // f-holes and the warm rune)
+    'gfx-upright': '#16130f',
+    // acid chartreuse: acid-house flyers and a lit sequencer LED, far from the filter family's cyan so
+    // wah, autowah and seq filter part at tile size (gfx-seqfilter's design: ΔE*ab 37 from gfx-glitch's
+    // lime, 40 from gfx-ringmod's yellow, 78 from gfx-arp's mint)
+    'gfx-seqfilter': '#e6ff00',
+    // pale lime (gfx-talkbox's design, the coordinator's hue after the reviews: ΔE*ab 38 from gfx-glitch,
+    // 39 from gfx-tape, 44 from gfx-arp, 47 from gfx-seqfilter); a light body, so a dark wine rune
+    'gfx-talkbox': '#d0f890',
+    // earplug coral: the foam earplug, the other thing a rehearsal room hands out against a howl
+    // (gfx-suppressor's design and review: ΔE*ab 34 from gfx-polysynth's rose and gfx-fuzz's copper, 35
+    // from gfx-tape's champagne, 52 from the drive orange)
+    'gfx-suppressor': '#ffa091' };
   const THRASH_HUE = { drive: '#c8160e' };
   // the rune's light where the body's own hue would glow too dull
-  const RUNE_LIGHT = { dynamics: '#5fb0ff', preamp: '#ecb8ff', 'gfx-gapmeter': '#d8dde3', 'gfx-swell': '#ffd0dc', 'gfx-tape': '#94461a', 'gfx-widener': '#3a7fc0', 'gfx-tuner': '#3ddc2e', 'gfx-correct': '#ff5fb4', 'gfx-acoustic': '#ffc46b', 'gfx-radio': '#c8d86a', 'gfx-stretch': '#3040c8', 'gfx-polysynth': '#8a1060', 'gfx-morph': '#ff6a4d', 'gfx-organ': '#f0e6c8' };
+  const RUNE_LIGHT = { dynamics: '#5fb0ff', preamp: '#ecb8ff', 'gfx-gapmeter': '#d8dde3', 'gfx-swell': '#ffd0dc', 'gfx-tape': '#94461a', 'gfx-widener': '#3a7fc0', 'gfx-tuner': '#3ddc2e', 'gfx-correct': '#ff5fb4', 'gfx-acoustic': '#ffc46b', 'gfx-radio': '#c8d86a', 'gfx-stretch': '#3040c8', 'gfx-polysynth': '#8a1060', 'gfx-morph': '#ff6a4d', 'gfx-organ': '#f0e6c8', 'gfx-arp': '#5a0840', 'gfx-upright': '#ead9b0', 'gfx-seqfilter': '#005a6a', 'gfx-talkbox': '#5a0a1c', 'gfx-suppressor': '#3a0c00' };
   const MOTIF = {
     'gfx-drive': 'flames', 'gfx-boost': 'chevrons', 'gfx-gate': 'barbed', 'gfx-comp': 'clamp', 'gfx-limiter': 'clamp',
     'gfx-deesser': 'clamp', 'gfx-wah': 'crescent', 'gfx-autowah': 'crescent', 'gfx-eq': 'curve', 'gfx-tremolo': 'pulse',
@@ -449,14 +467,21 @@ ${stompSwitch(W / 2, H - 21, 8.5)}
     'gfx-spectralcomp': 'skyline',
     'gfx-morph': 'canned',
     'gfx-formant': 'formants',
-    'gfx-organ': 'drawbars' };
+    'gfx-organ': 'drawbars',
+    'gfx-dyneq': 'flex',
+    'gfx-leveler': 'rider',
+    'gfx-arp': 'arp',
+    'gfx-upright': 'fholes',
+    'gfx-seqfilter': 'sequence',
+    'gfx-talkbox': 'hose',
+    'gfx-suppressor': 'notches' };
   const METAL_STYLES = ['anodized', 'thrash'];
   // style 'auto' (the default): the finish follows the family. Aggressive families (drive, dynamics,
   // utility) are thrash, the rest anodized; the killswitch's lightning is thrash, the gap meter anodized.
   const FAMILY_FINISH = { drive: 'thrash', dynamics: 'thrash', utility: 'thrash', lofi: 'thrash' };
   // the high-gain companions (Fortin's role) and the vocal doubler have their own black finish
   // the swell removes attacks (violins, pads): anodized, against the dynamics family's thrash
-  const CRATE_FINISH = { 'gfx-killswitch': 'thrash', 'gfx-gapmeter': 'anodized', 'gfx-swell': 'anodized', 'gfx-tape': 'anodized', 'gfx-widener': 'anodized', 'gfx-fuzz': 'anodized', 'gfx-octafuzz': 'anodized', 'gfx-tuner': 'anodized', 'gfx-correct': 'anodized', 'gfx-met': 'blackwork', 'gfx-emet': 'blackwork', 'gfx-shem': 'blackwork', 'gfx-golem': 'blackwork', 'gfx-acoustic': 'anodized', 'gfx-radio': 'thrash', 'gfx-polysynth': 'anodized', 'gfx-organ': 'anodized' };
+  const CRATE_FINISH = { 'gfx-killswitch': 'thrash', 'gfx-gapmeter': 'anodized', 'gfx-swell': 'anodized', 'gfx-tape': 'anodized', 'gfx-widener': 'anodized', 'gfx-fuzz': 'anodized', 'gfx-octafuzz': 'anodized', 'gfx-tuner': 'anodized', 'gfx-correct': 'anodized', 'gfx-met': 'blackwork', 'gfx-emet': 'blackwork', 'gfx-shem': 'blackwork', 'gfx-golem': 'blackwork', 'gfx-acoustic': 'anodized', 'gfx-radio': 'thrash', 'gfx-polysynth': 'anodized', 'gfx-organ': 'anodized', 'gfx-leveler': 'anodized', 'gfx-upright': 'anodized' };
   const finishFor = spec => CRATE_FINISH[spec.crate] || FAMILY_FINISH[spec.category] || 'anodized';
   let metalCount = 0;
   const f1 = v => (+v).toFixed(1);
@@ -770,6 +795,149 @@ ${stompSwitch(W / 2, H - 21, 8.5)}
         lens(rm, r1, a, 1);
         break;
       }
+      case 'flex': {
+        // an EQ curve breathing (gfx-dyneq): gfx-eq's grid, the static curve faint (two shallow dips) and the
+        // dynamic curve over it (the same dips deeper, 0.8 / 0.6 ch), both dips outside the cartouche; a down
+        // chevron at each dip centre (the gain moving down) and, under the right dip, three faint ticks on a
+        // baseline: the burst that triggered it (gfx-ducker's `dips` grammar)
+        for (let i = 1; i < 8; i++) line(`M${f1(W * i / 8)} ${f1(cy - ch)}V${f1(cy + ch)}`, .35);
+        const y0 = cy - .35 * ch, hw = .07 * W, xs = [.1 * W, .9 * W];
+        const curve = (dl, dr) => {
+          let d = `M0 ${f1(y0)}`;
+          [[xs[0], dl], [xs[1], dr]].forEach(([x, dp]) => {
+            const yb = y0 + dp;
+            d += `H${f1(x - hw)}C${f1(x - hw / 2)} ${f1(y0)} ${f1(x - hw / 2)} ${f1(yb)} ${f1(x)} ${f1(yb)}` +
+                 `S${f1(x + hw / 2)} ${f1(y0)} ${f1(x + hw)} ${f1(y0)}`;
+          });
+          return d + `H${W}`;
+        };
+        line(curve(.25 * ch, .25 * ch), .45);
+        line(curve(.8 * ch, .6 * ch));
+        [[xs[0], .8 * ch], [xs[1], .6 * ch]].forEach(([x, dp]) => {
+          const ya = y0 + .25 * ch + 1, yb = y0 + dp - 2;
+          if (yb - ya > 2) line(`M${f1(x)} ${f1(ya)}V${f1(yb)}M${f1(x - 1.5)} ${f1(yb - 1.5)}L${f1(x)} ${f1(yb)}L${f1(x + 1.5)} ${f1(yb - 1.5)}`, .7);
+        });
+        const yt = cy + ch, xt = xs[1];
+        line(`M${f1(xt - hw)} ${f1(yt)}H${f1(xt + hw)}`, .35);
+        line(`M${f1(xt - 1.75)} ${f1(yt)}v-3M${f1(xt)} ${f1(yt)}v-6M${f1(xt + 1.75)} ${f1(yt)}v-4`, .35);
+        break;
+      }
+      case 'hose': {
+        // a hose into a mouth that changes shape (gfx-talkbox). Two fields in the rune band, left and right of
+        // the cartouche. Left: the hose, two lines 2.2 units apart, rising from the band's bottom edge at x 6,
+        // one round loop (r 4.5, centre (10, cy + 5)), then running right at cy − 3 to the field's inner edge.
+        // Right: three mouths stacked, the vowels of the travel, each a lens (two arcs meeting at the ends)
+        // with a short lip-gap line: AH (width 10, opening 7, opacity 1), OH (10, 4, .75), OO (7, 1.5, .55)
+        const top = cy - ch / 2, bot = cy + ch / 2, xl1 = cx - cw / 2 - 4;
+        const pts = [], r = 4.5, lx = 10, ly = cy + 5;
+        for (let i = 0; i <= 6; i++) pts.push([6 - .5 * i / 6, bot - (bot - ly) * i / 6]);
+        for (let i = 1; i <= 60; i++) {
+          const a = Math.PI + 2.5 * Math.PI * i / 60;
+          pts.push([lx + r * Math.cos(a), ly + r * Math.sin(a)]);
+        }
+        const [ax, ay] = pts[pts.length - 1], ex = Math.min(lx + 8, xl1), ey = cy - 3;
+        for (let i = 1; i <= 12; i++) {
+          const t = i / 12, u = 1 - t;
+          pts.push([u * u * u * ax + 3 * u * u * t * (ax + 3) + 3 * u * t * t * (ex - 3) + t * t * t * ex,
+            u * u * u * ay + 3 * u * u * t * ay + 3 * u * t * t * ey + t * t * t * ey]);
+        }
+        if (xl1 > ex) pts.push([xl1, ey]);
+        [-1.1, 1.1].forEach(off => {
+          let d = '';
+          pts.forEach(([x, y], i) => {
+            const [xa, ya] = pts[Math.max(i - 1, 0)], [xb, yb] = pts[Math.min(i + 1, pts.length - 1)];
+            const dx = xb - xa, dy = yb - ya, n = Math.hypot(dx, dy) || 1;
+            d += (i ? 'L' : 'M') + f1(x - dy / n * off) + ' ' + f1(y + dx / n * off);
+          });
+          line(d);
+        });
+        const xm = (cx + cw / 2 + 4 + W - 4) / 2;
+        [[10, 7, 1, 1 / 6], [10, 4, .75, 1 / 2], [7, 1.5, .55, 5 / 6]].forEach(([w, o, op, f]) => {
+          const y = top + ch * f;
+          line(`M${f1(xm - w / 2)} ${f1(y)}Q${f1(xm)} ${f1(y - o)} ${f1(xm + w / 2)} ${f1(y)}Q${f1(xm)} ${f1(y + o)} ${f1(xm - w / 2)} ${f1(y)}Z`, op);
+          line(`M${f1(xm - w * .3)} ${f1(y)}H${f1(xm + w * .3)}`, op * .6);
+        });
+        break;
+      }
+      case 'arp': {
+        // a piano roll (gfx-arp). Two fields in the rune band, left and right of the cartouche, clear of the
+        // knobs (the drawbars' geometry): a faint baseline at the bottom, eight step slots; in each slot a
+        // horizontal bar 70 % of the slot wide, 2.5 × the stroke thick, its height the interval on 0 – 12.
+        // Left: Up twice (0 4 7 12), steps 1 and 5 accented (opacity 1, the others .7). Right: Swoop (0,
+        // gliding to 7 and 12 by thin diagonals, then a rest) and Pedal's first half (0 7 0 9). Under each
+        // field the step clock: eight dots on the baseline, the right field's fifth lit
+        const top = cy - ch / 2, base = top + ch, hgt = ch - 3;
+        const yOf = iv => base - 1.5 - hgt * iv / 12;
+        const dot = (x, op) => shape(`M${f1(x - 1.1)} ${f1(base)}a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0 -2.2 0Z`, op);
+        const field = (x0, x1, ivs, ops, glides, lit) => {
+          line(`M${f1(x0)} ${f1(base)}H${f1(x1)}`, .45);
+          const sw = (x1 - x0) / 8, bw = .7 * sw;
+          ivs.forEach((iv, i) => {
+            const xa = x0 + sw * i + (sw - bw) / 2, xb = xa + bw;
+            dot(x0 + sw * (i + .5), i === lit ? 1 : .35);
+            if (iv == null) return;
+            const y = yOf(iv);
+            shape(`M${f1(xa)} ${f1(y - 1.25)}H${f1(xb)}V${f1(y + 1.25)}H${f1(xa)}Z`, ops[i]);
+            if (glides[i] && ivs[i + 1] != null) line(`M${f1(xb)} ${f1(y)}L${f1(xb + (sw - bw))} ${f1(yOf(ivs[i + 1]))}`, .7);
+          });
+        };
+        field(6, cx - cw / 2 - 6, [0, 4, 7, 12, 0, 4, 7, 12], [1, .7, .7, .7, 1, .7, .7, .7], [], -1);
+        field(cx + cw / 2 + 6, W - 6, [0, 7, 12, null, 0, 7, 0, 9], [.7, .7, .7, 0, .7, .7, .7, .7], [true, true], 4);
+        break;
+      }
+      case 'notches': {
+        // howls caught and cut (gfx-suppressor). Two fields in the rune band, left and right of the
+        // cartouche, clear of the knobs (the drawbars' geometry). In each, a level line at cy − ch / 4: the
+        // flat response; three narrow V cuts hang from it, 3 px wide at the line with a 1 px flat tip,
+        // depths .35 / .9 / .6 × ch left and .6 / .3 / .85 right (not a repeated stamp); above each cut a
+        // faint spike (.35), a thin triangle up by half the cut's depth: the peak the notch removed.
+        // Between the cuts the line runs straight: the rest of the voice untouched
+        const yl = cy - ch / 4;
+        const field = (x0, x1, depths) => {
+          const xs = [.22, .5, .78].map(u => x0 + (x1 - x0) * u);
+          let d = `M${f1(x0)} ${f1(yl)}`;
+          xs.forEach((x, i) => {
+            const dep = depths[i] * ch;
+            d += `H${f1(x - 1.5)}L${f1(x - .5)} ${f1(yl + dep)}H${f1(x + .5)}L${f1(x + 1.5)} ${f1(yl)}`;
+            shape(`M${f1(x - .9)} ${f1(yl)}L${f1(x)} ${f1(yl - dep / 2)}L${f1(x + .9)} ${f1(yl)}Z`, .35);
+          });
+          d += `H${f1(x1)}`;
+          line(d, 1);
+        };
+        field(6, cx - cw / 2 - 6, [.35, .9, .6]);
+        field(cx + cw / 2 + 6, W - 6, [.6, .3, .85]);
+        break;
+      }
+      case 'sequence': {
+        // a step pattern with its playhead (gfx-seqfilter). Two fields in the rune band, left and right of
+        // the cartouche, clear of the knobs (the drawbars' geometry), eight steps each: the default pattern,
+        // s1 … s8 left and s9 … s16 right, each step a bar 60 % of the step pitch wide at a height on
+        // −12 … +48 st; consecutive bars joined by thin risers (.45), the risers into steps 4 and 12 slanted
+        // (a slide); accented steps 1, 5, 9, 13 drawn 1.6 × thicker. Under each field eight LED dots
+        // (r 1.2, .45), one lit: the playhead, step 5 left, step 13 right
+        const top = cy - ch / 2, bot = cy + ch / 2;
+        const yOf = st => bot - (bot - top) * (st + 12) / 60;
+        const pat = [24, 0, 12, 0, 19, 0, 12, 7, 24, 0, 12, 19, 0, 12, 7, 0];
+        const dot = (x, y, op) => shape(`M${f1(x - 1.2)} ${f1(y)}a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0 -2.4 0Z`, op);
+        const field = (x0, x1, off, lit) => {
+          const sw = (x1 - x0) / 8, bw = .6 * sw;
+          for (let i = 0; i < 8; i++) {
+            const k = off + i, xa = x0 + sw * i + (sw - bw) / 2, xb = xa + bw, y = yOf(pat[k]);
+            if (k % 4 === 0) shape(`M${f1(xa)} ${f1(y - .8)}H${f1(xb)}V${f1(y + .8)}H${f1(xa)}Z`, 1);
+            else line(`M${f1(xa)} ${f1(y)}H${f1(xb)}`, 1);
+            if (i < 7) {
+              const xn = xb + (sw - bw), yn = yOf(pat[k + 1]);
+              // the riser into the next step: straight up / down, slanted into steps 4 and 12 (a slide)
+              if (k + 1 === 3 || k + 1 === 11) line(`M${f1(xb)} ${f1(y)}L${f1(xn)} ${f1(yn)}`, .45);
+              else line(`M${f1(xb)} ${f1(y)}H${f1(xb + (sw - bw) / 2)}V${f1(yn)}H${f1(xn)}`, .45);
+            }
+            dot(x0 + sw * (i + .5), bot + 5, i === lit ? 1 : .45);
+          }
+        };
+        field(6, cx - cw / 2 - 6, 0, 4);
+        field(cx + cw / 2 + 6, W - 6, 8, 4);
+        break;
+      }
       case 'drawbars': {
         // a registration pulled out (gfx-organ). Two fields in the rune band, left and right of the
         // cartouche, clear of the knobs: nine bars hang from a rail at the field's top edge, each a line
@@ -887,6 +1055,25 @@ ${stompSwitch(W / 2, H - 21, 8.5)}
           line(`M${f1(x0)} ${f1(yTop)}H${f1(xd)}L${f1(xd + 1.5)} ${f1(yb)}Q${f1(x0 + .45 * w)} ${f1(yb)} ${f1(x0 + .9 * w)} ${f1(yTop)}H${f1(x0 + w)}`);
           line(`M${f1(xd - 1)} ${f1(y0)}v-3M${f1(xd + .75)} ${f1(y0)}v-6M${f1(xd + 2.5)} ${f1(y0)}v-4`, .35);
         }
+        break;
+      }
+      case 'rider': {
+        // uneven phrases in, even phrases out (gfx-leveler): the swells' band and slots; in each of
+        // four slots the input phrase is a faint hump (6, 18, 11, 3 px over the baseline: a singer
+        // leaning in and out), the output phrase the same hump at one height (11 px) in bold, and at
+        // mid-slot a short arrow from the input's top toward the output (none where they meet)
+        const y0 = H - 40, sw = W / 4, w = sw - 4, yOut = y0 - 11;
+        const hump = (x0, y) => `M${f1(x0)} ${f1(y0)}Q${f1(x0 + .15 * w)} ${f1(y)} ${f1(x0 + .3 * w)} ${f1(y)}H${f1(x0 + .7 * w)}Q${f1(x0 + .85 * w)} ${f1(y)} ${f1(x0 + w)} ${f1(y0)}`;
+        line(`M0 ${f1(y0)}H${W}`, .4);
+        [6, 18, 11, 3].forEach((h, k) => {
+          const x0 = k * sw + 2, yIn = y0 - h, xm = x0 + .5 * w;
+          line(hump(x0, yIn), .35);
+          line(hump(x0, yOut));
+          if (h !== 11) {
+            const dir = yOut > yIn ? 1 : -1, tip = yOut - dir * 1.5;
+            line(`M${f1(xm)} ${f1(yIn)}V${f1(tip)}M${f1(xm - 2)} ${f1(tip - 2 * dir)}L${f1(xm)} ${f1(tip)}L${f1(xm + 2)} ${f1(tip - 2 * dir)}`, .6);
+          }
+        });
         break;
       }
       case 'swells': {
@@ -1038,6 +1225,27 @@ ${stompSwitch(W / 2, H - 21, 8.5)}
             line(`M${f1(xd + s * 3)} ${f1(y - 3.5)}V${f1(y + 3.5)}`);
           }
         }));
+        break;
+      }
+      case 'fholes': {
+        // the upright's two f-holes flanking the rune (gfx-upright): mirror images at
+        // x_f = clamp(cx ∓ (cw / 2 + 13), 11, W − 11) from cy − 26 to cy + 26, each an S of two cubics
+        // (swing ±5), an upper eye r 2.6 on the inner side, a larger lower eye r 3.2 on the outer side,
+        // the waist's nick (a 5-unit tick, .7); a string at cx ± (cw / 2 + 4) where it clears the swing
+        // by 3 (|x − x_f| ≥ 8), .35
+        const yt = cy - 26, yb = cy + 26, ym = cy;
+        [-1, 1].forEach(s => {
+          const xf = Math.min(W - 11, Math.max(11, cx + s * (cw / 2 + 13)));
+          const xi = xf - s * 3, xo = xf + s * 3;
+          const circ = (x, y, r) => `M${f1(x - r)} ${f1(y)}a${r} ${r} 0 1 0 ${f1(2 * r)} 0a${r} ${r} 0 1 0 ${f1(-2 * r)} 0Z`;
+          line(`M${f1(xi)} ${f1(yt + 2.6)}C${f1(xi + s * 5)} ${f1(yt + 12)} ${f1(xf + s * 5)} ${f1(ym - 8)} ${f1(xf)} ${f1(ym)}` +
+               `C${f1(xf - s * 5)} ${f1(ym + 8)} ${f1(xo - s * 5)} ${f1(yb - 12)} ${f1(xo)} ${f1(yb - 3.2)}`);
+          line(circ(xi, yt, 2.6));
+          line(circ(xo, yb, 3.2));
+          line(`M${f1(xf - 2.5)} ${f1(ym)}H${f1(xf + 2.5)}`, .7);
+          const xs = cx + s * (cw / 2 + 4);
+          if (Math.abs(xs - xf) >= 8) line(`M${f1(xs)} 0V${H}`, .35);
+        });
         break;
       }
       case 'rosette': {

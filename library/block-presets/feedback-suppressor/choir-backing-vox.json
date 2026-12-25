@@ -1,0 +1,35 @@
+{
+ "id": "choir-backing-vox",
+ "type": "feedback-suppressor",
+ "name": "Backing vocals, shared mic",
+ "desc": "Ring-out notches up to 15 dB from 150 Hz for a shared backing-vocal mic",
+ "inst": "voice",
+ "genres": [
+  "pop",
+  "rock",
+  "folk"
+ ],
+ "gain": "any",
+ "use": "utility",
+ "level_db": 0,
+ "tags": [],
+ "default": false,
+ "params": {
+  "sens": 40,
+  "depth": 15,
+  "width": 60,
+  "lift": 20,
+  "content": "Music",
+  "live_count": 0,
+  "lowest": 150,
+  "highest": 12000,
+  "floor": -70,
+  "shift": 0,
+  "polarity": false,
+  "bypass": false
+ },
+ "notes": "Live off in v1: Music Live failed the voice gate (README As coded); ring out, then only the Fixed notches act",
+ "factory": true,
+ "golem_fx_seed": "gfx-suppressor",
+ "golem_fx": true
+}

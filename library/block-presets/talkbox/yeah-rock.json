@@ -1,0 +1,58 @@
+{
+ "id": "yeah-rock",
+ "type": "talkbox",
+ "name": "Yeah",
+ "desc": "Talk box from 'ee' through 'eh' to 'ah' on the pedal: a bright, mouthy 'yeah' over a driven chord",
+ "inst": "guitar",
+ "genres": [
+  "rock"
+ ],
+ "subgenres": [
+  "hard-rock"
+ ],
+ "gain": "crunch",
+ "use": "lead",
+ "level_db": 0,
+ "tags": [
+  "bright"
+ ],
+ "default": false,
+ "params": {
+  "talk": 50,
+  "q": 130,
+  "tube": 100,
+  "drive": 50,
+  "path": "Yeah",
+  "source": "Pedal",
+  "mouth": "Man",
+  "formant": 0,
+  "points": 3,
+  "v1": "OO",
+  "v2": "AH",
+  "v3": "EE",
+  "v4": "EE",
+  "depth": 100,
+  "env_sens": 50,
+  "env_att": 10,
+  "env_rel": 150,
+  "rate": 1,
+  "sync": "Off",
+  "sens": 50,
+  "pick_shape": "Rise-Fall",
+  "glide": 200,
+  "length": 2,
+  "even": 75,
+  "auto_engage": false,
+  "engage_pos": 3,
+  "engage_wait": 300,
+  "mix": 100,
+  "bass_keep": 0,
+  "level": -1.0,
+  "bypass": false,
+  "hold": false
+ },
+ "notes": "The design's 'y' at each pick waits for gate (e) (consonants not offered in v1): start the pedal at the heel",
+ "factory": true,
+ "golem_fx_seed": "gfx-talkbox",
+ "golem_fx": true
+}

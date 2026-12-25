@@ -1,10 +1,10 @@
 {
  "_comment": "FX blocks = building bricks of GoleM chains. `plugin` = name for TrackFX_AddByName on the Reaper side (adjust to the install). `engine`: 'plugin' (FX in the chain) or 'midi' (Whammy DT driven over MIDI out, not a plugin). Params are normalized 0..1 on the Reaper side (we store an indicative default).",
- "catalog_version": 54,
+ "catalog_version": 55,
  "_gfx_units_v54_comment": "v54 (2026-12-21) — bitcrusher, surge-freqshift and stretch are played by gfx-crusher, gfx-freqshift and gfx-stretch, golem-fx only (like grit, v51). Their settings on a third-party 0-1 scale changed unit, so they changed id (`was`): bitcrusher quant/rate/nonlin -> bits/rate_hz/nonlin_pct; surge-freqshift shift/shift_r/time/fbk/mix -> shift_hz/shift_r_pct/time_ms/fbk_pct/mix_pct; stretch spread/fft -> spread_ct/fft_ms. bridge/option_renames.py converts a saved document faithfully with golem-fx's formulas (gfx-crusher, gfx-freqshift, gfx-stretch READMEs, section 3.4 or the MDA table); block presets are re-authored by intent and come from golem-fx. docs/golem-fx-migration.md section 4.",
  "_gfx_ranges_comment": "v53 (2026-12-21) — the bounds of 14 params follow the golem-fx pedal that plays the block (chorus rate/depth, delay mix/feedback, eq midfreq/lowcut, pitch shift, pitch-correct filter, reverb decay/size/mix, reverb-shimmer decay, tremolo rate, wah volume): they still carried the ranges of the plugins golem-fx replaced, and the compile clamped presets that are valid on the pedal. Widening moves no existing value: under golem-fx the value is written in the pedal's units (map pow over the pedal's range), and on an original plugin an in-range value stays where it was. delay.feedback stops at 100 (the pedal goes to 110: no runaway from the Designer). bitcrusher, surge-freqshift and stretch keep their 0..1 ranges: golem-fx does not play them on the rack (effects-golem-engine.json), their original plugins do.",
  "_ir_fx_comment": "v46 — `ir-fx` (2026-11-14, docs/library-tones.md §8): a stereo convolver that plays a whole impulse response (outboard IR packs: springs, echoes, reverb boxes). The compile never cuts its IR before a late echo (the Cab block's guard); bridge/playable.py routes (outboard, ir) and long (pedal, ir) packs to it.",
- "_golem_fx_only_comment": "v43/v44/v45 — blocks that ONLY golem-fx plays (met, emet, shem; golem-double, v44, 2026-11-13; glitch, v45, 2026-11-14; v47, 2026-11-15: swell, transient, mb-comp, ducker, widener, bass-di, tape, dist, fuzz, radio, vocoder, acoustic-sim, sustainer, polysynth): no original plugin exists. Their `quarantine` says so: bridge/rig.py lifts a quarantine wherever golem-fx plays the type (Golem Engine; REAPER with the plugin installed), so the drawer, the AI vocabulary and the compile see them there and nowhere else. Their params are the pedal's front panel; the expert groups come from golem-fx's descriptor (docs/golem-fx-sheet.md).",
+ "_golem_fx_only_comment": "v43/v44/v45 — blocks that ONLY golem-fx plays (met, emet, shem; golem-double, v44, 2026-11-13; glitch, v45, 2026-11-14; v47, 2026-11-15: swell, transient, mb-comp, ducker, widener, bass-di, tape, dist, fuzz, radio, vocoder, acoustic-sim, sustainer, polysynth; v55, 2026-12-25, golem-fx 0.8.5: dyn-eq, leveler, arpeggiator, bass-sim, seq-filter, talkbox, feedback-suppressor): no original plugin exists. Their `quarantine` says so: bridge/rig.py lifts a quarantine wherever golem-fx plays the type (Golem Engine; REAPER with the plugin installed), so the drawer, the AI vocabulary and the compile see them there and nowhere else. Their params are the pedal's front panel; the expert groups come from golem-fx's descriptor (docs/golem-fx-sheet.md).",
  "_index_fallback_comment": "v36 — per-param `index_fallback: false`: golem_rig.lua never falls back to the parameter's numeric rank when its name is not found on the plugin (the default fallback, which some blocks rely on). autowah's Wah does not exist on GxAutoWah (Linux): its rank 0 landed on the plugin's BYPASS port and 0.45 switched the effect off (measured 2026-11-12, preset bench on two engines).",
  "_renamed_comment": "v31 — per-param `renamed: {old label: new label}` on an enum whose LABELS changed while its values did not (delay-tape time: '1/4' played a sixteenth). bridge/option_renames.py rewrites old labels on load (presets, patches, block presets, Designer sandbox); an old label is never a new option (tests/test_option_renames.py), so the rewrite is pure and idempotent.",
  "_tunings_comment": "v28 — the Tuner block carries `params.tuning` = an id of library/catalog/tunings.json (a COPY of golem.fm's TUNING_PRESETS: same ids). The list offered follows the lane role (guitar = 6/7/8-string, bass = 4/5-string); empty = the role default (6-std / bass-4-std). The /live tuner shows one chip per string of that tuning.",
@@ -6957,6 +6957,553 @@
     }
    ],
    "note": "golem-fx transformer octave fuzz, simulated as a circuit with the guitar in front: the octave above blooms on held and high notes, the pick attack stays a fuzz. Octave and Guitar Vol are the EXP's natural targets. First after the input, before the amp. Very heavy on the processor (about 38 % of a core, mono): one per lane, and count it in the lane's budget.",
+   "quarantine": "golem-fx only: no original plugin plays this block. Offered where golem-fx plays it (Golem Engine, or REAPER with the plugin installed); elsewhere out of the drawer, the AI vocabulary and the compile."
+  },
+  {
+   "type": "dyn-eq",
+   "name": "Dynamic EQ",
+   "category": "eq",
+   "engine": "plugin",
+   "plugin": "VST3: GoleM FX Dynamic EQ (GoleM)",
+   "short": "DynEQ",
+   "color": "#3d9be9",
+   "roles": [
+    "guitar",
+    "bass",
+    "voice",
+    "keys"
+   ],
+   "params": [
+    {
+     "id": "amount",
+     "name": "Amount",
+     "min": 0,
+     "max": 200,
+     "default": 100,
+     "unit": "%",
+     "fmt": 0,
+     "exp": true
+    },
+    {
+     "id": "sens",
+     "name": "Sensitivity",
+     "min": -24,
+     "max": 24,
+     "default": 0,
+     "unit": "dB",
+     "fmt": 1,
+     "exp": true
+    },
+    {
+     "id": "time",
+     "name": "Time",
+     "min": 10,
+     "max": 400,
+     "default": 100,
+     "unit": "%",
+     "fmt": 0
+    },
+    {
+     "id": "level",
+     "name": "Level",
+     "min": -24,
+     "max": 12,
+     "default": 0,
+     "unit": "dB",
+     "fmt": 1,
+     "exp": true
+    }
+   ],
+   "note": "golem-fx dynamic eq: Zero-latency 4-band dynamic EQ: bells/shelves cut or boost only when their own region takes more than its share of the signal.",
+   "quarantine": "golem-fx only: no original plugin plays this block. Offered where golem-fx plays it (Golem Engine, or REAPER with the plugin installed); elsewhere out of the drawer, the AI vocabulary and the compile."
+  },
+  {
+   "type": "leveler",
+   "name": "Leveler",
+   "category": "dynamics",
+   "engine": "plugin",
+   "plugin": "VST3: GoleM FX Leveler (GoleM)",
+   "short": "Leveler",
+   "color": "#8a94a3",
+   "roles": [
+    "voice",
+    "guitar",
+    "bass",
+    "keys"
+   ],
+   "params": [
+    {
+     "id": "target",
+     "name": "Target",
+     "min": -40,
+     "max": -6,
+     "default": -18,
+     "unit": "LUFS",
+     "fmt": 1
+    },
+    {
+     "id": "time",
+     "name": "Ride Time",
+     "min": 100,
+     "max": 5000,
+     "default": 700,
+     "unit": "ms",
+     "fmt": 0
+    },
+    {
+     "id": "boost",
+     "name": "Max Boost",
+     "min": 0,
+     "max": 24,
+     "default": 6,
+     "unit": "dB",
+     "fmt": 1
+    },
+    {
+     "id": "cut",
+     "name": "Max Cut",
+     "min": 0,
+     "max": 24,
+     "default": 12,
+     "unit": "dB",
+     "fmt": 1
+    },
+    {
+     "id": "detect",
+     "name": "Detect",
+     "type": "enum",
+     "options": [
+      "Voice",
+      "Level"
+     ],
+     "default": "Voice"
+    },
+    {
+     "id": "freeze",
+     "name": "Freeze",
+     "type": "bool",
+     "default": false
+    }
+   ],
+   "note": "golem-fx leveler: Zero-latency gain rider: holds a voice (or instrument) at a target loudness as the singer moves on the mic, measuring only while they sing; not a compressor. Its presets never set Target: the loudness is the lane's own.",
+   "quarantine": "golem-fx only: no original plugin plays this block. Offered where golem-fx plays it (Golem Engine, or REAPER with the plugin installed); elsewhere out of the drawer, the AI vocabulary and the compile."
+  },
+  {
+   "type": "arpeggiator",
+   "name": "Arpeggiator",
+   "category": "pitch",
+   "engine": "plugin",
+   "plugin": "VST3: GoleM FX Arp (GoleM)",
+   "short": "Arp",
+   "color": "#b06cf0",
+   "roles": [
+    "guitar",
+    "bass",
+    "keys",
+    "voice"
+   ],
+   "params": [
+    {
+     "id": "figure",
+     "name": "Figure",
+     "type": "enum",
+     "options": [
+      "Up",
+      "Down",
+      "Up-Down",
+      "Seventh",
+      "Octaves",
+      "Octave Drop",
+      "Fifths",
+      "Power Climb",
+      "Trill",
+      "Pedal",
+      "Cascade",
+      "Gallop",
+      "Swoop",
+      "Custom"
+     ],
+     "default": "Up"
+    },
+    {
+     "id": "sync",
+     "name": "Sync",
+     "type": "enum",
+     "options": [
+      "Off",
+      "4/1",
+      "2/1",
+      "1/1",
+      "1/2",
+      "1/2•",
+      "1/2T",
+      "1/4",
+      "1/4•",
+      "1/4T",
+      "1/8",
+      "1/8•",
+      "1/8T",
+      "1/16",
+      "1/16•",
+      "1/16T",
+      "1/32"
+     ],
+     "default": "1/16"
+    },
+    {
+     "id": "mix",
+     "name": "Mix",
+     "min": 0,
+     "max": 100,
+     "default": 50,
+     "unit": "%",
+     "fmt": 0,
+     "exp": true
+    },
+    {
+     "id": "length",
+     "name": "Length",
+     "min": 5,
+     "max": 100,
+     "default": 75,
+     "unit": "%",
+     "fmt": 0,
+     "exp": true
+    },
+    {
+     "id": "glide",
+     "name": "Glide",
+     "min": 0,
+     "max": 500,
+     "default": 0,
+     "unit": "ms",
+     "fmt": 0,
+     "exp": true
+    },
+    {
+     "id": "swing",
+     "name": "Swing",
+     "min": 0,
+     "max": 75,
+     "default": 0,
+     "unit": "%",
+     "fmt": 0
+    }
+   ],
+   "note": "golem-fx arpeggiator: Arpeggiator from a guitar, bass, keys or voice: each note becomes a tempo-synced pattern of pitch steps, in the song key, restarted by the pick.",
+   "quarantine": "golem-fx only: no original plugin plays this block. Offered where golem-fx plays it (Golem Engine, or REAPER with the plugin installed); elsewhere out of the drawer, the AI vocabulary and the compile."
+  },
+  {
+   "type": "bass-sim",
+   "name": "Upright Bass",
+   "category": "filter",
+   "engine": "plugin",
+   "plugin": "VST3: GoleM FX Upright (GoleM)",
+   "short": "Upright",
+   "color": "#5ec8e0",
+   "roles": [
+    "bass"
+   ],
+   "params": [
+    {
+     "id": "model",
+     "name": "Model",
+     "type": "enum",
+     "options": [
+      "Upright",
+      "Gut Upright",
+      "Fretless",
+      "Fretless Flat",
+      "Acoustic Bass",
+      "Muted"
+     ],
+     "default": "Upright"
+    },
+    {
+     "id": "growl",
+     "name": "Growl",
+     "min": 0,
+     "max": 100,
+     "default": 50,
+     "unit": "%",
+     "fmt": 0,
+     "exp": true
+    },
+    {
+     "id": "decay",
+     "name": "Decay",
+     "min": 0,
+     "max": 100,
+     "default": 50,
+     "unit": "%",
+     "fmt": 0,
+     "exp": true
+    },
+    {
+     "id": "body",
+     "name": "Body",
+     "min": 0,
+     "max": 100,
+     "default": 50,
+     "unit": "%",
+     "fmt": 0,
+     "exp": true
+    },
+    {
+     "id": "attack",
+     "name": "Attack",
+     "min": 0,
+     "max": 100,
+     "default": 50,
+     "unit": "%",
+     "fmt": 0,
+     "exp": true
+    },
+    {
+     "id": "mix",
+     "name": "Mix",
+     "min": 0,
+     "max": 100,
+     "default": 100,
+     "unit": "%",
+     "fmt": 0,
+     "exp": true
+    }
+   ],
+   "note": "golem-fx upright bass: Turns a fretted electric bass DI into an upright (steel or gut slap), a fretless with its mwah, an acoustic bass guitar or a foam-muted bass.",
+   "quarantine": "golem-fx only: no original plugin plays this block. Offered where golem-fx plays it (Golem Engine, or REAPER with the plugin installed); elsewhere out of the drawer, the AI vocabulary and the compile."
+  },
+  {
+   "type": "seq-filter",
+   "name": "Seq Filter",
+   "category": "filter",
+   "engine": "plugin",
+   "plugin": "VST3: GoleM FX Seq Filter (GoleM)",
+   "short": "SeqFilt",
+   "color": "#5ec8e0",
+   "roles": [
+    "guitar",
+    "bass",
+    "keys",
+    "drums",
+    "voice"
+   ],
+   "params": [
+    {
+     "id": "cutoff",
+     "name": "Cutoff",
+     "min": 20,
+     "max": 18000,
+     "default": 400,
+     "unit": "Hz",
+     "fmt": 0,
+     "exp": true
+    },
+    {
+     "id": "reso",
+     "name": "Resonance",
+     "min": 0,
+     "max": 100,
+     "default": 50,
+     "unit": "%",
+     "fmt": 0,
+     "exp": true
+    },
+    {
+     "id": "depth",
+     "name": "Depth",
+     "min": 0,
+     "max": 100,
+     "default": 100,
+     "unit": "%",
+     "fmt": 0,
+     "exp": true
+    },
+    {
+     "id": "mix",
+     "name": "Mix",
+     "min": 0,
+     "max": 100,
+     "default": 100,
+     "unit": "%",
+     "fmt": 0,
+     "exp": true
+    },
+    {
+     "id": "source",
+     "name": "Source",
+     "type": "enum",
+     "options": [
+      "Sequence",
+      "LFO",
+      "Random",
+      "Off"
+     ],
+     "default": "Sequence"
+    },
+    {
+     "id": "type",
+     "name": "Type",
+     "type": "enum",
+     "options": [
+      "Low-pass",
+      "Band-pass",
+      "High-pass",
+      "Notch",
+      "Peak"
+     ],
+     "default": "Low-pass"
+    }
+   ],
+   "note": "golem-fx seq filter: Resonant synth filter moved by a 16-step sequence (accents, slides), a synced LFO or sample & hold; envelope blend, musical self-oscillation.",
+   "quarantine": "golem-fx only: no original plugin plays this block. Offered where golem-fx plays it (Golem Engine, or REAPER with the plugin installed); elsewhere out of the drawer, the AI vocabulary and the compile."
+  },
+  {
+   "type": "talkbox",
+   "name": "Talkbox",
+   "category": "filter",
+   "engine": "plugin",
+   "plugin": "VST3: GoleM FX Talkbox (GoleM)",
+   "short": "Talkbox",
+   "color": "#5ec8e0",
+   "roles": [
+    "guitar",
+    "bass",
+    "keys"
+   ],
+   "params": [
+    {
+     "id": "talk",
+     "name": "Talk",
+     "min": 0,
+     "max": 100,
+     "default": 50,
+     "unit": "%",
+     "fmt": 0,
+     "exp": true
+    },
+    {
+     "id": "q",
+     "name": "Throat",
+     "min": 25,
+     "max": 400,
+     "default": 100,
+     "unit": "%",
+     "fmt": 0,
+     "exp": true
+    },
+    {
+     "id": "tube",
+     "name": "Tube",
+     "min": 0,
+     "max": 100,
+     "default": 100,
+     "unit": "%",
+     "fmt": 0,
+     "exp": true
+    },
+    {
+     "id": "drive",
+     "name": "Drive",
+     "min": 0,
+     "max": 100,
+     "default": 0,
+     "unit": "%",
+     "fmt": 0,
+     "exp": true
+    },
+    {
+     "id": "path",
+     "name": "Path",
+     "type": "enum",
+     "options": [
+      "Wow",
+      "Yeah",
+      "Ooh-Aah-Ee",
+      "Mwah",
+      "Oy",
+      "Why",
+      "Ee-Oh",
+      "Custom"
+     ],
+     "default": "Wow"
+    },
+    {
+     "id": "source",
+     "name": "Source",
+     "type": "enum",
+     "options": [
+      "Pedal",
+      "Envelope",
+      "LFO",
+      "Pick"
+     ],
+     "default": "Pedal"
+    }
+   ],
+   "note": "golem-fx talkbox: Talk box with no tube in the mouth: the EXP pedal walks vowel paths (wow, yeah, ooh-aah-ee); envelope, LFO or per-pick shapes talk with no pedal. Put the EXP pedal on Talk.",
+   "quarantine": "golem-fx only: no original plugin plays this block. Offered where golem-fx plays it (Golem Engine, or REAPER with the plugin installed); elsewhere out of the drawer, the AI vocabulary and the compile."
+  },
+  {
+   "type": "feedback-suppressor",
+   "name": "Anti-Feedback",
+   "category": "eq",
+   "engine": "plugin",
+   "plugin": "VST3: GoleM FX Anti-Feedback (GoleM)",
+   "short": "AntiFb",
+   "color": "#3d9be9",
+   "roles": [
+    "voice"
+   ],
+   "params": [
+    {
+     "id": "sens",
+     "name": "Sensitivity",
+     "min": 0,
+     "max": 100,
+     "default": 50,
+     "unit": "%",
+     "fmt": 0
+    },
+    {
+     "id": "depth",
+     "name": "Max Cut",
+     "min": 3,
+     "max": 30,
+     "default": 18,
+     "unit": "dB",
+     "fmt": 1
+    },
+    {
+     "id": "width",
+     "name": "Width",
+     "min": 10,
+     "max": 240,
+     "default": 60,
+     "unit": "¢",
+     "fmt": 0
+    },
+    {
+     "id": "lift",
+     "name": "Lift After",
+     "min": 0,
+     "max": 600,
+     "default": 60,
+     "unit": "s",
+     "fmt": 0
+    },
+    {
+     "id": "content",
+     "name": "Content",
+     "type": "enum",
+     "options": [
+      "Music",
+      "Speech"
+     ],
+     "default": "Music"
+    }
+   ],
+   "note": "golem-fx anti-feedback: Feedback (larsen) suppressor for a mic lane into a PA: a ring-out bank of six narrow zero-latency notches; Live notches only in Speech in v1. Ring-out (learn) is a button still to build on the rack: it is not a stored setting.",
    "quarantine": "golem-fx only: no original plugin plays this block. Offered where golem-fx plays it (Golem Engine, or REAPER with the plugin installed); elsewhere out of the drawer, the AI vocabulary and the compile."
   }
  ],

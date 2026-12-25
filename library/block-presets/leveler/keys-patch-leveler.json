@@ -1,0 +1,45 @@
+{
+ "id": "keys-patch-leveler",
+ "type": "leveler",
+ "name": "Keys patch leveler",
+ "desc": "Brings keyboard patches of different loudness to one level over a couple of seconds",
+ "inst": "keys",
+ "genres": [
+  "pop",
+  "rock",
+  "electronic"
+ ],
+ "subgenres": [
+  "synth-pop",
+  "pop-rock",
+  "electropop"
+ ],
+ "gain": "any",
+ "use": "utility",
+ "level_db": 0,
+ "tags": [],
+ "default": true,
+ "params": {
+  "time": 2500,
+  "boost": 9,
+  "cut": 9,
+  "detect": "Level",
+  "freeze": false,
+  "amount": 80,
+  "cut_rate": 200,
+  "catch": 60,
+  "pause": "Hold",
+  "integ": 1500,
+  "window": 30,
+  "floor": -60,
+  "voicing": 50,
+  "hpf": 40,
+  "music": 0,
+  "above": 3,
+  "bypass": false
+ },
+ "notes": "Slow enough to keep a pad swell and a stab's accent; patch changes level out in 2 - 5 s",
+ "factory": true,
+ "golem_fx_seed": "gfx-leveler",
+ "golem_fx": true
+}

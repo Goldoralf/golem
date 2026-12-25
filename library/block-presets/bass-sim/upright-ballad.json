@@ -1,0 +1,50 @@
+{
+ "id": "upright-ballad",
+ "type": "bass-sim",
+ "name": "Ballad upright",
+ "desc": "Upright with longer notes and more body, soft attack, gently compressed for slow tempos",
+ "inst": "bass",
+ "genres": [
+  "jazz"
+ ],
+ "subgenres": [
+  "cool-jazz",
+  "vocal-jazz"
+ ],
+ "gain": "clean",
+ "use": "rhythm",
+ "level_db": 0,
+ "tags": [
+  "warm",
+  "subtle"
+ ],
+ "default": false,
+ "params": {
+  "model": "Upright",
+  "growl": 30,
+  "decay": 35,
+  "body": 62,
+  "attack": 40,
+  "mix": 100,
+  "pickup": "Single Coil",
+  "pickup_pos": "Neck",
+  "low_note": 41.2,
+  "sens": 50,
+  "legato": 50,
+  "floor": -70,
+  "growl_pitch": 50,
+  "growl_speed": 50,
+  "top": 50,
+  "size": 100,
+  "piezo": 0,
+  "slap": 0,
+  "low_cut": 20,
+  "comp": 20,
+  "width": 40,
+  "level": 0,
+  "bypass": false
+ },
+ "factory": true,
+ "golem_fx_seed": "gfx-upright",
+ "golem_fx": true
+}

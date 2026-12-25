@@ -151,13 +151,18 @@ the buffer (Volt at 128: 194 / 198 samples): converters and the driver's USB saf
   every start; it does not block golem.
 - **Windows firewall.** REAPER opens its OSC port on all interfaces; the installer blocks inbound
   traffic to `reaper.exe` so nobody on the network can drive REAPER ([`network.md`](network.md) §4).
-- **ffmpeg is not installed on Windows or macOS** (audit 2026-12-25). It is not only preview encoding: take uploads
-  (FLAC), the cut of long takes, auditions and demo renders, groove and kit previews, DI clips, re-amp, the listen
-  mix, stem separation and the Golem Engine's takes and backing decode all need it. Without it each of these stops
-  with "ffmpeg is not installed" (a take stays `refused` / `no_ffmpeg` and is retried), and the heartbeat says
+- **ffmpeg on Windows and macOS — FIXED 2026-12-25.** Until then nothing installed it, and it is not only preview
+  encoding: take uploads (FLAC), the cut of long takes, auditions and demo renders, groove and kit previews, DI clips,
+  re-amp, the listen mix, stem separation and the Golem Engine's takes and backing decode all need it. The installer
+  now places a pinned copy in `native/ffmpeg/bin/` (`provision/golem_ffmpeg.py`, step "ffmpeg" of `desktop.py setup`;
+  pins.json `ffmpeg`; release `ffmpeg-9.1` of golem-binaries): Windows x86_64 = the BtbN LGPL *shared* build
+  (ffmpeg.exe, ffprobe.exe and their DLLs, ffplay removed); macOS = the martin-riedl.de static *release* builds (GPL),
+  one binary per processor, chosen by `platform.machine()`. Both were checked for libmp3lame, opus and flac; the
+  release also carries the signed source `ffmpeg-9.1.tar.xz` and `SOURCES.md`. A golem installed before gets it at the
+  restart after an update from About (`_pending_ffmpeg`). If the download fails it is not fatal: each feature
+  stops with "ffmpeg is not installed" (a take stays `no_ffmpeg` and is retried), and the heartbeat says
   `caps.ffmpeg: false` and drops the jobs that need it. golem looks in `GOLEM_FFMPEG_DIR`, `native/ffmpeg/bin/`, the
-  PATH, then the usual install folders (`config.ffmpeg()`). **Decision pending:** ship a pinned static build from the
-  installers.
+  PATH, then the usual install folders (`config.ffmpeg()`).
 - **Windows not done:** golem update from the installer. The uninstaller is coded for Windows but not yet run on the
   Windows VM ([`uninstall.md`](uninstall.md)).
 - **Windows / macOS DIN ports** (2026-12-25): with no port chosen in Soundcard ▸ MIDI IN / OUT, golem uses the active
@@ -601,8 +606,8 @@ jack cable; a MIDI foot controller on the interface's DIN port if it has one; a 
     - **Unplug the card during play**, replug: *expect* the recovery to wait for the card instead of "check the cable".
     - `codesign -dv` and `xattr -l` on `/Library/Audio/Plug-Ins/VST3/NeuralAmpModeler.vst3`; the LV2 plugins (avldrums,
       sfizz, vitalium) in REAPER's plugin list; REAPER's errors in `/tmp/golem-reaper.log`.
-    - **ffmpeg:** without it, a take shows `no_ffmpeg` and previews say "ffmpeg is not installed"; with Homebrew's
-      ffmpeg in `/opt/homebrew/bin`, both work.
+    - **ffmpeg:** `native/ffmpeg/bin/ffmpeg -version` runs natively (`file` says arm64 on Apple silicon) and Gatekeeper
+      does not block it; a take uploads, a preview renders. Without it, a take shows `no_ffmpeg`.
     - **An in-app update** (Settings ▸ About): `ls -l install-macos.command` keeps its `x`.
 
 When a step passes, turn its ⚠ in §3 into ✅ with the date; when it fails, the fix and its test go in the same commit

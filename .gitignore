@@ -331,3 +331,6 @@ library/anim-packs/
 
 # les SFZ de pads que le moteur écrit au rappel d un preset (chemins absolus de la machine) : état local
 reaper/FXChains/*.pads.sfz
+
+# ffmpeg posé par provision/golem_ffmpeg.py (Windows, macOS) — un binaire tiers, jamais commité
+native/ffmpeg/

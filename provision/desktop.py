@@ -543,6 +543,19 @@ def setup():
             golem_fx.install()
         except Exception as exc:
             print(f"⚠ golem-fx not installed ({exc}) — most effect blocks are unavailable.")
+    # ffmpeg (2026-12-25, audit d'install) : rien ne le posait sous Windows ni macOS — sans lui, ni montée de prise vers
+    # golem.fm, ni démo, ni rendu, ni séparation. Copie épinglée (pins.json `ffmpeg`) dans <ROOT>/native/ffmpeg/bin, que
+    # bridge/config.py cherche en premier. Non fatal : la prise attend sur le rack (« no_ffmpeg »).
+    if sys.platform in ("win32", "darwin"):
+        step("ffmpeg (audio encoding)")
+        try:
+            from provision import golem_ffmpeg
+            if golem_ffmpeg.needed():
+                golem_ffmpeg.install()
+            else:
+                print(f"✓ ffmpeg {golem_ffmpeg.VERSION} already there")
+        except Exception as exc:
+            print(f"⚠ ffmpeg not installed ({exc}) — takes stay on golem until it is; previews and renders are off.")
     # le NAM bâti par golem (2026-12-10) : setup est aussi le chemin de mise à jour d'un clone — même rattrapage
     # que la relance après une mise à jour (_pending_nam), AVANT le passage au scanner (une DLL neuve se re-scanne)
     if sys.platform == "win32":
@@ -1656,6 +1669,7 @@ def restart(shell="device"):
     # code d'appairage), pas desktop
     _pending_pip()
     _pending_golem_fx()
+    _pending_ffmpeg()
     _pending_golem_engine()
     # l'invite Windows attend quelqu'un DEVANT le PC : pas sur un `golem server` (l'écran est une tablette) — le
     # prochain setup ou la prochaine mise à jour depuis la fenêtre la proposera
@@ -1681,6 +1695,20 @@ def _pending_pip():
     else:
         print("golem: pip after the update failed — " + ((r.stderr or "").strip().splitlines() or ["?"])[-1],
               file=sys.stderr)
+
+
+def _pending_ffmpeg():
+    """LE RATTRAPAGE DE ffmpeg (2026-12-25) : un golem Windows/macOS installé avant que l'installation ne le pose le
+    reçoit à la relance après une mise à jour depuis About. Ici le bridge est arrêté ; jamais fatal ; 60 s au plus par
+    lecture réseau. GOLEM_FFMPEG_CATCH_UP=0 le coupe."""
+    if os.environ.get("GOLEM_FFMPEG_CATCH_UP", "1") == "0":
+        return
+    try:
+        from provision import golem_ffmpeg
+        if golem_ffmpeg.needed():
+            golem_ffmpeg.install(timeout=60)
+    except Exception as exc:
+        print(f"golem: ffmpeg not installed ({exc}) — takes stay on golem until it is.", file=sys.stderr)
 
 
 def _pending_golem_fx():

@@ -449,18 +449,24 @@
       "id": "ffmpeg",
       "name": "FFmpeg",
       "by": "FFmpeg team",
-      "what": "renders & encodes the preset sound guides (opus)",
+      "what": "encodes takes for golem.fm, the preset sound guides and the stems (installed with golem on Windows and macOS)",
       "license": "LGPL-2.1 / GPL-2.0",
       "url": "https://ffmpeg.org",
       "kind": "system",
       "check_mac": {
         "which": [
           "ffmpeg"
+        ],
+        "glob": [
+          "$ROOT/native/ffmpeg/bin/ffmpeg"
         ]
       },
       "check_win": {
         "which": [
           "ffmpeg"
+        ],
+        "glob": [
+          "$ROOT/native/ffmpeg/bin/ffmpeg.exe"
         ]
       },
       "check": {

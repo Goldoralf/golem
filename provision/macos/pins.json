@@ -40,6 +40,18 @@
   "url": "https://github.com/Goldoralf/golem-binaries/releases/download/golem-fx-0.8.4/golem-fx-macos-universal.tar.gz",
   "sha256": "a29f2dec8e76392bc4d8183a1413aab2136e7955fac25d247d26568e6944cd43"
  },
+ "ffmpeg": {
+  "_comment": "ffmpeg 9.1 (2026-12-25, audit d'install) : ffmpeg et ffprobe statiques (GPL), UN binaire par processeur, release ffmpeg-9.1 de Goldoralf/golem-binaries — sources : BtbN/FFmpeg-Builds « Latest Auto-Build (2026-12-24 14:01) », ffmpeg-n9.1-latest-win64-lgpl-shared-9.1.zip (empreinte amont vérifiée), et ffmpeg.martin-riedl.de builds macOS « release » 9.1 arm64 1795207104 / amd64 1795212433 (empreintes amont vérifiées) ; source ffmpeg-9.1.tar.xz signée par la clé de release FFmpeg, dans la même release. Posé par provision/golem_ffmpeg.py (provision/desktop.py setup) dans <ROOT>/native/ffmpeg/bin selon platform.machine() ; non fatal.",
+  "version": "9.1",
+  "arm64": {
+   "url": "https://github.com/Goldoralf/golem-binaries/releases/download/ffmpeg-9.1/ffmpeg-9.1-macos-arm64.tar.gz",
+   "sha256": "11c58c5e8adf52fa497bab9ee2b96b9c411b9fe8657988584391a4cc4fd21bdb"
+  },
+  "x86_64": {
+   "url": "https://github.com/Goldoralf/golem-binaries/releases/download/ffmpeg-9.1/ffmpeg-9.1-macos-x86_64.tar.gz",
+   "sha256": "8487161e1156756e144030f23f246b4e38775e310954f7614a4c77d132bc4b16"
+  }
+ },
  "manual": [
   {
    "name": "Surge XT",

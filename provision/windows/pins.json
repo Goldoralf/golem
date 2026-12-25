@@ -62,5 +62,13 @@
   "version": "9.9-g13",
   "url": "https://github.com/Goldoralf/golem-binaries/releases/download/golem-engine-9.9-g13/golem-engine-windows-x86_64.tar.gz",
   "sha256": "a26dbbfee2d4d2f6d04b7b5a0a2e38d8f169b448d4e87c018ecf47339b0f7295"
+ },
+ "ffmpeg": {
+  "_comment": "ffmpeg 9.1 (2026-12-25, audit d'install) : ffmpeg.exe, ffprobe.exe et leurs DLL (build LGPL « shared », ffplay retiré), release ffmpeg-9.1 de Goldoralf/golem-binaries — sources : BtbN/FFmpeg-Builds « Latest Auto-Build (2026-12-24 14:01) », ffmpeg-n9.1-latest-win64-lgpl-shared-9.1.zip (empreinte amont vérifiée), et ffmpeg.martin-riedl.de builds macOS « release » 9.1 arm64 1795207104 / amd64 1795212433 (empreintes amont vérifiées) ; source ffmpeg-9.1.tar.xz signée par la clé de release FFmpeg, dans la même release. Posé par provision/golem_ffmpeg.py (provision/desktop.py setup) dans <ROOT>\\native\\ffmpeg\\bin, que bridge/config.py cherche en premier ; non fatal : sans lui, les prises attendent sur le rack.",
+  "version": "9.1",
+  "x86_64": {
+   "url": "https://github.com/Goldoralf/golem-binaries/releases/download/ffmpeg-9.1/ffmpeg-9.1-windows-x86_64.zip",
+   "sha256": "addf61bb0d89d4a4ebef3be3b082653ae773eae322b36b5679ede4356eee466b"
+  }
  }
 }

@@ -859,6 +859,8 @@ export function DesignerPage({ rig, sub }) {
       // une WAH s'ajoute -> la pédale EXP « bloc » du FCB1010 pilote son potard Wah d'office
       // (si elle est libre) : une wah sans pédale n'a pas de sens
       if ((type === 'wah' || type === 'wah-color') && !n.exp2) n.exp2 = { block: b.id, param: 'wah', min: 0, max: 1 };
+      // la TALKBOX golem-fx aussi (README « As coded », 0.8.5) : la pédale déplace la bouche (Talk)
+      if (type === 'talkbox' && !n.exp2) n.exp2 = { block: b.id, param: 'talk', min: 0, max: 100 };
       if (type === 'whammy-dt' && z === 'pre') {
         arr.unshift(b);                                  // la Whammy est AVANT l'entrée -> ancrée en tête
         nsel = { lane: ref.lane, z, bi: ref.bi, i: 0 };

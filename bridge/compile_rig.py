@@ -325,10 +325,14 @@ def song_key_of(preset):
 
 def _expand_pitch_harmony(blocks, sk):
     for b in blocks or []:
-        if b.get("type") != "pitch":
+        if b.get("type") not in ("pitch", "arpeggiator"):
             continue
         pm = b.setdefault("params", {})
         follow = pm.pop("song_key", True)
+        # L'ARPÉGIATEUR (golem-fx 0.8.5) n'a pas le potard virtuel song_key : il suit la tonalité du morceau quand
+        # son harmonie est « Scale » (ses pas sont alors des degrés de la gamme) ; en Off, ses intervalles sont fixes
+        if b["type"] == "arpeggiator" and pm.get("harmony") != "Scale":
+            continue
         if not (follow and sk):
             continue
         pc, minor = sk

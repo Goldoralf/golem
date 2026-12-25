@@ -1268,7 +1268,34 @@ def _exp_blk_assign(preset):
             if str(b.get("type", "")).startswith("wah") or b.get("type") == "autowah":
                 a = {"block": b.get("id"), "param": "wah", "min": 0, "max": 1}
                 break
+            # la talkbox golem-fx (0.8.5, README « As coded ») : sa bouche suit la pédale, comme une wah
+            if b.get("type") == "talkbox":
+                a = {"block": b.get("id"), "param": "talk", "min": 0, "max": 100}
+                break
     return a
+
+
+def _exp_pdef(btype, param):
+    """La définition du potard que vise une pédale : le catalogue, sinon la feuille golem FX (un réglage expert)."""
+    d = ((_fxdefs() or {}).get(btype) or {})
+    pdef = next((p for p in d.get("params", []) if p.get("id") == param), None)
+    if pdef is None:
+        try:
+            from . import golem_fx
+            pdef = next((p for p in golem_fx.merged(btype, d.get("params"))[0] if p.get("id") == param), None)
+        except Exception:
+            pdef = None
+    return pdef or {}
+
+
+def _exp_value(lo, hi, v, pdef):
+    """La valeur du potard pour une pédale à v (0-127) sur [lo, hi]. UNE PLAGE EN Hz EST LOGARITHMIQUE (2026-12-25,
+    demandé par golem-fx pour la coupure de Seq Filter) : la même course du pied couvre la même distance en octaves,
+    au lieu de passer les graves dans le premier centimètre. Le reste reste linéaire."""
+    t = max(0.0, min(1.0, v / 127.0))
+    if pdef.get("unit") == "Hz" and lo > 0 and hi > 0 and lo != hi:
+        return lo * (hi / lo) ** t
+    return lo + t * (hi - lo)
 
 
 def _set_exp_blk_from(preset):
@@ -1310,9 +1337,8 @@ def _apply_exp(a, v):
     if not (blk and pm):
         return False
     amin, amax = float(a.get("min", 0)), float(a.get("max", 1))
-    raw = amin + (v / 127.0) * (amax - amin)              # unités du potard (déf. effects.json)
-    d = ((_fxdefs() or {}).get(blk.get("type")) or {})
-    pdef = next((p for p in d.get("params", []) if p.get("id") == a.get("param")), {})
+    pdef = _exp_pdef(blk.get("type"), a.get("param"))
+    raw = _exp_value(amin, amax, v, pdef)                  # unités du potard (déf. effects.json)
     scale = (pdef.get("map") or {}).get("scale")
     if scale:
         raw = raw * scale                                  # ex. % -> port 0..1 (boost)
@@ -1365,9 +1391,9 @@ def _exp_bake(work):
         if phys == blk and not state.exp_known.get(phys):
             continue
         lo, hi = float(a.get("min", 0)), float(a.get("max", 1))
-        raw = round(lo + (getattr(state, phys) / 127.0) * (hi - lo), 4)
         for b in _iter_ui_blocks(work):
             if b.get("id") == a["block"]:
+                raw = round(_exp_value(lo, hi, getattr(state, phys), _exp_pdef(b.get("type"), a["param"])), 4)
                 b.setdefault("params", {})[a["param"]] = raw
         # une scène qui fixerait ce potard ne doit pas reprendre la main sur la pédale
         for sc in work.get("scenes") or []:

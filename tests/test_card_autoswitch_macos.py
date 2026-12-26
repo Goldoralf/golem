@@ -175,6 +175,6 @@ def test_les_prises_de_la_carte_active_ne_sont_pas_des_controleurs_usb(monkeypat
     monkeypatch.setattr(cards, "mac_opened_input", lambda: "Volt 276")
     monkeypatch.setattr(desktop_audio, "_CA_CACHE", {"at": time.monotonic(), "val": {"details": {
         "Volt 276": {"transport": "usb", "inputs": 2, "outputs": 2}}}})
-    monkeypatch.setattr(desktop_midi, "_CARD_PORTS", {"key": None, "val": set(), "iface": set(), "busy": None})
+    monkeypatch.setattr(desktop_midi, "_CARD_PORTS", {"seen": {}, "last": {}, "iface": set(), "busy": None})
     assert [d["name"] for d in desktop_midi.usb_devices()] == ["MPK Mini Mk II"]
     assert sys.platform == "darwin"

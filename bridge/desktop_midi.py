@@ -279,7 +279,11 @@ def usb_ids(names=None):
 # ⚠ Get-PnpDeviceProperty -InstanceId <liste> rend des résultats INCOMPLETS au hasard (mesuré : un parent vide sur deux,
 # jamais les mêmes) ; appareil par appareil il est fiable mais coûte ~1 s chacun. GetDeviceProperties par CIM, une
 # entité à la fois, est stable (3 × le même inventaire) en ~3 s : c'est lui. Jamais sur la boucle asyncio (card_ports).
-_CARD_PORTS = {"key": None, "val": set(), "iface": set(), "busy": None}
+# UNE RÉPONSE PAR PILOTE (2026-12-26) : le cache n'en gardait qu'une, et sa clé portait la liste de l'appelant. usb_devices
+# passe les appareils, card_default tous les ports (« Microsoft GS Wavetable Synth » compris), parfois pour un autre
+# pilote : chacun effaçait la réponse de l'autre, et CHAQUE lecture des prises relançait l'inventaire (mesuré : 2,2 s par
+# appel, sans fin). `seen` = {(pilote, appareils présents): ports de la carte} ; `last` = la dernière réponse par pilote.
+_CARD_PORTS = {"seen": {}, "last": {}, "iface": set(), "busy": None}
 
 _CARD_PS = r"""
 $dll = $env:GOLEM_ASIO_DLL
@@ -358,7 +362,11 @@ def _card_inventory(driver):
 def _refresh_card_ports(key, driver):
     try:
         inv = _card_inventory(driver)
-        _CARD_PORTS.update(key=key, val=card_ports_from(inv), iface=interface_ports_from(inv))
+        val = card_ports_from(inv)
+        # les réponses d'une AUTRE liste d'appareils sont périmées : un branchement se relit toujours
+        _CARD_PORTS["seen"] = {**{k: v for k, v in _CARD_PORTS["seen"].items() if k[1] == key[1]}, key: val}
+        _CARD_PORTS["last"] = {**_CARD_PORTS["last"], driver: val}
+        _CARD_PORTS["iface"] = interface_ports_from(inv)
     except Exception as e:                  # rien de mémorisé : le prochain appel réessaie
         log.warning("prises MIDI de la carte son non identifiées : %s", e)
     finally:
@@ -424,9 +432,12 @@ def card_ports(names, driver=None):
             return set()
     if not driver:
         return set()
-    key = (driver, tuple(sorted(clean(n).casefold() for n in names)))
-    if _CARD_PORTS["key"] == key:
-        return _CARD_PORTS["val"]
+    present = tuple(sorted({clean(n).casefold() for n in names if not _NOT_A_DEVICE.search(n)}))
+    if not present:                         # que des ports logiciels : aucun n'est à la carte
+        return set()
+    key = (driver, present)
+    if key in _CARD_PORTS["seen"]:
+        return _CARD_PORTS["seen"][key]
     try:
         import asyncio
         asyncio.get_running_loop()
@@ -434,16 +445,21 @@ def card_ports(names, driver=None):
     except RuntimeError:
         on_loop = False
     import threading
-    busy = _CARD_PORTS.get("busy")
-    if busy is None or not busy.is_alive():
-        busy = threading.Thread(target=_refresh_card_ports, args=(key, driver), daemon=True, name="golem-card-ports")
-        _CARD_PORTS["busy"] = busy
-        busy.start()
-    if not on_loop:
+    while True:
+        busy = _CARD_PORTS.get("busy")
+        mine = busy is None or not busy.is_alive()
+        if mine:
+            busy = threading.Thread(target=_refresh_card_ports, args=(key, driver), daemon=True, name="golem-card-ports")
+            _CARD_PORTS["busy"] = busy
+            busy.start()
+        if on_loop:
+            break
         busy.join(timeout=65)
-        if _CARD_PORTS["key"] == key:
-            return _CARD_PORTS["val"]
-    return _CARD_PORTS["val"] if _CARD_PORTS["key"] and _CARD_PORTS["key"][0] == driver else set()
+        if key in _CARD_PORTS["seen"]:
+            return _CARD_PORTS["seen"][key]
+        if mine or busy.is_alive():         # notre inventaire a échoué, ou il traîne ; sinon c'était celui d'un autre pilote
+            break
+    return _CARD_PORTS["last"].get(driver, set())
 
 
 def usb_devices():

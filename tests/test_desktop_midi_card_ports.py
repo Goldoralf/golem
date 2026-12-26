@@ -52,7 +52,7 @@ def test_sur_la_boucle_asyncio_card_ports_ne_bloque_jamais(monkeypatch):
     from bridge import desktop_audio
     monkeypatch.setattr(M.sys, "platform", "win32")
     monkeypatch.setattr(desktop_audio, "settings", lambda: {"driver": "AudioBox ASIO Driver"})
-    monkeypatch.setattr(M, "_CARD_PORTS", {"key": None, "val": set(), "busy": None})
+    monkeypatch.setattr(M, "_CARD_PORTS", {"seen": {}, "last": {}, "iface": set(), "busy": None})
     release = threading.Event()
 
     def slow(driver):
@@ -69,6 +69,50 @@ def test_sur_la_boucle_asyncio_card_ports_ne_bloque_jamais(monkeypatch):
     release.set()
     M._CARD_PORTS["busy"].join(5)
     assert M.card_ports(["AudioBox iTwo MIDI In"]) == {"audiobox itwo midi in", "audiobox itwo midi out"}
+
+
+def _count(monkeypatch, inv=INV):
+    from bridge import desktop_audio
+    monkeypatch.setattr(M.sys, "platform", "win32")
+    monkeypatch.setattr(desktop_audio, "settings", lambda: {"driver": "AudioBox ASIO Driver"})
+    monkeypatch.setattr(M, "_CARD_PORTS", {"seen": {}, "last": {}, "iface": set(), "busy": None})
+    asked = []
+
+    def inventory(driver):
+        asked.append(driver)
+        if inv is None:
+            raise OSError("PowerShell muet")
+        return inv
+    monkeypatch.setattr(M, "_card_inventory", inventory)
+    return asked
+
+
+def test_deux_appelants_ne_s_effacent_pas_le_cache(monkeypatch):
+    """2026-12-26 : usb_devices et card_default donnent deux listes (doublons, synthé de Windows) et parfois deux
+    pilotes ; le cache à une réponse relançait l'inventaire (~2 s) à CHAQUE lecture."""
+    asked = _count(monkeypatch)
+    itwo = {"audiobox itwo midi in", "audiobox itwo midi out"}
+    for _ in range(3):
+        assert M.card_ports(["AudioBox iTwo MIDI In", "AudioBox iTwo MIDI Out"]) == itwo
+        assert M.card_ports(["AudioBox iTwo MIDI In", "Microsoft GS Wavetable Synth", "AudioBox iTwo MIDI Out",
+                             "AudioBox iTwo MIDI In"]) == itwo
+    assert asked == ["AudioBox ASIO Driver"]
+    for _ in range(3):
+        M.card_ports(["AudioBox iTwo MIDI In", "AudioBox iTwo MIDI Out"], "Universal Audio Volt")
+        M.card_ports(["AudioBox iTwo MIDI In", "AudioBox iTwo MIDI Out"])
+    assert asked == ["AudioBox ASIO Driver", "Universal Audio Volt"], "une réponse par pilote"
+
+
+def test_un_branchement_se_relit_et_un_echec_se_reessaie(monkeypatch):
+    asked = _count(monkeypatch)
+    M.card_ports(["AudioBox iTwo MIDI In"])
+    M.card_ports(["AudioBox iTwo MIDI In", "MPK Mini Mk II"])
+    M.card_ports(["AudioBox iTwo MIDI In"])
+    assert len(asked) == 3, "la liste des appareils a changé : relu à chaque fois"
+    assert M.card_ports(["Microsoft GS Wavetable Synth"]) == set() and len(asked) == 3
+    asked = _count(monkeypatch, None)
+    assert M.card_ports(["AudioBox iTwo MIDI In"]) == set() and M.card_ports(["AudioBox iTwo MIDI In"]) == set()
+    assert len(asked) == 2, "un échec n'est pas retenu, et ne boucle pas"
 
 
 def test_hors_windows_card_ports_ne_fait_rien(monkeypatch):
@@ -91,7 +135,7 @@ def test_usb_ecarte_les_prises_d_une_interface_qui_n_est_pas_la_carte_active(mon
     monkeypatch.setattr(M, "ports", lambda: {"in": ["AudioBox iTwo MIDI In", "MPK Mini Mk II", "Nitro Max"],
                                              "out": ["AudioBox iTwo MIDI Out", "Nitro Max"]})
     monkeypatch.setattr(M, "card_ports", lambda names: set())                  # la carte active est une autre (Volt)
-    monkeypatch.setattr(M, "_CARD_PORTS", {"key": None, "val": set(), "iface": M.interface_ports_from(INV), "busy": None})
+    monkeypatch.setattr(M, "_CARD_PORTS", {"seen": {}, "last": {}, "iface": M.interface_ports_from(INV), "busy": None})
     monkeypatch.setattr(M, "usb_ids", lambda names: {})
     monkeypatch.setattr(M, "_is_din", lambda n: False)
     assert [d["name"] for d in M.usb_devices()] == ["MPK Mini Mk II", "Nitro Max"]

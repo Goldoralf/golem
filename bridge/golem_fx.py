@@ -232,6 +232,24 @@ def never_in_preset(btype, keys=None):
     return {k for k in pool if k in flagged or (rule and rule(k))}
 
 
+# LES METERS PAR LEUR TITRE (2026-12-26, vu sous Windows avec le moteur g14 : « 0 meter(s) nommé(s) ») : un hôte VST3 ne
+# connaît d'un paramètre que son TITRE (« Live 1 Freq »), jamais l'id golem-fx (`live1_hz`) — les deux moteurs cherchent
+# par ce nom. Le descripteur donne les titres, sauf ceux de l'anti-larsen, où il répète l'id : relevés sur le plugin 0.8.6.
+_METER_TITLES = {"feedback-suppressor": {
+    "state": "State", "count": "Notches",
+    **{f"live{i}_{k}": f"Live {i} {t}" for i in range(1, 7)
+       for k, t in (("hz", "Freq"), ("cut", "Cut"), ("w", "Width"), ("kind", "Kind"))}}}
+
+
+def meter_titles(btype):
+    """{id de meter: titre que l'hôte lit} d'un type que golem-fx joue — vide sinon."""
+    desc, _spec = descriptor_for(btype)
+    out = {m["id"]: m.get("name") or m["id"] for m in ((desc or {}).get("meters") or []) if m.get("id")}
+    if desc:
+        out.update(_METER_TITLES.get(btype) or {})
+    return out
+
+
 def gfx_only_keys(btype, catalog_params):
     """Les ids de bloc qui n'existent QUE sur le plugin golem-fx (retirés là où golem-fx ne joue pas le bloc)."""
     params, sheet = merged(btype, catalog_params)

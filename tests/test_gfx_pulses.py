@@ -97,6 +97,19 @@ def test_ring_out_verrouille_learn_et_arme_les_meters_une_fois(monkeypatch, tmp_
     assert eng.w[-1] == (3, 1, 40, 0.0) and sent == []                 # Stop : learn relâché, rien d'armé
 
 
+def test_les_meters_partent_par_titre_et_reviennent_par_id(monkeypatch, tmp_path):
+    # 2026-12-26 : un hôte VST3 ne lit que les TITRES (« Live 1 Freq ») — demandés par id, aucun meter n'était trouvé
+    lm = {"blocks": {"afb": {"track": 3, "fx": 1, "type": "feedback-suppressor",
+                             "params": {"learn": {"p": 40, "pmin": 0, "pmax": 1}}}}}
+    from bridge import routes_dev as R
+    _r, sent = _ringout(monkeypatch, tmp_path, {"block": "afb", "on": True}, lm, _Eng())
+    assert {"State", "Notches", "Live 1 Freq", "Live 6 Kind"} <= set(sent[0]["names"])
+    d = R._by_id({"vals": {"Live 1 Freq": 708.8, "Live 1 Kind": 4}})
+    assert d["vals"] == {"live1_hz": 708.8, "live1_kind": 4}
+    assert {"Ride", "Voice Loudness", "Voice"} <= set(R._names_for_engine("leveler", ["ride", "loud", "state"]))
+    assert "Step" in R._names_for_engine("arpeggiator", ["step"])
+
+
 def test_ring_out_refuse_un_autre_bloc(monkeypatch, tmp_path):
     lm = {"blocks": {"dly": {"track": 3, "fx": 1, "type": "delay", "params": {}}}}
     r, sent = _ringout(monkeypatch, tmp_path, {"block": "dly", "on": True}, lm, _Eng())

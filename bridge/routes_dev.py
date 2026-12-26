@@ -105,6 +105,23 @@ async def fxdump():
 # 10 s après le dernier arm ; le navigateur ré-arme toutes les 4 s tant que la feuille est ouverte).
 # GET /read : relit /dev/shm/golem-meters.json (tmpfs, écrit ~30 Hz par Reaper).
 _METER_NAME = re.compile(r"[a-z][a-z0-9_]{0,31}")   # un id de meter golem-fx
+_meter_ids = {}   # {titre lu par le moteur: id que l'app connaît} du dernier bloc armé par `names`
+
+
+def _names_for_engine(btype, ids):
+    """Les noms à chercher sur le plugin : le TITRE de chaque meter (golem_fx.meter_titles), et l'id lui-même pour un
+    plugin qui le publierait tel quel. Retient la correspondance : meters_read rend les valeurs par id."""
+    from . import golem_fx
+    titles = golem_fx.meter_titles(btype)
+    _meter_ids.clear()
+    _meter_ids.update({titles[i]: i for i in ids if i in titles})
+    return list(dict.fromkeys([titles.get(i, i) for i in ids] + list(ids)))
+
+
+def _by_id(d):
+    if isinstance(d, dict) and isinstance(d.get("vals"), dict):
+        d["vals"] = {_meter_ids.get(k, k): v for k, v in d["vals"].items()}
+    return d
 
 
 @router.post("/api/meters")
@@ -123,7 +140,7 @@ async def meters_arm(req: Request):
     # pour `hold` s (600 au plus) — le slot unique de commandes porte aussi les scènes, on ne réarme pas toutes les 4 s
     names = [str(n) for n in (body.get("names") or []) if isinstance(n, str) and _METER_NAME.fullmatch(n)][:40]
     if names:
-        cmd["names"] = names
+        cmd["names"] = _names_for_engine(ent.get("type"), names)
         cmd["hold"] = max(1, min(600, int(body.get("hold") or 120)))
     write_command(cmd)
     return {"ok": True, "track": ent.get("track"), "fx": ent.get("fx")}
@@ -158,7 +175,7 @@ async def gfx_ringout(req: Request):
     # les deux moteurs lisent les meters par leur nom : REAPER par la piste et le fx, le Golem Engine par le bloc
     if on:
         write_command({"action": "meters", "block": bid, "track": ent.get("track"), "fx": ent.get("fx"),
-                       "names": RINGOUT_METERS, "hold": 300})
+                       "names": _names_for_engine(ent.get("type"), RINGOUT_METERS), "hold": 300})
     meters = on
     return {"ok": True, "on": on, "meters": meters}
 
@@ -170,8 +187,8 @@ def meters_read():
     from . import engine as _engine
     try:
         if getattr(_engine.active(), "id", "reaper") == "ardour":
-            return json.load(open(os.path.join(C.PRESETS_DIR, ".meters.json"), encoding="utf-8"))
-        return json.load(open(C.runtime_file("golem-meters.json")))
+            return _by_id(json.load(open(os.path.join(C.PRESETS_DIR, ".meters.json"), encoding="utf-8")))
+        return _by_id(json.load(open(C.runtime_file("golem-meters.json"))))
     except Exception:
         return {}
 

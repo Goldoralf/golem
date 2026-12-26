@@ -7453,7 +7453,8 @@
    "short": "AntiFb",
    "color": "#3d9be9",
    "roles": [
-    "voice"
+    "voice",
+    "guitar"
    ],
    "params": [
     {

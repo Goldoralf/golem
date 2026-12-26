@@ -34,7 +34,7 @@ def test_la_section_engine_dit_le_moteur_actif(monkeypatch):
     rows = [{"type": "reaper", "state": "restart"}, {"type": "reaper", "state": "up"}, {"type": "scene"}]
     e = diag._pick("engine", diag._section_engine(rows))
     assert e["id"] == "ardour" and e["version"] == "9.9-g13" and e["running"] is True and e["talking"] is True
-    assert e["restarts"] == 1 and (e["uptime_s"] is None or e["uptime_s"] >= 0)
+    assert e["restarts"] == 1 and e.get("uptime_s", 0) >= 0         # hors Linux : inconnu, donc absent (_pick)
     assert "engine" in diag.EVENTS["reaper"]                        # l'événement dit quel moteur est tombé
 
 

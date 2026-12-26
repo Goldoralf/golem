@@ -285,6 +285,7 @@ def test_finish_asks_the_automation_question_and_the_texts_say_why(monkeypatch, 
     started = []
     monkeypatch.setattr(M.subprocess, "Popen", lambda cmd, **k: started.append(cmd))
     monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))                # ce que lit expanduser sous Windows
     (tmp_path / "Library" / "Logs").mkdir(parents=True)
     py = tmp_path / "golem" / ".venv" / "bin" / "python"
     py.parent.mkdir(parents=True)

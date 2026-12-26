@@ -3,6 +3,7 @@
 import hashlib
 import io
 import json
+import os
 import tarfile
 import zipfile
 from pathlib import Path
@@ -65,7 +66,9 @@ def test_macos_rend_les_binaires_executables(tmp_path):
     G.place(_tgz({"bin/ffmpeg": b"x", "bin/ffprobe": b"y", "COPYING.GPLv3": b"g"}), "f.tar.gz", tmp_path,
             log=lambda *_: None)
     b = tmp_path / "native" / "ffmpeg" / "bin"
-    assert (b / "ffmpeg").stat().st_mode & 0o111 and (b / "ffprobe").stat().st_mode & 0o111
+    assert (b / "ffmpeg").is_file() and (b / "ffprobe").is_file()
+    if os.name == "posix":                                          # NTFS n'a pas de bit d'exécution
+        assert (b / "ffmpeg").stat().st_mode & 0o111 and (b / "ffprobe").stat().st_mode & 0o111
     assert G.installed_version(tmp_path) == G.VERSION
 
 

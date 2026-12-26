@@ -293,19 +293,20 @@ def keys_instruments():
         # `choices` (2026-12-21, audit des claviers du Store) : la VALEUR exacte à écrire dans le bloc, son par son —
         # l'IA de golem.fm laissait vital.preset / piano.sfz / ep.bank vides faute de menu, et le moteur jouait alors
         # ses défauts (init Vital, rien, premier patch DX7). `items` reste tel quel : c'est l'adresse d'un son là-bas.
+        # Toujours « / », Windows compris : la valeur est écrite dans un preset, qui se joue sur un autre OS.
         from .sound_preview import dx7_names
         pv = piano_variants()
         sfz = list(pv)
         out.append({"type": "piano", "name": "Piano", "engine": "sfizz", "factory": True, "count": len(sfz),
                     "items": sfz, "param": "sfz",
-                    "choices": [{"sfz": C.rel(path), "name": stem,
+                    "choices": [{"sfz": C.rel_posix(path), "name": stem,
                                  "title": stem.replace("+20200602", "").replace("-V3", "").replace("SalamanderGrandPiano", "Salamander Grand Piano ").strip()}
                                 for stem, path in pv.items()]})
         banks, ep_choices = [], []
         for f in sorted(glob.glob(os.path.join(C.ROOT, "library", "dx7", "*.syx"))):
             stem = os.path.splitext(os.path.basename(f))[0]
             banks.append(stem)
-            ep_choices.append({"bank": C.rel(f), "name": stem,
+            ep_choices.append({"bank": C.rel_posix(f), "name": stem,
                                "patches": [str(n).replace("\x00", "").strip() for n in (dx7_names(stem) or [])]})
         out.append({"type": "ep", "name": "E-Piano", "engine": "dexed", "factory": True, "count": len(banks),
                     "sounds": 32 * len(banks), "items": banks, "param": "bank+patch", "choices": ep_choices})

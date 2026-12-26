@@ -34,6 +34,7 @@ def test_mac_un_reaper_qui_resiste_recoit_sigkill(monkeypatch):
     monkeypatch.setattr(desktop_window.sys, "platform", "darwin")
     monkeypatch.setattr(desktop, "_golem_reaper_pids", lambda: {111})
     monkeypatch.setattr(desktop, "reaper_pids", lambda: {111})
+    monkeypatch.setattr(signal, "SIGKILL", 9, raising=False)         # absent du module sous Windows
     sent = []
     monkeypatch.setattr("os.kill", lambda pid, sig: sent.append(sig))
     assert desktop_window._mac_force_close(set(), grace=0.3) == 1

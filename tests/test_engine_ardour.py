@@ -32,6 +32,8 @@ def eng(surface, monkeypatch, tmp_path):
     # jamais le fichier du RACK : quand il tourne sur le Golem Engine, son presets/.looper.json donnait une plage à un
     # potard que ce test croit inconnu (2026-11-17)
     monkeypatch.setattr(A.C, "LOOPER_FILE", str(tmp_path / "no-looper.json"))
+    # ni son presets/.livemap.json : un patch chargé à la piste 19 donnait sa plage à la commande du looper (2026-12-26)
+    monkeypatch.setattr(A.C, "PRESETS_DIR", str(tmp_path))
     e = A.ArdourEngine()
     e.recv_port = free_udp_port()
     e._link = ReaperLink("127.0.0.1", surface.port, e.recv_port, e._dispatch)

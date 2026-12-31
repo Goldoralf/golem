@@ -16,6 +16,7 @@ import { LibraryPage } from './page-library.js';
 import { SongsPage } from './page-songs.js';
 import { DesignerPage } from './page-designer.js';
 import { SystemePage } from './page-systeme.js';
+import { PowerOverlay } from './power.js';
 import { watchErrors } from './ui-errors.mjs';             // les erreurs de l'app vers les rapports (docs/diagnostics.md §7.2)
 import { startAnimStepper, setDisplay } from './anim-stepper.mjs';     // docs/pitfalls/ui.md « An endless animation steals the audio thread »
 
@@ -375,6 +376,8 @@ function App() {
     }, 2000);
   };
   const bootDemo = (location.search.match(/[?&]boot=demo(?:&at=(\d+))?/) || null);   // DEV : l'écran sans redémarrer
+  // le rack s'éteint ou redémarre (app/power.js) : rien d'autre à montrer, jusqu'au premier état du golem revenu
+  if (rig.state.ui && rig.state.ui.power) return html`<${PowerOverlay} st=${rig.state} wsUp=${rig.wsUp} />`;
   if (bootDemo) return html`<${LoadingPage} rig=${{ state: demoState(bootDemo[1]) }} linkLost=${false} onSkip=${() => {}} />`;
   // LA VÉRIFICATION DE PREMIÈRE INSTALLATION (docs/health.md §2) : une fois, à la fin du premier démarrage, à la place
   // de /live — jamais en mode verrouillé (on est sur scène), jamais après « Skip for now » (gardé par le bridge).

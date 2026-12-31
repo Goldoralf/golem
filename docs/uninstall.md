@@ -14,7 +14,7 @@ carries), [`platforms.md`](platforms.md), [`network.md`](network.md).
 
 A Linux install touches about sixty places in seven families: the install folder, REAPER, a dozen plugins in
 `~/.lv2`, `~/.vst3` and `~/.clap`, about forty apt packages, root-level settings (the `audio` group, real-time
-limits, two sudoers rules, two scripts in `/usr/local/sbin`, the `golem-net` service, and on a dedicated machine
+limits, three sudoers rules, three scripts in `/usr/local/sbin`, the `golem-net` service, and on a dedicated machine
 ufw, ssh, udev, sysctl and automatic updates), desktop integration, and the user's own data.
 
 Many of these are **shared** with the rest of the machine — ffmpeg or pipewire may predate golem, a personal

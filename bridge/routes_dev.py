@@ -377,7 +377,36 @@ async def ui_quit(body: dict = Body(default=None)):
     return {"ok": True, "killed": len(killed), "stopped": True}
 
 
-def _linux_full_stop(grace=0.6):
+def stop_then_power(action, notice=1.5):
+    """Éteindre ou redémarrer la machine (routes_machine) : golem s'arrête d'abord, comme ⏻ Stop golem, puis l'ordinateur.
+    Refusé au dernier moment par la machine : golem repart, l'écran revient."""
+    import threading
+
+    from . import machine
+    from .state import state
+
+    def last():
+        if machine.power_now(action):
+            return True
+        machine.power_cancel()
+        state.stopping = False
+        with contextlib.suppress(Exception):
+            from . import engine
+            engine.get().restart("power-refused")
+        state.touch()
+        from .app import broadcast_threadsafe
+        broadcast_threadsafe()
+        return False
+
+    def run():
+        time.sleep(notice)                           # le temps que chaque écran reçoive l'annonce
+        state.stopping = True
+        _linux_full_stop(last=last)
+    log.info(f"la machine va s'arrêter ({action})")
+    threading.Thread(target=run, name="golem-power", daemon=True).start()
+
+
+def _linux_full_stop(grace=0.6, last=None):
     """Linux : le REAPER de ce rack fermé, le lecteur MIDI, l'écran virtuel, ce bridge en DERNIER.
 
     LE SET N'EST PAS ENREGISTRÉ SOUS LINUX, ET C'EST VOULU (essayé puis retiré le 2026-11-08). Windows/macOS
@@ -411,6 +440,8 @@ def _linux_full_stop(grace=0.6):
     time.sleep(grace)
     with contextlib.suppress(Exception):
         routes_system.restore_perf()                 # en dernier : le gardien du boost tourne encore jusque-là
+    if last and not last():                          # la machine a refusé de s'éteindre : le bridge reste
+        return
     os.kill(os.getpid(), signal.SIGTERM)             # uvicorn s'arrête proprement (rapport de session compris)
 
 

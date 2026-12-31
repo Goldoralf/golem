@@ -17,6 +17,7 @@ import { PhoneCaptures } from './capture-module.js';
 import { useCpuMany, StageChip, StageCpuSheet } from './cpu-budget.js';   // docs/cpu-budget.md, lot 4
 import { ControlPage } from './mobile-control.js';
 import { SystemPage } from './mobile-system.js';
+import { PowerOverlay } from './power.js';
 import { canFullscreen, toggleFullscreen, useFullscreen, startAutoFullscreen, setFullscreenPref } from './fullscreen.mjs';
 
 const api = p => fetch(p).then(r => { if (!r.ok) throw new Error(p); return r.json(); });
@@ -478,8 +479,8 @@ function Companion() {
   const curM = MODES.find(m => m[0] === cur);
   const signIn = () => { setTab('system'); setPage('account'); };
   const land = useLandscape();
-  if (land && tab === 'live' && cur === 'control' && !tuner) return html`<${LiveLandscape} canDrive=${!!rights.control} />`;
-  return html`
+  if (land && tab === 'live' && cur === 'control' && !tuner && !(st.ui && st.ui.power)) return html`<${LiveLandscape} canDrive=${!!rights.control} />`;
+  return html`<${PowerOverlay} st=${st} wsUp=${wsUp} />
     <header class="m-head">
       <span class="m-mark" aria-label="golem"><span class="s">/</span><span class="g">golem</span><span class="cur">_</span></span>
       <span class="m-role">${c.personName}</span>

@@ -200,7 +200,7 @@ def can_show(max_age=5.0):
 
 def ui_state():
     """La part de l'état (state.snapshot) : `profile` et `ui`."""
-    return {"profile": profile(), "ui": {"windows": windows(), "can_show": can_show()}}
+    return {"profile": profile(), "ui": {"windows": windows(), "can_show": can_show(), "power": _P["pending"]}}
 
 
 def show(port=8770):
@@ -407,6 +407,58 @@ def harden_start(password):
     return {"ok": True, **harden_status()}
 
 
+# ── éteindre et redémarrer la machine (docs/installer.md §4, 2026-12-31) ─────────────────────────
+# Un golem DÉDIÉ seulement : Linux, démarré avec la machine, sans fenêtre golem ouverte dessus. L'autorisation est une
+# commande root bornée (provision/setup-power-sudo.sh) ; `check` la prouve sans rien faire.
+POWER_BIN = "/usr/local/sbin/golem-power"
+POWER_VERB = {"shutdown": "poweroff", "restart": "reboot"}
+POWER_WHY = "golem may not turn this computer off yet: run ./provision/setup-power-sudo.sh once on it"
+_P = {"pending": None}
+
+
+def _power_run(verb):
+    """`sudo -n golem-power <verbe>` → (réussi, ce qu'il a dit). Le SEUL endroit qui touche la machine."""
+    try:
+        r = subprocess.run(["sudo", "-n", POWER_BIN, verb], capture_output=True, text=True, timeout=15,
+                           stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.SubprocessError) as e:
+        return False, str(e)
+    return r.returncode == 0, (r.stderr or r.stdout or "").strip()
+
+
+def power_status():
+    """{dedicated, available, why} — `dedicated` : l'app montre les boutons ; `available` : ils peuvent agir."""
+    dedicated = sys.platform.startswith("linux") and windows() == 0 \
+        and os.environ.get("GOLEM_LAUNCH") != "desktop" and autostart_status()["on"]
+    ok = dedicated and (dry() or (os.path.exists(POWER_BIN) and _power_run("check")[0]))
+    return {"dedicated": bool(dedicated), "available": bool(ok), "why": None if ok or not dedicated else POWER_WHY,
+            "pending": _P["pending"]}
+
+
+def power_begin(action):
+    """Réserve le geste : False s'il y en a déjà un (deux téléphones, deux taps)."""
+    with _LOCK:
+        if _P["pending"]:
+            return False
+        _P["pending"] = {"action": action}
+        return True
+
+
+def power_cancel():
+    with _LOCK:
+        _P["pending"] = None
+
+
+def power_now(action):
+    """Le dernier geste, golem arrêté. Rend True si la machine a accepté."""
+    if dry():
+        log.info(f"(dry) la machine ferait : {POWER_VERB[action]}")
+        return True
+    ok, said = _power_run(POWER_VERB[action])
+    (log.info if ok else log.error)(f"{POWER_VERB[action]} : {'accepté' if ok else 'REFUSÉ — ' + said}")
+    return ok
+
+
 def _reset_for_tests():
     with contextlib.suppress(Exception):
         _W.update(open=0, last_close=None, seen=False, detached=False)
@@ -414,3 +466,4 @@ def _reset_for_tests():
         _H.update(phase="idle", error=None, log=[], at=None)
         _DRY_AUTOSTART["on"] = False
         _DRY_HARDEN["applied"] = False
+        _P["pending"] = None

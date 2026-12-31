@@ -5,6 +5,7 @@
 // droits viennent de whoami.rights (auth.rights_of), jamais recopiés ici.
 import { html, useState, useEffect, useRef, post, cls } from './lib.js';
 import { canFullscreen, toggleFullscreen, useFullscreen } from './fullscreen.mjs';
+import { usePower } from './power.js';
 
 const api = p => fetch(p).then(r => { if (!r.ok) throw new Error(p); return r.json(); });
 const errOf = e => (e && e.body && e.body.error) || String((e && e.message) || e);
@@ -29,6 +30,7 @@ const Crumb = ({ title, onBack }) => html`<div class="cc-crumb"><button class="c
 function Menu({ who, rights, local, go, fm }) {
   const dev = (who && who.device) || {};
   const signed = rights && rights.signed_in;
+  const power = usePower();
   return html`<div class="c-page">
     <div class="cs-acc"><span class="cs-av">${local ? '⌂' : signed ? (dev.person_name || '?').charAt(0).toUpperCase() : '?'}</span>
       <div><b>${local ? "The rack's own screen" : signed ? 'Signed in with golem.fm' : 'Not signed in'}</b>
@@ -45,6 +47,9 @@ function Menu({ who, rights, local, go, fm }) {
       ${local ? '' : html`<button class="cs-mi" onClick=${() => go('account')}><span class="ic">→</span><div><b>${signed ? 'Account' : 'Sign in with golem.fm'}</b>
         <small>${signed ? 'what this phone can do' : "unlocks pairing for the band's owner"}</small></div><em>›</em></button>`}
     </div>
+    ${power.show ? html`<div class="cs-menu">${[['restart', '↻', 'Restart golem', 'its computer too — it comes back on its own'], ['shutdown', '⏻', 'Shut down golem', 'and its computer']].map(([a, ic, lb, sub]) => html`
+      <button class="cs-mi" disabled=${!power.can} onClick=${() => power.go(a)}><span class="ic">${ic}</span><div><b>${lb}</b><small>${power.can ? sub : power.why}</small></div></button>`)}</div>` : ''}
+    ${power.err ? html`<p class="c-err">${power.err}</p>` : ''}${power.confirmEl}
     <p class="c-sub pad cc-push">The rest of the settings live on the rack screen or the tablet.</p>
   </div>`;
 }

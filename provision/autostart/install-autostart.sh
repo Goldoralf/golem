@@ -86,6 +86,14 @@ receipt_add "$UNITS/golem-server.service" file golem
 systemctl --user daemon-reload
 systemctl --user enable golem-server.service
 
+# les boutons « Shut down / Restart golem » de l'app : une machine qui démarre golem seule doit pouvoir s'éteindre
+# sans écran. Dans un terminal, sudo demande le mot de passe ; lancé par l'app, personne n'est là : on le dit seulement.
+if ! sudo -n /usr/local/sbin/golem-power check 2>/dev/null; then
+  if [ -t 0 ] || sudo -n true 2>/dev/null; then
+    "$ROOT/provision/setup-power-sudo.sh" || echo "⚠ boutons d'extinction non autorisés : ./provision/setup-power-sudo.sh"
+  else echo "⚠ pour éteindre cette machine depuis l'app : ./provision/setup-power-sudo.sh (une fois)"; fi
+fi
+
 log "Préflight"
 command -v Xvfb >/dev/null 2>&1 || echo "⚠ Xvfb absent — sans écran, Reaper ne pourra pas démarrer (sudo apt install xvfb)"
 [ -d "$ROOT/.venv" ]                || echo "⚠ venv bridge absent — provision/bridge-setup.sh ?"

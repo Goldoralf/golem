@@ -6,8 +6,11 @@
   POST /api/system/autostart {on}
   GET  /api/system/harden        Linux : la machine est-elle verrouillée ? (et le job en cours)
   POST /api/system/harden {password}
+  GET  /api/system/power         golem dédié : peut-on l'éteindre d'ici ? (et une prise tourne-t-elle ?)
+  POST /api/system/power {action: shutdown|restart, force?}   éteint ou redémarre l'ORDINATEUR
 
-Toutes au palier ADMIN (bridge/auth.py, ADMIN_PATHS ; les GET dans SENSITIVE_GET pour être gardés) : l'ordinateur
+/api/system/power est ouverte à TOUT appareil appairé (décision du mainteneur, 2026-12-31 : une personne seule devant
+golem doit pouvoir l'éteindre). Les autres au palier ADMIN (bridge/auth.py, ADMIN_PATHS ; les GET dans SENSITIVE_GET pour être gardés) : l'ordinateur
 lui-même (localhost) ou un appareil promu. Un téléphone de musicien n'ouvre pas de fenêtre ni ne verrouille la machine.
 """
 import asyncio
@@ -43,6 +46,34 @@ async def autostart_post(body: dict = Body(default=None)):
         return JSONResponse({"ok": False, "error": "say on: true or on: false"}, status_code=400)
     r = await asyncio.to_thread(machine.autostart_set, body["on"])
     return r if r.get("ok") else JSONResponse({**r, "error": r.get("why")}, status_code=500)
+
+
+@router.get("/api/system/power")
+async def power_get():
+    from .state import state
+    return {**await asyncio.to_thread(machine.power_status), "recording": bool((state.perf or {}).get("recording"))}
+
+
+@router.post("/api/system/power")
+async def power_post(body: dict = Body(default=None)):
+    from . import routes_dev
+    from .state import state
+    body = body or {}
+    action = body.get("action")
+    if action not in machine.POWER_VERB:
+        return JSONResponse({"error": "action must be shutdown or restart"}, status_code=400)
+    st = await asyncio.to_thread(machine.power_status)
+    if not st["available"]:
+        return JSONResponse({"error": st["why"] or "this computer is not a dedicated golem"}, status_code=409)
+    if (state.perf or {}).get("recording") and body.get("force") is not True:
+        return JSONResponse({"error": "a take is recording", "recording": True}, status_code=409)
+    if not machine.power_begin(action):
+        return JSONResponse({"error": "golem is already shutting down or restarting"}, status_code=409)
+    from .app import _broadcast
+    state.touch()
+    await _broadcast()                             # tous les écrans le disent AVANT que le bridge parte
+    routes_dev.stop_then_power(action)
+    return {"ok": True, "action": action}
 
 
 @router.get("/api/system/harden")

@@ -10,6 +10,7 @@ import { DisplayPanel } from './page-display.js';   // les animations de l'écra
 import { healthDot } from './health-model.mjs';
 import { html, useAsync, useState, useEffect, useRef, post, del, cls, esc, go, shellTabletSheet, setTopAction, LATENCY_WHY, latencyLabel } from './lib.js';
 import { Icon, ModeIcon } from './icons.js';
+import { usePower } from './power.js';
 import { RecPanel } from './designer-sheets.js';
 import { FootListButton, FootListPicker } from './foot-list-picker.js';   // la liste au pied d'un mode (2026-10-15)
 
@@ -608,7 +609,7 @@ function LockSheet({ hd, close, reload }) {
   </div>`;
 }
 
-function DashboardPanel({ rig, admin, acts }) {
+function DashboardPanel({ rig, admin, acts, power }) {
   const { data, reload } = useAsync(() => fetch('/api/system').then(r => r.json()), []);
   // santé machine (3e rangée : Golem CPU / RAM / process Reaper) — poll léger toutes les 5 s
   const [hp, setHp] = useState(null);
@@ -709,14 +710,15 @@ function DashboardPanel({ rig, admin, acts }) {
   }, [applying, desktopAudio]);
 
   return html`
-      <div class=${cls('pg-body dash2', admin && 'dash2-pc')}>
+      <div class=${cls('pg-body dash2', (admin || power) && 'dash2-pc')}>
         ${/* LE DASHBOARD ALLÉGÉ (mockups/settings-nav.html, écran 2) : les MESURES de la machine en haut, ses COMMANDES
               ensuite. Les tuiles d'état que Health montre déjà (lien REAPER, pédalier, latence, dropouts) sont parties : leurs
               gestes sont les réparations de Health (resync, MIDI, buffer), le pédalier se ré-sonde dans Gear ▸ Pedalboard. */''}
         ${(() => { const disk = ((hf && hf.facts) || []).find(f => f.id === 'disk'); const v = (hf && hf.verdict) || {};
           return html`<div class="status-grid dash-meas">
           ${Tile('CPU', hp ? hp.cpu_pct + ' %' + (hp.temp_c ? ' · ' + Math.round(hp.temp_c) + ' °C' : '') : '…',
-                 !hp ? 'idle' : hp.cpu_pct >= 80 ? 'bad' : hp.cpu_pct >= 55 ? 'warn' : 'ok')}
+                 // 95 °C : là où un Ryzen ou un Core se bride de lui-même, et où le son décroche
+                 !hp ? 'idle' : hp.cpu_pct >= 80 || hp.temp_c >= 95 ? 'bad' : hp.cpu_pct >= 55 || hp.temp_c >= 85 ? 'warn' : 'ok')}
           ${Tile('RAM', hp && hp.ram ? hp.ram.used_pct + ' % of ' + (hp.ram.total_mb / 1024).toFixed(0) + ' GB' : '…',
                  !hp || !hp.ram ? 'idle' : hp.ram.used_pct >= 90 ? 'bad' : hp.ram.used_pct >= 75 ? 'warn' : 'ok')}
           ${Tile('Disk', disk ? disk.text : '…', disk ? (disk.level === 'wait' ? 'idle' : disk.level) : 'idle')}
@@ -784,7 +786,9 @@ function DashboardPanel({ rig, admin, acts }) {
                 : 'Set it in the card’s control panel (Focusrite Control, or REAPER ▸ Preferences ▸ Audio ▸ Device ▸ ASIO Configuration), turn off any “Safe Mode”, then restart REAPER from the Reaper tile.'}</span>` : ''}
           </div>
         </div>
-        ${admin && data ? html`<${MachineRow} platform=${data.platform} acts=${acts} />` : ''}
+        ${/* un golem dédié s'éteint de tout appareil appairé (docs/installer.md §4) : la rangée sans ses réglages d'admin */''}
+        ${admin && data ? html`<${MachineRow} platform=${data.platform} acts=${acts} />` : power ? html`<div class="dash-pc">
+          <div class="dash-pc-txt"><b>This golem</b><span class="muted">golem and its computer start and stop together.</span></div>${power}</div>` : ''}
       </div>`;
 }
 
@@ -838,6 +842,7 @@ export function SystemPage({ rig, sub }) {
   const tabletSheet = shellTabletSheet();
   const ui = (rig && rig.state && rig.state.ui) || {};
   const cs = ui.can_show || { ok: false, why: 'asking golem…' };
+  const power = usePower();                             // éteindre / redémarrer l'ordinateur d'un golem dédié
   const [showMsg, setShowMsg] = useState('');
   useEffect(() => { if (!showMsg || showMsg === 'opening…') return; const t = setTimeout(() => setShowMsg(''), 6000); return () => clearTimeout(t); }, [showMsg]);
   const showHere = async () => {
@@ -846,6 +851,11 @@ export function SystemPage({ rig, sub }) {
     const r = await post('/api/ui/show', {}).catch(e => e.body || { ok: false, why: String(e) });
     setShowMsg(r.ok ? '✓ golem opened its window on the computer — the sound did not stop' : '✗ ' + (r.why || r.error || 'failed'));
   };
+  // au même endroit que ⏻ Stop golem, qu'ils remplacent sur un golem dédié : l'arrêter sans éteindre l'ordinateur y
+  // laissait une machine sans écran que rien ne relançait (retour du mainteneur, 2026-12-31)
+  const powerBtns = [['restart', '↻ Restart golem'], ['shutdown', '⏻ Shut down golem']].map(([a, lb]) => html`
+    <button class=${cls('sys-pc-btn sys-power', !power.can && 'off')} aria-disabled=${!power.can} title=${power.why || 'golem and its computer'}
+      onClick=${() => power.can ? power.go(a) : setShowMsg('✗ ' + power.why)}>${lb}</button>`);
   return html`
     <div class="system pg-fit">
       <div class="sys-tabs sub-tabs">
@@ -861,19 +871,20 @@ export function SystemPage({ rig, sub }) {
                                     : 'this rack’s lifetime number on golem.fm' + (serial.issued_at ? ' · issued ' + serial.issued_at.slice(0, 10) : '')}>
           ${serial.conflict ? '⚠ ' : ''}${serial.name}${serial.provisional ? html`<small> · test</small>` : ''}</span>` : ''}
       </div>
+      ${power.confirmEl}${power.err ? html`<div class="sys-note bad">✗ ${power.err}</div>` : ''}
       ${showMsg && halt !== 2 ? html`<div class=${cls('sys-note', showMsg.startsWith('✗') && 'bad')}>${showMsg}</div>` : ''}
       ${halt === 2 ? html`<div class="sys-stopped">golem stopped — Reaper and the bridge are off. Start it again on the computer (the golem icon, or <code>golem server</code>).</div>` : ''}
       ${tab === 'cores' ? html`<${CpuCoresPanel} rig=${rig} />` : ''}
       ${tab === 'display' ? html`<${DisplayPanel} rig=${rig} />` : ''}
-      ${tab === 'dash' ? html`<${DashboardPanel} rig=${rig} admin=${canStop} acts=${canStop ? html`
+      ${tab === 'dash' ? html`<${DashboardPanel} rig=${rig} admin=${canStop} power=${power.show ? powerBtns : null} acts=${canStop ? html`
           ${tabletSheet ? html`<button class="sys-pc-btn" onClick=${() => tabletSheet()}
               title="the address and its QR for a tablet, then this window closes — golem keeps running">Continue on a tablet</button>`
-            : html`<button class=${cls('sys-pc-btn edit-only', !cs.ok && 'off')} aria-disabled=${!cs.ok}
+            : power.show && !cs.ok ? '' : html`<button class=${cls('sys-pc-btn edit-only', !cs.ok && 'off')} aria-disabled=${!cs.ok}
               title=${cs.ok ? 'open the golem window on the computer — the sound does not stop' : cs.why} onClick=${showHere}>
               Show on this computer</button>`}
-          <button class=${cls('sys-halt', halt === 1 && 'arm')} disabled=${halt === 2}
+          ${power.show ? powerBtns : !power.known ? '' : html`<button class=${cls('sys-halt', halt === 1 && 'arm')} disabled=${halt === 2}
             title="stop golem: Reaper, the bridge and its windows — the sound stops" onClick=${stopGolem}>
-            ${halt === 1 ? 'Stop golem — sure?' : halt === 2 ? 'stopping…' : '⏻ Stop golem'}</button>` : null} />`
+            ${halt === 1 ? 'Stop golem — sure?' : halt === 2 ? 'stopping…' : '⏻ Stop golem'}</button>`}` : null} />`
       : tab === 'health' ? html`<${HealthPage} focus=${focus} />` : ''}
     </div>`;
 }

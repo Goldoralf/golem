@@ -755,12 +755,12 @@ function App() {
     install: () => html`
       ${/* 2026-09-09 : « on efface le mot de passe, mais le boost CPU tourne en sudo » — l'écran
             devait dire ce que l'install ACCORDE pour plus tard, sinon les deux phrases se contredisent.
-            Ce sont deux règles NOPASSWD étroites (provision/setup-perf-sudo.sh, setup-net-sudo.sh) sur
+            Ce sont trois règles NOPASSWD étroites (provision/setup-perf-sudo.sh, setup-net-sudo.sh, setup-power-sudo.sh) sur
             des copies root-owned, limitées à des verbes ; le bridge appelle `sudo -n`, jamais de prompt. */''}
       ${/* l'autorisation du système (UAC sous Windows, la fenêtre d'administrateur de macOS) : ses phrases
             viennent du module de plateforme (U.permission), l'écran n'en invente aucune */''}
       ${!uac && !st.sudo_ok ? html`<h1>Install <small>${st.dir}</small></h1><div class="card"><p>Installing packages and the real-time audio setup needs administrator rights. Your password is used for this install only — it is <b>never written anywhere</b> and forgotten when this window closes.</p>
-        <p class="muted">Afterwards golem never asks again, and never runs as root: the install writes two narrow rules that let it run <b>two root-owned scripts and nothing else</b> without a password — the CPU governor (the ⚡ boost on the dashboard) and Wi-Fi switching (the rescue access point on stage). Each is limited to a handful of verbs; you can read them in <code>/etc/sudoers.d/golem-perf</code> and <code>golem-net</code>.</p>
+        <p class="muted">Afterwards golem never asks again, and never runs as root: the install writes three narrow rules that let it run <b>three root-owned scripts and nothing else</b> without a password — the CPU governor (the ⚡ boost on the dashboard), Wi-Fi switching (the rescue access point on stage), and turning this computer off or restarting it (only offered if golem starts with it). Each is limited to a handful of verbs; you can read them in <code>/etc/sudoers.d/golem-perf</code>, <code>golem-net</code> and <code>golem-power</code>.</p>
         <div class="field"><label>Your password</label><input type="password" value=${pw} onInput=${e => setPw(e.target.value)} onKeyDown=${e => e.key === 'Enter' && checkPw()} autofocus />
           <button class="btn primary" disabled=${!pw || busy} onClick=${checkPw}>${busy ? '⏳' : 'Check'}</button></div>
         ${pwErr ? html`<p class="bad">✗ ${pwErr}</p>` : ''}</div>`

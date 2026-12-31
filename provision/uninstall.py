@@ -128,6 +128,7 @@ SYSTEM_GLOBS = (
 # 0750 : 3e cycle en VM, 2026-10-16, les deux règles sudo étaient données pour « absentes » et restaient) ne se
 # liste pas : ces noms-là, et ceux du reçu, y sont alors listés « présence inconnue » et retirés par `rm -f`.
 GOLEM_FIXED_ROOT = ("/etc/sudoers.d/golem-net", "/etc/sudoers.d/golem-perf", "/usr/local/sbin/golem-net",
+                    "/etc/sudoers.d/golem-power", "/usr/local/sbin/golem-power",
                     "/usr/local/sbin/golem-perf-mode", "/etc/systemd/system/golem-net.service",
                     "/etc/systemd/system/golem-perf.service", "/etc/security/limits.d/95-golem-audio.conf",
                     "/etc/NetworkManager/dnsmasq-shared.d/golem-name.conf", "/etc/lightdm/lightdm.conf.d/50-golem.conf",

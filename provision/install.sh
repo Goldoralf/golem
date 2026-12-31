@@ -156,6 +156,12 @@ echo "  → $LIMITS écrit. (Relog nécessaire pour activer ulimit -r 95)"
 log "Autorisation gouverneur CPU (bouton performance du dashboard)"
 "$HERE/setup-perf-sudo.sh"
 
+# éteindre / redémarrer l'ordinateur depuis l'app : posé sur TOUTE installation (le seul moment où l'on a le mot de
+# passe), utile seulement si « Start golem with this computer » est allumé un jour — l'app ne montre les boutons
+# qu'à ce moment-là. Rien à demander pendant l'install. Un refus ne casse pas l'installation : l'app dit la commande.
+log "Autorisation d'extinction (Shut down / Restart golem)"
+"$HERE/setup-power-sudo.sh" || echo "⚠ boutons d'extinction non autorisés : ./provision/setup-power-sudo.sh"
+
 # Le wrapper réseau (net.sh : AP de secours, bascule WiFi, QR d'appairage) a besoin de sa
 # copie root-owned et de son sudoers. Il n'était PAS appelé ici : sur un rack fraîchement
 # installé, le réseau ne pouvait donc rien changer, et l'AP de secours ne se serait jamais

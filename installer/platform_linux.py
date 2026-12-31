@@ -125,7 +125,7 @@ def ui():
                         "downloads the plugins and the sounds you choose, and builds a few plugins on this computer.",
             "not_before_gig": "Not before a gig: the first start needs a restart of the computer, and a check with your instrument.",
         },
-        "done_note": "Your password was not kept. The ⚡ CPU boost and Wi-Fi switching work through two narrow passwordless rules written during the install.",
+        "done_note": "Your password was not kept. The ⚡ CPU boost, Wi-Fi switching and turning this computer off work through three narrow passwordless rules written during the install.",
     }
 
 

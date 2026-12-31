@@ -9267,6 +9267,11 @@ button.mode-live{background:transparent; cursor:pointer}
 .sc-compact .sc-row .sc-fj .sc-g.usb{width:28px; height:15px} .sc-compact .sc-usbn button{height:18px; line-height:14px} .sc-compact .sc-fj .t{height:14px; line-height:14px}
 @media (max-width:600px){ .sc-fg.sc-fg{flex:none} }
 
+/* éteindre / redémarrer le rack (app/power.js) */
+.sys-pc-btn + .sys-power{margin-left:10px}
+.pw-over{position:fixed; inset:0; z-index:2000; display:flex; align-items:center; justify-content:center; text-align:center; padding:24px; background:var(--bg)}
+.pw-over b{font-size:24px} .pw-over p{margin:12px auto 0; max-width:440px; font-size:15px; color:var(--muted)}
+
 /* le lien d'une invitation : un appui le copie, un appui long ouvre le menu du navigateur */
 .dv-link{display:inline-block; margin:4px 0 6px; padding:6px 8px; border-radius:7px; background:var(--bg); color:var(--text);
   font:12px/1.4 ui-monospace,monospace; overflow-wrap:anywhere}

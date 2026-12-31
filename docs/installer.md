@@ -262,9 +262,10 @@ newer than the release: it is kept as is, and the install log says so. The Linux
   terminal or signal (`platform_linux.cleanup`, called by `server.py`). A thread
   refreshes the sudo ticket every 50 s (`keepalive`) so a long sound download does not hit an
   expired cache.
-- **What the install grants for later.** Two root actions are needed at runtime: the CPU governor
-  (the Dashboard ⚡) and Wi-Fi switching ([`network.md`](network.md)). They work through **two narrow
-  NOPASSWD rules** (`provision/setup-perf-sudo.sh`, `provision/setup-net-sudo.sh`) on **root-owned
+- **What the install grants for later.** Three root actions are needed at runtime: the CPU governor
+  (the Dashboard ⚡), Wi-Fi switching ([`network.md`](network.md)) and turning the computer off. They work through **three narrow
+  NOPASSWD rules** (`provision/setup-perf-sudo.sh`, `provision/setup-net-sudo.sh`,
+  `provision/setup-power-sudo.sh`) on **root-owned
   copies** in `/usr/local/sbin`, limited to a few verbs; the bridge calls `sudo -n`, so it can never
   raise a prompt. The password itself is not kept.
 - **Windows / macOS (`uac`).** No password field: one system prompt, for the one script that writes
@@ -417,7 +418,19 @@ window (above). It publishes a pairing code for a server with no admin device, a
   "Show on this computer", greyed when `can_show` is false — a tap says why, in clear. A bottom row "Start golem with
   this computer" (switch + its sentence) and, on Linux, "Lock down this machine" (a dialog with the password). Admin
   only (local screen or promoted device). The phone Companion has no System page: not there.
-- `GOLEM_MACHINE_DRY=1` makes the three gestures simulated in the bridge (tests, screenshots).
+- **Shut down golem / Restart golem** (CODED 2026-12-31). On a dedicated golem they take the place of ⏻ Stop golem, which
+  would leave a computer with no screen that nothing can start again; a PC keeps ⏻ Stop golem. `GET|POST /api/system/power {action: shutdown|restart}` turns the
+  **computer** off, not only golem. Shown on a dedicated golem only: Linux, started with the computer, no golem window
+  open on it. **Any paired device may do it**, not only an admin (decided 2026-12-31: someone alone at the golem must be
+  able to do what they want on it). golem stops first, as with ⏻ Stop golem, then `/usr/local/sbin/golem-power`, a root
+  command limited to `check|poweroff|reboot`, allowed by `provision/setup-power-sudo.sh`. Every Linux install
+  sets it up (`install.sh`), because that is when the password is available and nobody has to say then that the machine is
+  dedicated: that is decided later, by "Start golem with this computer" (a machine installed earlier runs the script
+  once; `golem autostart on` in a terminal calls it): a golem started at boot has no desktop session, and logind refuses it otherwise. A take being
+  recorded is announced in the dialog. Every open screen says what is happening. Buttons: Settings ▸ System ▸
+  Dashboard, bottom row, and the Companion ▸ System (`app/power.js`). The rack is started again with its own power button. No automatic desktop login:
+  golem does not need one.
+- `GOLEM_MACHINE_DRY=1` makes these gestures simulated in the bridge (tests, screenshots).
 - **To verify on a machine** (not done yet): `golem window` from a linger-started bridge after a desktop login;
   the switch on a fresh Ubuntu (linger without sudo through polkit); `harden.sh` through the askpass from the bridge;
   Windows/macOS: the Startup link / LaunchAgent from the app and "Show on this computer" from a tablet.

@@ -624,24 +624,33 @@ async def cards_adopt(body: dict):
     return await adopt_alsa(cid)
 
 
-async def adopt_alsa(cid, why="settings"):
+async def adopt_alsa(cid, why="settings", restart=True):
     """Linux : jouer sur la carte ALSA `cid` (le corps de POST /api/cards/adopt, appelé aussi par la bascule de
-    démarrage, monitors._linux_card_auto). Rend le dict de la route, ou une JSONResponse d'erreur."""
+    démarrage, monitors._linux_card_auto). `restart=False` : le moteur joue déjà dessus, on ne fait que l'inscrire. Rend le dict de la route, ou une JSONResponse d'erreur."""
     from . import cards as cards_mod
     d = cards_mod.remember(cid)                              # probe + registre (descriptor sauvé)
     if d is None:
         return JSONResponse({"error": f"card {cid!r} not connected"}, status_code=404)
     if not (d.get("inputs") or d.get("outputs")):            # ceinture : jamais adopter un device sans PCM
         return JSONResponse({"error": f"{d.get('name')} has no audio (a MIDI controller?)"}, status_code=400)
-    try:                                                     # validations AVANT de tuer Reaper
-        open(REAPER_INI).read()                              # lisible ? (clés absentes : AJOUTÉES à l'écriture)
-        if not os.path.exists(REAPER_INI + ".golem.bak"):
-            shutil.copy2(REAPER_INI, REAPER_INI + ".golem.bak")
-    except Exception as e:
-        return JSONResponse({"error": f"reaper.ini : {e}"}, status_code=500)
-    from . import install_receipt                            # reçu : la carte d'avant golem (le premier gagne)
-    for key in ("alsa_indev", "alsa_outdev"):
-        install_receipt.prior(f"reaper_ini.keys.{key}", install_receipt.ini_value(REAPER_INI, key))
+    try:
+        from . import engines
+        on_engine = engines.current() == "ardour"
+    except Exception:
+        on_engine = False
+    # SANS REAPER (2026-12-31, premier rack) : installé avec le Golem Engine seul, il n'y a pas de reaper.ini — l'adoption
+    # répondait 500 et aucune carte ne pouvait être choisie. Rien à y écrire : le moteur lit io.json.
+    has_ini = os.path.exists(REAPER_INI) or not on_engine
+    if has_ini:
+        try:                                                 # validations AVANT de tuer Reaper
+            open(REAPER_INI).read()                          # lisible ? (clés absentes : AJOUTÉES à l'écriture)
+            if not os.path.exists(REAPER_INI + ".golem.bak"):
+                shutil.copy2(REAPER_INI, REAPER_INI + ".golem.bak")
+        except Exception as e:
+            return JSONResponse({"error": f"reaper.ini : {e}"}, status_code=500)
+        from . import install_receipt                        # reçu : la carte d'avant golem (le premier gagne)
+        for key in ("alsa_indev", "alsa_outdev"):
+            install_receipt.prior(f"reaper_ini.keys.{key}", install_receipt.ini_value(REAPER_INI, key))
     # io.json : device + port MIDI OUT de la carte (la Whammy suit), nb de sorties physiques
     io_path = os.path.join(C.CONFIG_DIR, "io.json")
     io = _read_json(io_path, {}) or {}
@@ -707,17 +716,15 @@ async def adopt_alsa(cid, why="settings"):
     except Exception as e:
         log_cards.warning(f"recall du mode à la carte non appliqué : {e}")
 
+    if not restart:
+        return {"ok": True, "card": d, "restarting": False, "mode": switched}
+
     # LE GOLEM ENGINE SE RELANCE LUI AUSSI (2026-11-29) : seul REAPER était relancé (start.sh, qui laisse un moteur
     # ouvert tel quel) — la carte changée, le moteur restait sur l'ancienne, ou arrêté sur « carte introuvable », et
     # l'écran de chargement restait figé. Le moteur relit la carte à son lancement (engine/ardour.launch_target).
-    try:
-        from . import engines
-        on_engine = engines.current() == "ardour"
-    except Exception:
-        on_engine = False
     if on_engine:
         def run():
-            if not _rack_reaper_pids():                      # REAPER fermé : l'ini peut s'écrire tout de suite
+            if has_ini and not _rack_reaper_pids():                      # REAPER fermé : l'ini peut s'écrire tout de suite
                 write_ini()                                  # (la carte reste la bonne si on revient à REAPER)
             from . import boot_progress, engine
             with contextlib.suppress(Exception):

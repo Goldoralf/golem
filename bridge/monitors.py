@@ -1625,6 +1625,19 @@ async def _linux_card_auto(cur):
     else:
         st["absent_scans"] += 1
     cands = cur.get("candidates") or []
+    # AUCUNE CARTE JAMAIS CHOISIE et une seule branchée : le moteur joue déjà dessus (config.alsa_card), il ne manque que
+    # l'inscription — registre, io.json, entrées dimensionnées. Sans elle, un XR18 s'affichait en carte à 2 entrées.
+    if not active and st["absent_scans"] >= 2 and len(cands) == 1 and ("", cands[0]["id"]) not in st["tried"]:
+        to = cands[0]
+        st["tried"].add(("", to["id"]))
+        try:
+            from .routes_system import adopt_alsa
+            r = await adopt_alsa(to["id"], why="card-first", restart=C.alsa_card() != to["id"])
+            if not (isinstance(r, dict) and r.get("ok")):
+                raise RuntimeError(getattr(r, "body", b"").decode("utf-8", "replace") or "refused")
+            log_audio.info(f"cartes : première carte, « {to['id']} » inscrite")
+        except Exception as e:
+            log_audio.warning(f"cartes : « {to['id']} » non inscrite ({e})")
     if (active and present is False and not st["seen_present"] and st["absent_scans"] >= 2 and len(cands) == 1
             and (active, cands[0]["id"]) not in st["tried"]):
         to = cands[0]
@@ -1799,7 +1812,13 @@ async def _poll_cards():
         def _scan():
             try:
                 from . import cards as cards_mod
-                dev = (json.load(open(os.path.join(C.CONFIG_DIR, "io.json"))) or {}).get("device", "")
+                # GOLEM NEUF (2026-12-31, premier rack, XR18) : io.json n'existe pas avant la première adoption. Son absence
+                # levait ici, avalée plus bas : ni carte active, ni candidates, ni bannière — l'écran restait sur « unknown »
+                try:
+                    with open(os.path.join(C.CONFIG_DIR, "io.json"), encoding="utf-8") as f:
+                        dev = (json.load(f) or {}).get("device") or ""
+                except FileNotFoundError:
+                    dev = ""
                 active = dev.split(":", 1)[1] if ":" in dev else dev
                 reg = {d["id"]: d for d in cards_mod.registry()}
                 here = {c["id"] for c in cards_mod.connected()}

@@ -90,6 +90,11 @@ class EngineAdapter:
         """Appelé une fois le veilleur d'un NOUVEAU process moteur prêt (monitors) : ce que le moteur oublie à chaque
         démarrage se repose ici (Golem Engine : l'abonnement au retour de la surface OSC). REAPER : rien."""
 
+    def listening(self):
+        """Le moteur qui tourne lit-il ses commandes ? None = l'adaptateur ne sait pas le dire. Un moteur qui démarre
+        jette toute commande posée avant qu'il n'écoute : le premier preset attend ce True (recall._boot_recall)."""
+        return None
+
     def ready_since(self, t0):
         """Le moteur lancé après `t0` lit-il ses commandes ? (seule preuve qu'un rappel ne sera pas perdu)"""
         return False

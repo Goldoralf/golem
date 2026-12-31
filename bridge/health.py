@@ -276,6 +276,12 @@ def _f_midi(st):
 def _f_playing(st):
     name = getattr(st, "preset_name", None) or getattr(st, "preset_id", None)
     rc = getattr(st, "rig_check", None) or {}
+    try:
+        from . import engine                        # une vérification d'AVANT ce moteur ne dit rien de ce qu'il joue
+        if (rc.get("t") or 0) < (getattr(engine.get(), "launched_at", 0) or 0):
+            rc = {}
+    except Exception as e:
+        _swallowed(e)
     err = getattr(st, "rig_error", None)
     src = ".rig-check.json" + (f" {_hhmm(rc['t'])}" if rc.get("t") else "") + " · .livemap.json"
     if err:

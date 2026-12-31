@@ -1097,6 +1097,15 @@ async def _boot_recall():
             boot_progress.fail(f"{name} did not start within {BOOT_ENGINE_WAIT_S // 60} min")
             return
         await asyncio.sleep(0.5)
+    # LE PROCESS NE SUFFIT PAS, IL DOIT ÉCOUTER (2026-12-31) : le Golem Engine met 5 à 10 s à ouvrir sa session et jette
+    # ce qui a été posé avant. Le premier preset partait 1,5 s après le process : perdu, et golem disait « Jazz Box »
+    # sur un moteur vide. Un moteur qui ne sait pas le dire (REAPER) garde l'attente d'avant.
+    from . import engine as _engine
+    while _engine.get().listening() is False:
+        if time.time() - t0 > BOOT_ENGINE_WAIT_S:
+            log_boot.warning("le moteur tourne mais ne lit pas ses commandes — le premier preset part quand même")
+            break
+        await asyncio.sleep(0.25)
     if time.time() - t0 > 60:
         log_boot.info(f"moteur arrivé après {round(time.time() - t0)} s — le premier preset part maintenant")
     await asyncio.sleep(1.5)                               # laisse le projet finir de s'ouvrir

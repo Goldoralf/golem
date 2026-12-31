@@ -842,8 +842,20 @@ class ArdourEngine(EngineAdapter):
         names = _proc_names(pid)
         return pid if names and any(n in self.PROC_NAMES for n in names[:2]) else None
 
+    def listening(self):
+        """Le veilleur n'écrit son battement (.engine-status.json) qu'une fois prêt : un battement plus récent que le
+        lancement est celui de CE moteur. La ligne « démarré » du journal peut être celle du lancement d'avant."""
+        if self.pid() is None:
+            return False
+        try:
+            return os.stat(os.path.join(C.PRESETS_DIR, ".engine-status.json")).st_mtime > self.launched_at
+        except OSError:
+            return False
+
     def ready_since(self, t0):
         from .. import monitors
+        if not self.listening():
+            return False
         return monitors._watch_started_since(t0)        # golem_watch.lua écrit la même ligne « démarré. surveille »
 
     def _rack_pids(self):

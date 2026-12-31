@@ -142,9 +142,44 @@ def cpu_pct(interval=0.25):
         return None
 
 
+HWMON = "/sys/class/hwmon"
+# le capteur du PROCESSEUR, par pilote : la mesure qui le résume, dans l'ordre (AMD : Tdie, sans le décalage de
+# certains Tctl ; Intel : le boîtier)
+CPU_SENSORS = {"k10temp": ("Tdie", "Tctl"), "zenpower": ("Tdie", "Tctl"), "coretemp": ("Package id 0",)}
+
+
+def _cpu_sensor():
+    """La température que le pilote du processeur publie, ou None."""
+    def read(*p):
+        with open(os.path.join(HWMON, *p), encoding="utf-8") as f:
+            return f.read().strip()
+    try:
+        chips = sorted(os.listdir(HWMON))
+    except OSError:
+        return None
+    for h in chips:
+        try:
+            wanted = CPU_SENSORS.get(read(h, "name"))
+            if not wanted:
+                continue
+            by_label = {read(h, f): f[:-6] for f in os.listdir(os.path.join(HWMON, h))
+                        if f.startswith("temp") and f.endswith("_label")}
+            for label in wanted:
+                if label in by_label:
+                    t = int(read(h, by_label[label] + "_input")) / 1000.0
+                    if 1 < t < 150:
+                        return round(t, 1)
+        except (OSError, ValueError) as e:
+            _swallowed(e)
+    return None
+
+
 def temp_c():
-    """Température max des zones thermiques (CPU en pratique sur le rack AM5). Windows et macOS : None
-    (aucune sonde sans droits ; la tuile le dit au lieu d'inventer)."""
+    """Température du processeur : son capteur (hwmon), sinon le max des zones thermiques. Le rack AM5 n'a AUCUNE zone
+    thermique (2026-12-31) : la tuile CPU n'y montrait rien. Windows et macOS : None (aucune sonde sans droits)."""
+    t = _cpu_sensor()
+    if t is not None:
+        return t
     best = None
     try:
         base = "/sys/class/thermal"

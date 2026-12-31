@@ -16,7 +16,7 @@ golem runs on any recent x86-64 Linux PC; this is the configuration the scripts 
 | Part | Reference | What matters |
 |---|---|---|
 | Board | Mini-ITX AM5 (ASRock B650I Lightning WiFi) | 2.5 GbE Realtek RTL8125BG (`r8169`), Wi-Fi 6E MediaTek MT7922 (`mt7921e`) |
-| CPU | AMD Ryzen 5 8500G | **Heterogeneous cores**: 2 × Zen 4 (~5.0 GHz) + 4 × Zen 4c (~3.7 GHz), 12 threads, 65 W |
+| CPU | AMD Ryzen 7 7700X | 8 identical Zen 4 cores (up to 5.4 GHz), 16 threads, 32 MB L3, 105 W TDP (65 W in Eco Mode, §4); its basic iGPU is enough for a setup screen |
 | RAM / storage | 16 GB DDR5, NVMe | Room for the OS and the NAM/IR library |
 | Case | 2U rack case | CPU cooler height limited (65 mm in the reference case) |
 | Audio / MIDI | USB audio interface (reference: Universal Audio Volt 276), foot controller on the interface's DIN MIDI, USB keyboard | No PCIe card |
@@ -56,25 +56,30 @@ golem runs on any recent x86-64 Linux PC; this is the configuration the scripts 
 Audio server and REAPER settings (PipeWire in JACK mode, 48 kHz, quantum lowered step by step from
 256 to 64 while watching xruns, `automute=0` in `reaper.ini`) are in `provision/system-tuning.md`.
 
-## 3. Real time on heterogeneous cores (manual)
+## 3. Core and IRQ pinning (manual)
 
-The 8500G's two core types share the ISA, IPC and L3; **only the clock differs**, so a thread on a
+**The reference 7700X needs no core partitioning**: its eight cores are identical, so REAPER's audio
+thread loses nothing by moving to another one. Only the USB IRQ pinning at the end of this section
+applies to it.
+
+Core pinning matters on a CPU with **heterogeneous cores**, such as the Ryzen 5 8500G (2 × Zen 4 +
+4 × Zen 4c). Its two core types share the ISA, IPC and L3; **only the clock differs**, so a thread on a
 Zen 4c core runs about 26 % slower. At 64 samples / 48 kHz (1.33 ms per block), REAPER's audio
 thread migrating to a slow core mid-set cuts the per-block budget by that much: an isolated xrun on
 a heavy NAM chain. The remedy is to keep the audio path on the fast cores. **Nothing in
 `provision/` does this yet.**
 
-**Find the fast cores — never hard-code `cpu0-1`:**
+**On such a CPU, find the fast cores — never hard-code `cpu0-1`:**
 
 ```bash
-# max frequency per CPU: Zen 4 ≈ 5076000, Zen 4c ≈ 3731000
+# max frequency per CPU, 8500G: Zen 4 ≈ 5076000, Zen 4c ≈ 3731000
 for c in /sys/devices/system/cpu/cpu*/cpufreq/cpuinfo_max_freq; do
   echo "$(dirname $(dirname $c) | grep -o 'cpu[0-9]*') $(cat $c)"; done | sort -t u -k2 -n
 cat /sys/devices/system/cpu/cpu*/topology/thread_siblings_list | sort -u   # SMT pairs
 ```
 
 **Partition with systemd `AllowedCPUs`, not `isolcpus`** (`isolcpus` is too blunt on six cores and
-needs a reboot to undo). Example drop-ins, with the CPU lists taken from the detection above:
+needs a reboot to undo). Example drop-ins for the 8500G, with the CPU lists taken from the detection above:
 
 ```ini
 # REAPER: fast cores and their SMT siblings
@@ -92,7 +97,7 @@ AllowedCPUs=2 3 4 5 8 9 10 11
 `amd-pstate` preferred-core support (kernel ≥ 6.9) already biases the scheduler towards the fast
 cores; pinning makes it a guarantee.
 
-**Pin the audio interface's USB controller IRQ** to a fast core (needs `threadirqs`):
+**Pin the audio interface's USB controller IRQ** to one core, a fast one if they differ (needs `threadirqs`):
 
 ```bash
 grep -i xhci /proc/interrupts
@@ -101,19 +106,21 @@ echo 0 | sudo tee /proc/irq/<IRQ>/smp_affinity_list
 
 ## 4. Cooling — the main xrun risk in 2U
 
-A 65 W CPU held at full clock by the `performance` governor, in a shallow 2U case with front-to-back
+A CPU held at full clock by the `performance` governor, in a shallow 2U case with front-to-back
 airflow, throttles under a sustained NAM load with a stock cooler. Throttling is the same per-block
 budget cut as a slow core (§3).
 
 - Use a low-profile cooler made for this (reference: Noctua NH-L9a-AM5, 37 mm), populate the case
   fans and duct the airflow front to back.
+- On a 105 W part such as the 7700X, the BIOS **Eco Mode (65 W)** is the first setting to try if the
+  soak test throttles: it mostly costs all-core clocks, little single-core.
 - **Soak test before relying on it** (30 min):
   ```bash
   watch -n1 'sensors | grep -E "Tctl|Tccd"; cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq'
-  # in parallel: stress-ng --cpu 6 --timeout 1800s, plus a real heavy preset playing
+  # in parallel: stress-ng --cpu 8 --timeout 1800s, plus a real heavy preset playing
   ```
-  Target: Tctl well below 95 °C, fast cores holding their clock. If it throttles, it is the cooler,
-  not the configuration.
+  Target: Tctl well below 95 °C, cores holding their clock. If it throttles, it is the
+  cooling or the power limit, not the audio configuration.
 
 ## 5. USB topology
 
@@ -149,6 +156,7 @@ What matters is the **root hub**, not the port count.
 2. `provision/harden.sh` (USB autosuspend, frozen updates, firewall, mDNS).
 3. `provision/autostart/install-autostart.sh` (governor service, `golem-server.service`).
 4. Manual: low-latency kernel, kernel command line, regulatory domain.
-5. Manual: detect fast cores, add the `AllowedCPUs` drop-ins, pin the xhci IRQ.
+5. Manual: pin the xhci IRQ; on heterogeneous cores only, detect the fast ones and add the
+   `AllowedCPUs` drop-ins.
 6. `lsusb -t`: audio interface alone on its root hub.
 7. 30-minute thermal soak with a real preset; `iperf3` on Ethernet.

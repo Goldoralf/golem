@@ -2452,8 +2452,9 @@ async def auth_claim(request: Request):
 
 
 @router.get("/api/auth/qr")
-def auth_qr(invite: str = ""):
-    """QR d'UNE invitation : encode http://<ip>:8770/app/?auth=<token-invitation>.
+def auth_qr(invite: str = "", fmt: str = "svg"):
+    """QR d'UNE invitation : encode http://<ip>:8770/app/?auth=<token-invitation>. `fmt=url` : la même adresse en
+    texte, pour un appareil qui ne peut pas scanner (un PC sans caméra, 2026-12-31) — même route, même protection.
     GET SENSIBLE (dans auth.SENSITIVE_GET) : local ou appareil déjà autorisé seulement."""
     from . import auth as auth_mod
     tok = auth_mod.invite_token(invite)
@@ -2482,6 +2483,8 @@ def auth_qr(invite: str = ""):
         url = f"http://{ip}:{connect_mod.PORT}/app/connect.html#i={tok}" if ip else None
     if not url:
         return JSONResponse({"error": "no LAN address"}, status_code=404)
+    if fmt == "url":
+        return JSONResponse({"url": url}, headers={"Cache-Control": "no-store"})
     try:
         import qrcode
         import qrcode.image.svg

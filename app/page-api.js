@@ -151,7 +151,9 @@ export function ApiPage({ rig, sub, bare }) {
           ${qr.relay ? '' : html`<b>1.</b> Once: declare this return address in tone3000.com ▸ Settings ▸ API Keys:<br/>
           <code>${qr.redirect_uri}</code><br/>`}
           <b>${qr.relay ? '1' : '2'}.</b> ${qr.desktop ? html`<a href=${safeHref(qr.auth_url)} target="_blank" rel="noopener noreferrer">Open the TONE3000 sign-in on this computer</a>`
-            : qr.relay ? 'Scan the QR with your phone and sign in to TONE3000.' : 'Scan the QR with your phone (on the same network as the golem) and sign in to TONE3000.'}<br/>
+            : html`${qr.relay ? 'Scan the QR with your phone' : 'Scan the QR with your phone (on the same network as the golem)'}${' '}
+              ${/* le téléphone EST souvent l'écran (golem server) : il ne peut pas scanner ce qu'il affiche (2026-12-31) */''}
+              or <a href=${safeHref(qr.auth_url)} target="_blank" rel="noopener noreferrer">sign in on this device</a>.`}<br/>
           <b>${qr.relay ? '2' : '3'}.</b> This panel turns green by itself.
           <div><button class="mini" onClick=${() => { clearInterval(pollRef.current); setQr(null); }}>cancel</button></div>
         </div>
@@ -185,6 +187,7 @@ export function ApiPage({ rig, sub, bare }) {
           <b>Code: <code style="font-size:16px">${pair.code}</code></b><br/>
           Scan the QR (or type the code in golem.fm ▸ golem ▸ Access ▸ Pair a golem) on a device where you're logged in,
           check the code matches, and approve. This panel closes automatically.
+          ${pair.approve_url ? html`<br/><a href=${safeHref(pair.approve_url)} target="_blank" rel="noopener noreferrer">Approve on this device</a>` : ''}
           <div><button class="mini" onClick=${() => { clearInterval(pairPollRef.current); setPair(null); }}>cancel</button></div>
         </div>
       </div>` : ''}

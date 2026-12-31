@@ -315,3 +315,16 @@ def test_le_ticket_peut_porter_l_affichage_d_un_telephone(db, monkeypatch):
     assert (dev["kind"], dev["display"]) == ("Phone", "tablet")
     _ticket(fm, "d2", client="c-two")
     assert auth.device_of(Req(connect.redeem("d2")[1]["token"]))["display"] == "phone"
+
+
+def test_le_lien_d_une_invitation_en_clair_pour_un_appareil_sans_camera(db, monkeypatch):
+    """`fmt=url` rend l'adresse que le QR encode (2026-12-31) ; une invitation inconnue reste un 404."""
+    import json
+
+    from bridge import routes_system
+    monkeypatch.setattr(connect, "addresses", lambda: {"ap": False, "primary": "192.168.0.14"})
+    inv = auth.create_invite(None, None, guest="Sam", days=1)
+    r = routes_system.auth_qr(invite=inv["id"], fmt="url")
+    assert r.status_code == 200 and r.headers["cache-control"] == "no-store"
+    assert json.loads(r.body)["url"] == f"http://192.168.0.14:{connect.PORT}/app/connect.html#i={auth.invite_token(inv['id'])}"
+    assert routes_system.auth_qr(invite="nope", fmt="url").status_code == 404

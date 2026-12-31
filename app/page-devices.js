@@ -13,7 +13,7 @@
 //
 // ⚠ Choisir une puce ici ne change PAS l'espace courant du rack (celui où partent les prises) : ça reste
 // le mode et la feuille du bloc REC (docs/identity.md §3). La puce du courant porte un point vert.
-import { html, useState, useEffect, useAsync, post, del, cls, go } from './lib.js';
+import { html, useState, useEffect, useAsync, post, del, cls, go, safeHref } from './lib.js';
 
 const KIND_ICO = { Phone: '📱', Tablet: '⬛', Computer: '💻' };
 const GUEST_DAYS = [[1, '1 day'], [7, '1 week'], [30, '1 month'], [0, 'No end']];   // 0 = jusqu'à ce qu'on retire l'appareil
@@ -41,7 +41,8 @@ const leftFor = ts => {
 };
 
 export function DevicesPanel() {
-  const { data, err, reload } = useAsync(() => fetch('/api/auth/devices').then(r => r.json()), []);
+  // un appareil appairé mais PAS admin reçoit 403 : la page se taisait (« No device yet », un QR qui ne venait jamais)
+  const { data, err, reload } = useAsync(() => fetch('/api/auth/devices').then(r => r.status === 403 ? { denied: true } : r.json()), []);
   const { data: band, reload: reloadBand } = useAsync(() => fetch('/api/band').then(r => r.json()).catch(() => null), []);
   const { data: imap } = useAsync(() => fetch('/api/inputmap').then(r => r.json()).catch(() => null), []);
   const [space, setSpace] = useState(null);           // id d'espace | GUESTS | null (= le courant)
@@ -55,6 +56,7 @@ export function DevicesPanel() {
   const [arm, setArm] = useState('');
   const armed = key => { if (arm === key) { setArm(''); return true; } setArm(key); setTimeout(() => setArm(a => a === key ? '' : a), 3000); return false; };
 
+  const denied = !!(data && data.denied);
   const devices = (data && data.devices) || [], invites = (data && data.invites) || [];
   const pending = invites[0] || null;
   const bands = (band && band.bands) || [], current = ((band && band.band) || {}).id || null;
@@ -129,15 +131,15 @@ export function DevicesPanel() {
         ${(p.roles || []).slice(0, 3).map(r => html`<span class=${'dv-tag ' + (ROLE_TAG[r] || '')}>${r}</span>`)}
         <span class="dv-ins">${slots.length ? slots.join(' · ') : 'no input'}</span>
       </div>
-      ${mine.length ? mine.map(devRow) : html`<p class="dv-none">No device yet.</p>`}
-      <button class="dv-add" onClick=${() => addFor(p)}>＋ Add a device for ${p.name || p.id}</button>
+      ${mine.length ? mine.map(devRow) : denied ? '' : html`<p class="dv-none">No device yet.</p>`}
+      <button class="dv-add" disabled=${denied} onClick=${() => addFor(p)}>＋ Add a device for ${p.name || p.id}</button>
     </div>`;
   };
 
   const guestCard = () => html`<div class="dv-col">
     <h4>Guests <small>no golem.fm account · access ends on its own</small></h4>
     ${guests.length ? guests.map(devRow) : html`<p class="dv-none">No guest.</p>`}
-    <button class="dv-add" onClick=${() => setSheet({ kind: 'guest' })}>＋ Guest for a day, a week or a month</button>
+    <button class="dv-add" disabled=${denied} onClick=${() => setSheet({ kind: 'guest' })}>＋ Guest for a day, a week or a month</button>
     ${loose.length ? html`<h4 class="sp">Not assigned <small>paired before people existed</small></h4>
       ${loose.map(d => html`<div class="dv-dev" key=${d.id}>
         <span class="k">${KIND_ICO[d.kind] || '📱'}</span>
@@ -192,6 +194,9 @@ export function DevicesPanel() {
       ${shown && shown.kind !== 'personal' ? html`<button class="chip accent" onClick=${() => setSheet({ kind: 'invite' })}>＋ Invite to ${shown.name}</button>` : ''}
     </div>
     ${err ? html`<p class="dv-none">⚠ can't load the device list.</p>` : ''}
+    ${denied ? html`<div class="dv-notes"><div class="dv-note warn"><span class="dv-note-k">⚠ This device is not an admin</span>
+      <span>It cannot see or add devices. On the main device, open this page and tap ☆ next to this one, then come back.</span>
+      <button class="dv-note-go" onClick=${reload}>↻ Check again</button></div></div>` : ''}
     ${/* DEUX BLOCS SUR UNE LIGNE (2026-10-03 : « ces 2 labels sont peu lisibles ») : ce qui manque
           (les entrées sans personne, chacune en pastille, et le geste qui le règle) et où vont les prises.
           L'explication longue passe dans l'infobulle — elle se lit une fois, la pastille à chaque coup d'œil. */''}
@@ -223,6 +228,27 @@ function AddSheet({ sheet, pending, onClose, onCancel, onAdd, busy, fm }) {
   const [days, setDays] = useState(7);
   const who = guest ? (name.trim() || 'the guest') : (sheet.person.name || sheet.person.id);
   const ready = !guest || name.trim().length > 0;
+  // le lien du QR, en clair : un PC sans caméra ne scanne pas, et le téléphone qui AFFICHE le QR non plus (2026-12-31)
+  const inv = pending ? pending.id : '';
+  const { data: link } = useAsync(() => inv ? fetch('/api/auth/qr?fmt=url&invite=' + encodeURIComponent(inv))
+    .then(r => r.ok ? r.json() : null).catch(() => null) : Promise.resolve(null), [inv]);
+  // un vrai lien (l'appui long du téléphone offre copier / partager), mais un appui COPIE au lieu d'ouvrir : ouvert ici,
+  // il remplacerait l'accès de CET appareil — l'admin, le plus souvent — par celui qu'on prépare pour un autre.
+  // Le presse-papiers du navigateur n'existe pas en http : repli par une zone de texte, comme page-pedalboard.js
+  const [copied, setCopied] = useState('');
+  const copyLink = async e => {
+    e.preventDefault();
+    let ok = false;
+    try { await navigator.clipboard.writeText(link.url); ok = true; } catch (_) { /* http : repli plus bas */ }
+    if (!ok) {
+      const t = document.createElement('textarea');
+      t.value = link.url; t.readOnly = true; t.style.cssText = 'position:fixed;top:0;opacity:0';
+      document.body.appendChild(t); t.select(); t.setSelectionRange(0, t.value.length);
+      try { ok = document.execCommand('copy'); } catch (_) { ok = false; }
+      t.remove();
+    }
+    setCopied(ok ? '✓ Link copied' : 'Hold the link to copy it');
+  };
   return html`<div class="dv-sheet-wrap" onClick=${e => e.target.classList.contains('dv-sheet-wrap') && onClose()}>
     <div class="dv-sheet">
       <h3>${guest ? 'Add a guest' : 'Add a device for ' + who}<button class="dv-fl" onClick=${onClose}>✕</button></h3>
@@ -231,6 +257,9 @@ function AddSheet({ sheet, pending, onClose, onCancel, onAdd, busy, fm }) {
         <div class="dv-steps">
           <p><i>1</i><span>${pending.person_name || who} scans this with the phone camera.<br /><small>One device · 15 min</small></span></p>
           <p><i>2</i><span>The app opens already authorized, on that person's lines.</span></p>
+          ${link && link.url ? html`<p class="dv-alt"><b>Can't scan?</b> Open this link on the device to add — not on this one:<br />
+            <a class="dv-link" href=${safeHref(link.url)} onClick=${copyLink}>${link.url}</a><br />
+            <button class="chip" onClick=${copyLink}>${copied || 'Copy the link'}</button></p>` : ''}
           ${/* golem.fm/connect ne trouve qu'un golem APPAIRÉ (son roster vient de golem.fm) : sinon, rien à promettre */''}
           ${fm ? html`<p class="dv-alt"><b>Internet on the rack?</b> No QR needed: open <b>golem.fm/connect</b> on the phone, logged in.</p>` : ''}
           <button class="chip" onClick=${onCancel}>✕ Cancel this invite</button>

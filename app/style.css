@@ -4044,6 +4044,7 @@ html.tiles-still .lpad .lcy-it{animation:none}
 .dv-add{margin-top:auto; min-height:30px; border-radius:7px; border:1px dashed var(--line); background:transparent;
   color:var(--muted); font-size:12px; font-weight:600; cursor:pointer}
 .dv-add:hover{border-color:var(--accent); color:var(--text)}
+.dv-add:disabled{opacity:.45; cursor:not-allowed; border-color:var(--line); color:var(--muted)}
 .dv-none{margin:0; font-size:12px; color:var(--muted); padding:2px}
 .dv-who{min-height:28px; border-radius:7px; border:1px solid var(--accent); background:var(--panel2);
   color:var(--text); font-size:12px; font-weight:700; padding:0 6px}
@@ -9231,3 +9232,38 @@ button.mode-live{background:transparent; cursor:pointer}
 /* le nom ET le compteur, empilés : côte à côte, 141 px ne tenaient pas « Factory Guitar » + « 15/19 » */
 .tb-sl-txt{display:flex; flex-direction:column; align-items:flex-start; justify-content:center; min-width:0; line-height:1.15}
 .tb-sl-txt small{font-size:11px}
+
+/* le lien d'une invitation : un appui le copie, un appui long ouvre le menu du navigateur */
+.dv-link{display:inline-block; margin:4px 0 6px; padding:6px 8px; border-radius:7px; background:var(--bg); color:var(--text);
+  font:12px/1.4 ui-monospace,monospace; overflow-wrap:anywhere}
+
+/* ── L'APP SUR UN TÉLÉPHONE (2026-12-31) : golem server n'a pas d'écran, et le premier appareil appairé est souvent un
+   téléphone. Dessinée pour 1024×600 sans défilement, elle y coupait la barre du haut et le bas des pages. Ici — et
+   SEULEMENT ici : portrait étroit, ou téléphone couché (moins de 430 px de haut) ; le pire écran du parc, 800×480, n'est
+   pas touché — la page DÉFILE et la barre passe sur deux lignes (pas de défilement horizontal : il couperait ses menus). */
+@media (max-width:600px){
+  .topbar{height:auto; min-height:56px; flex-wrap:wrap; gap:6px 10px; padding:6px 10px}
+  .tb-nav{margin-left:auto}
+  .tb-slot{flex:1 1 100%; flex-wrap:wrap; overflow:visible}
+  .tb-slot:empty{display:none}
+  .tb-slot > *{min-width:0; max-width:100%}
+  .tb-slot .sys-tabs{overflow-x:auto; scrollbar-width:none}
+  .tb-slot .sys-tab{flex:none; padding:0 11px}
+  .tb-action{flex-wrap:wrap; margin-right:0}
+  .mst-grid, .dv-members, .dv-cols2, .dv-qrbox{grid-template-columns:minmax(0,1fr)}
+  .api-page{padding:0 10px}
+  .tb-right{flex:1 1 100%; flex-wrap:wrap; min-width:0}
+  .tb-right .live-acts{overflow-x:auto; max-width:100%}
+  .fac-cols{grid-template-columns:minmax(0,1fr)}
+  .sc-row{overflow-x:auto}
+  .dv-mh{flex-wrap:wrap}
+  .dv-ins{margin-left:0; white-space:normal}
+  .qr-panel{flex-direction:column}
+  .qr-panel .qr{flex:none; width:210px; height:210px}
+}
+@media (max-width:600px), (max-height:430px){
+  .system.pg-fit{height:auto; min-height:100%; overflow:visible}
+  .dv-panel, .dv-members{overflow:visible; flex:none}
+  .dv-sheet-wrap{position:fixed; border-radius:0; overflow-y:auto; z-index:40}
+  .dv-sheet{max-height:none}
+}

@@ -3,7 +3,7 @@
 // ACCÈS LIBRE. Un groupe s'y rattache avec un code que son admin approuve sur golem.fm ; le propriétaire n'approuve pas.
 // L'écran le dit avant de montrer le code : ce qui reste sur ce golem s'ouvre par quiconque est devant. Le propriétaire
 // détache ici ; la synchro qui suit retire du rack les chansons, setlists, téléphones et photos du groupe.
-import { html, useState, useEffect, useRef, post, cls, esc } from './lib.js';
+import { html, useState, useEffect, useRef, post, cls, esc, safeHref } from './lib.js';
 
 export function RackBands({ paired }) {
   const [band, setBand] = useState(null);           // GET /api/band
@@ -49,7 +49,8 @@ export function RackBands({ paired }) {
     </svg>` : ''}
     <div class="qr-help">
       <b>Code: <code style="font-size:16px">${att.code}</code></b><br/>
-      An admin of the band scans the QR (or types the code on golem.fm) and approves.${' '}
+      An admin of the band scans the QR (or types the code on golem.fm) and approves
+      ${att.approve_url ? html` — or <a href=${safeHref(att.approve_url)} target="_blank" rel="noopener noreferrer">on this device</a>` : ''}.${' '}
       <b>Anyone at this screen can open what is kept on this golem</b>: upload your takes, then remove them from here.
       <div><button class="mini" onClick=${cancel}>cancel</button></div>
     </div>

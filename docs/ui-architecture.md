@@ -12,6 +12,11 @@ app **never scrolls**: it **navigates** (tabs, drill-in, paged grids, drawers). 
 in height. Every page must fit the screen; check it rendered in that format, not in a full browser window.
 Visible text is in English; the brand is written `/golem_` or `golem`.
 
+**Exception, a phone** (CODED 2026-12-31): `golem server` has no screen, and the first paired device is often a phone. At
+600 px wide or less, or 430 px high or less, the full app **scrolls vertically**, its top bar wraps and two-column pages
+stack (end of `app/style.css`). 1024×600 and 800×480 are untouched. A QR code always comes with a link: the phone that
+shows it cannot scan it.
+
 ## 1. The five hubs
 
 `app/main.js` `NAV` (order: from "now" to "stock"):

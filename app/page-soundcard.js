@@ -25,7 +25,10 @@ const G = {
   phones: html`<svg viewBox="0 0 64 64" class="sc-g"><circle cx="32" cy="36" r="22" fill="none" stroke="currentColor" stroke-width="3"/>
     <circle cx="32" cy="36" r="7" fill="currentColor"/>
     <path d="M20 14a12 12 0 0 1 24 0" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/></svg>`,
+  xlr: html`<svg viewBox="0 0 64 64" class="sc-g"><circle cx="32" cy="32" r="28" fill="none" stroke="currentColor" stroke-width="3"/>
+    <circle cx="32" cy="43" r="4.5" fill="currentColor"/><circle cx="20" cy="26" r="4.5" fill="currentColor"/><circle cx="44" cy="26" r="4.5" fill="currentColor"/></svg>`,
 };
+const FACE_G = { combo: G.combo, trs: G.jack, xlr: G.xlr };
 
 // ── l'INSTRUMENT PRÉCIS d'une entrée (2026-12-01, bridge/instruments.py) : un NOM seulement (« Trumpet 1 » au lieu
 // de « Line 1 »), le rôle de l'entrée reste ce qui monte les lanes. Ceux de la personne de l'entrée d'abord (roster
@@ -73,6 +76,25 @@ const Pin = ({ n, icon, on, sel, pair, pair2, veto, onTap, title }) => html`
   <button class=${cls('sc-pin', on && 'on', sel && 'sel', pair && 'pair', pair2 && 'pair2', veto && 'veto')} onClick=${onTap} title=${title}>
     <b>${n}</b><span>${icon || '·'}</span></button>`;
 const Pins = pins => html`<div class="sc-pins">${pins}</div>`;
+
+// — LA FACE D'UNE CONSOLE (2026-12-31, maquette mockups/soundcard-xr18.html) : les VRAIES prises d'une carte décrite par
+// library/catalog/card-panels.json. Un XR18 dessiné par ses canaux USB montrait 18 sorties qu'il n'a pas. —
+const FaceJack = ({ glyph, n, name, icon, on, desk, sel, veto, title, onTap, at }) => html`
+  <button style=${at} class=${cls('sc-fj', on && 'on', desk && 'desk', sel && 'sel', veto && 'veto')} title=${title} onClick=${onTap}>
+    <span class="t">${icon || '\u00A0'}</span>${glyph}<b>${n}${name ? html` <i>${name}</i>` : ''}</b></button>`;
+// Un bloc de la ligne (INPUTS, OUTPUTS, USB, MIDI) : toujours DEUX rangs, `cols` colonnes, un titre — comme la Volt.
+const FaceGroup = (label, cols, jacks, k) => html`<div class=${cls('sc-fg', k)}><h5>${label}</h5>
+  <div class="sc-fgrid" style=${`grid-template-columns:${typeof cols === 'number' ? `repeat(${cols},minmax(46px,1fr))` : cols}`}>${jacks}</div></div>`;
+// Les familles de prises d'un côté de la carte (1-16 puis LINE ; AUX, MAIN puis PHONES) côte à côte dans UNE grille.
+const placeFace = groups => {
+  let col = 1; const out = [];
+  for (const g of groups) {
+    const n = g.from ? g.to - g.from + 1 : g.names ? g.names.length : g.count, per = g.per_row || 1;
+    for (let k = 0; k < n; k++) out.push({ g, k, at: `grid-column:${col + k % per};grid-row:${n === 1 ? '1 / span 2' : 1 + Math.floor(k / per)}` });
+    col += per;
+  }
+  return { cols: col - 1, jacks: out };
+};
 
 
 export function SoundcardPage({ rig }) {
@@ -227,9 +249,9 @@ export function SoundcardPage({ rig }) {
       body: html`<div class="sc-drow"><span>Stereo pair</span>
         <button class="sc-chip onn" onClick=${() => setPair(c - 1, false)}><${Icon} id="link" /> unlink</button></div>` };
     const clip = ((s.clip || {})[`in${c}`]);                // écrêtage d'entrée (state.clip, 2026-09-14)
-    return { name: html`INPUT ${c} — ${desktop ? (inputNames[c - 1] || 'audio input') : (inName(ch) || 'combo XLR / jack')}${linked ? ` (stereo ${c}+${c + 1})` : ''}`,
+    return { name: html`INPUT ${c} — ${desktop ? (inputNames[c - 1] || 'audio input') : (inName(ch) || (face && c > 16 ? 'line jack' : 'combo XLR / jack'))}${linked ? ` (stereo ${c}+${c + 1})` : ''}`,
       status: clip && clip.age < 3 ? `⚠ clipping — input hits 0 dBFS: lower the gain on the interface (${clip.count}×)`
-        : clip ? `active — clipped ${clip.count}× this session: lower the gain on the interface` : cap ? 'active — captured by the audio engine' : 'engine not holding the card',
+        : clip ? `active — clipped ${clip.count}× this session: lower the gain on the interface` : onReturn(c) ? 'golem comes back on this channel — its jack is not heard' : cap ? 'active — captured by the audio engine' : 'engine not holding the card',
       body: inBody(ch) };
   };
   const outDetail = c => ({
@@ -286,6 +308,7 @@ export function SoundcardPage({ rig }) {
           ? 'Whammy glue muted (scenes arming it are logged, never silent). FCB1010 SysEx flash stays available — maintenance, not performance.'
           : 'Outboard control (Whammy DT : pitch CC11, mode PC) + FCB1010 flash.'}</p>` }),
     usb1: () => usbDetail(0), usb2: () => usbDetail(1), usb3: () => usbDetail(2), usb4: () => usbDetail(3),
+    usb5: () => usbDetail(4), usb6: () => usbDetail(5), usb7: () => usbDetail(6), usb8: () => usbDetail(7),
   };
   const usbDetail = i => {
     const d = usbAt(i);
@@ -338,8 +361,62 @@ export function SoundcardPage({ rig }) {
     let m;
     if ((m = /^in(\d+)$/.exec(id))) return inDetail(parseInt(m[1], 10));
     if ((m = /^out(\d+)$/.exec(id))) return outDetail(parseInt(m[1], 10));
+    if (face && (id === 'return' ? ret : id.startsWith('face:'))) return faceDetail(id);
     return DETAILS[id] ? DETAILS[id]() : null;
   };
+  // ── la console : ses prises de sortie, et la paire où golem revient ──
+  const face = (!desktop && sc && sc.card && sc.card.panel) || null;
+  const ret = (face && sc.card.returns) || null;
+  const pairTxt = p => String(p || '').replace('-', '/');
+  const [retBusy, setRetBusy] = useState('');
+  const [retErr, setRetErr] = useState('');
+  const setReturn = async pair => {
+    setRetBusy(pair); setRetErr('');
+    const r = await post('/api/cards/main-out', { pair }).catch(e => (e && e.body) || { error: 'golem did not answer' });
+    if (r && r.error) { setRetErr(r.error); setRetBusy(''); return; }
+    setTimeout(() => { setRetBusy(''); reload(); }, 12000);          // le moteur relancé redit la paire qu'il tient
+  };
+  const usbN = (sc && sc.usb_count) || 4;
+  const setUsbN = async n => { await post('/api/cards/usb-count', { count: n }).catch(() => {}); reload(); reloadImap(); };
+  const onReturn = c => !!(ret && ret.active.split('-').includes(String(c)));
+  const faceDetail = id => {
+    if (id === 'return') return { name: `Where golem comes back on the ${face.name}`, status: retBusy ? 'restarting the engine…' : '',
+      body: html`<div class="sc-drow sc-roles"><span>Channels</span>
+          ${ret.options.map(p => html`<button class=${cls('sc-chip', (retBusy || ret.active) === p && 'onn')} disabled=${!ret.supported || !!retBusy || ret.active === p}
+            title="saves the pair and restarts the audio engine: about 10 s without sound" onClick=${() => setReturn(p)}>${pairTxt(p)}</button>`)}</div>
+        ${retErr ? html`<p class="sc-veto-note">⚠ ${esc(retErr)}</p>` : ''}
+        ${ret.supported ? html`<p class="muted">On the ${face.name}, set channel ${pairTxt(ret.active)} to <b>USB</b> in ${ret.app}. A channel plays its jack or golem, never both.</p>`
+          : html`<p class="muted">This audio engine always comes back on 1/2: set channels 1 and 2 to <b>USB</b> in ${ret.app}, and plug the instruments from 3 up.</p>`}` };
+    const [g, i] = id.slice(5).split(':');
+    const grp = (face.outputs || []).find(o => o.id === g);
+    if (!grp) return null;
+    return { name: `${grp.label} ${grp.names ? grp.names[+i] : +i + 1}`.trim(), status: `mixed on the ${face.name}`,
+      body: html`<p class="muted">The ${face.name} decides what comes out here, in ${ret ? ret.app : 'its own app'}. golem reaches it through channel ${pairTxt(ret && ret.active)}.</p>` };
+  };
+  const FaceRow = () => {
+    const ins = placeFace(face.inputs), outs = placeFace(face.outputs);
+    return html`<div class="sc-row sc-face">
+      <div class="sc-rl"><b>CARD</b><small>${face.name}</small></div>
+      ${FaceGroup('INPUTS', `repeat(${ins.cols - 1},minmax(42px,1fr)) minmax(88px,1.5fr)`, ins.jacks.map(({ g, k, at }) => {
+        const c = g.from + k, e = pIn(String(c)), has = !!(e && e.role && e.role !== 'none'), back = onReturn(c);
+        return html`<${FaceJack} at=${at} glyph=${FACE_G[g.jack]} n=${g.names ? 'LINE ' + c : c} name=${g.names && g.names[k]} on=${cap && has} sel=${sel === 'in' + c} veto=${vetoIn(String(c))}
+          icon=${has ? html`<${Icon} id=${e.role} fallback=${e.icon} />` : back ? html`<${Icon} id="monitors" />` : null}
+          title=${has ? (e.title || e.name || '') + (e.person_name ? ' · ' + e.person_name : '') : back ? `golem comes back on channel ${c}` : `IN ${c} — unassigned`}
+          onTap=${() => setSel(sel === 'in' + c ? null : 'in' + c)} />`;
+      }), 'ins')}
+      ${FaceGroup('OUTPUTS', outs.cols, outs.jacks.map(({ g, k, at }) => {
+        const id = `face:${g.id}:${k}`;
+        return html`<${FaceJack} at=${at} glyph=${FACE_G[g.jack]} n=${(g.id === 'aux' ? 'AUX' : g.label) + (g.names ? (g.names[k] ? ' ' + g.names[k] : '') : ' ' + (k + 1))} desk=${true} sel=${sel === id}
+          title=${`mixed on the ${face.name}`} onTap=${() => setSel(sel === id ? null : id)} />`;
+      }), 'outs')}
+    </div>`;
+  };
+  // la suite de la ligne RACK : le MIDI, puis la paire où golem revient (retour du mainteneur, 31/12 : deux lignes, pas une barre de plus)
+  const FaceTail = () => html`${FaceGroup('MIDI', 2, [['midiin', 'IN', midi.in_active, 'midi_in'], ['midiout', 'OUT', midi.out_active, 'midi_out']].map(([id, n, live, k]) => html`
+      <${FaceJack} glyph=${G.din} n=${n} on=${!!live && dinCur(k).role !== 'none'} sel=${sel === id} title=${dinCur(k).label || ''}
+        icon=${dinCur(k).role !== 'none' ? dinName(k) : null} onTap=${() => setSel(sel === id ? null : id)} />`), 'midi')}
+    ${ret ? html`<div class="sc-fg ret"><h5>GOLEM COMES BACK ON</h5><button class=${cls('sc-return', sel === 'return' && 'sel')} onClick=${() => setSel(sel === 'return' ? null : 'return')}>
+      <${Icon} id="monitors" /><b>${pairTxt(ret.active)}</b><em>Change ›</em></button></div>` : ''}`;
   const det = detailFor(sel);
 
   // J(id, glyphe, nom technique, actif, TAG input-map au-dessus, sous-titre en-dessous)
@@ -446,7 +523,7 @@ export function SoundcardPage({ rig }) {
       ${/* UNE PRISE OUVERTE COMPACTE LA FACE ARRIÈRE (2026-11-28, le mainteneur : « le panneau génère un scroll, lecture et mise à jour
             peu ergonomiques ») : glyphes réduits, sous-libellés tus — la fiche prend la place, l'onglet ne défile plus. */''}
       <div class=${cls('sc-board2', det && 'sc-compact')}>
-        <div class="sc-row">
+        ${face ? FaceRow() : html`<div class="sc-row">
           <div class="sc-rl"><b>CARD</b><small class=${cls(!(sc && sc.card && sc.card.present) && 'off')}>${sc && sc.card && sc.card.present ? esc(sc.card.name || sc.card.alsa) : 'none'}</small></div>
           ${Group('INPUTS', nIn > 6
             ? Pins(Array.from({ length: nIn }, (_, i) => { const c = i + 1, e = pIn(String(c)), linked = pairAt(c), first = c % 2 === 1;
@@ -479,19 +556,25 @@ export function SoundcardPage({ rig }) {
                           desktop ? outputNames[c - 1] : null); }),
                ...(desktop ? [] : [J('phones', G.phones, 'PHONES', pb, null, 'mirrors main')])], nOut > 6 && 'pins')}
           ${nOut > 6 && !desktop ? Group('', [J('phones', G.phones, 'PHONES', pb, null, 'mirrors main')]) : ''}
-        </div>
+        </div>`}
         <div class="sc-row">
           ${/* Windows/macOS aussi depuis le 2026-10-02 (« je n'ai pas de 2e ligne USB et MIDI ») :
                 USB n = les autres ports MIDI de l'OS, MIDI IN/OUT = les ports choisis (bridge/desktop_midi.py) */''}
           <div class="sc-rl"><b>${desktop ? 'MIDI' : 'RACK'}</b><small>${desktop ? 'this computer' : 'golem'}</small></div>
-          ${Group('USB', [0, 1, 2, 3].map(i => J('usb' + (i + 1), G.usb, 'USB ' + (i + 1), !!(usbOf(i) && usbOf(i).bound) || !!usbAt(i), usbTag(i), usbSub(i), vetoUsb(i))), 'usb')}
+          ${face ? html`${FaceGroup(html`USB<span class="sc-usbn edit-only"><button disabled=${usbN <= 1} title="one USB socket fewer on this rack" onClick=${() => setUsbN(usbN - 1)}>−</button>
+                <button disabled=${usbN >= 8} title="one more USB socket on this rack" onClick=${() => setUsbN(usbN + 1)}>＋</button></span>`, Math.ceil((usbN + 1) / 2), html`
+              <div class="sc-fj on host" title="the cable to the sound card"><span class="t">${face.name}</span>${G.usb}<b>\u00A0</b></div>
+              ${Array.from({ length: usbN }, (_, i) => html`<${FaceJack} glyph=${G.usb} n=${'USB ' + (i + 1)} on=${(!!(usbOf(i) && usbOf(i).bound) || !!usbAt(i)) && !vetoUsb(i)} veto=${vetoUsb(i)}
+                icon=${usbTag(i) || (usbAt(i) ? esc(usbAt(i).name) : null)} sel=${sel === 'usb' + (i + 1)} title=${usbSub(i) || 'USB ' + (i + 1) + ' — nothing connected'}
+                onTap=${() => setSel(sel === 'usb' + (i + 1) ? null : 'usb' + (i + 1))} />`)}`, 'usb')}${FaceTail()}`
+          : html`${Group('USB', Array.from({ length: usbN }, (_, i) => J('usb' + (i + 1), G.usb, 'USB ' + (i + 1), !!(usbOf(i) && usbOf(i).bound) || !!usbAt(i), usbTag(i), usbSub(i), vetoUsb(i))), 'usb')}
           ${Group('MIDI', [J('midiin', G.din, 'MIDI IN', !!midi.in_active && dinCur('midi_in').role !== 'none', dinName('midi_in'), desktop ? midi.in_port : null),
-                           J('midiout', G.din, 'MIDI OUT', !!midi.out_active && dinCur('midi_out').role !== 'none', dinName('midi_out'), desktop ? midi.out_port : null)])}
+                           J('midiout', G.din, 'MIDI OUT', !!midi.out_active && dinCur('midi_out').role !== 'none', dinName('midi_out'), desktop ? midi.out_port : null)])}`}
         </div>
       </div>
       <div class=${cls('sc-detail', !det && 'empty')}>
         ${det ? html`<div class="sc-dhead"><b>${det.name}</b><span class=${cls('sc-status', det.status.startsWith('active') || det.status.includes('connected (') || det.status.startsWith('mirrors') ? 'on' : '')}>${det.status}</span></div>${det.body}`
-              : html`<span class="muted">Tap a jack to see its status — green = plugged / in use.</span>`}
+              : html`<span class="muted">${face ? `Tap a jack to see what it does. Grey outputs are mixed on the ${face.name} itself.` : 'Tap a jack to see its status — green = plugged / in use.'}</span>`}
       </div>
       ${/* LA PREMIÈRE RENCONTRE (maquette, écran 2) : la carte vient d'être semée sous un nom nouveau et golem.fm la
             connaît d'un autre rack — une question, une fois ; « Later » sème les défauts et laisse le chip */''}

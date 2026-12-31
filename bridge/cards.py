@@ -60,7 +60,7 @@ def engine_card(now=None):
         latency, source = round(1000.0 * (lin + lout) / sr, 1), "driver"
     else:
         latency, source = nominal, "nominal"
-    return {"present": present, "inputs": _int("inputs"), "outputs": _int("outputs"), "sample_rate": sr, "buffer": buf,
+    return {"present": present, "main_out": _int("main_out"), "inputs": _int("inputs"), "outputs": _int("outputs"), "sample_rate": sr, "buffer": buf,
             "latency_ms": latency, "latency_source": source, "nominal_ms": nominal}
 
 
@@ -488,6 +488,42 @@ def remember(cid):
     os.makedirs(CARDS_DIR, exist_ok=True)
     _wja(_path(cid), merged, indent=1)
     return merged
+
+
+# ── LA FACE DE LA CARTE ET LA PAIRE DE RETOUR (2026-12-31, docs/gear-registry.md §1) ─────────────────────────────────
+# Un XR18 a 18 canaux USB dans chaque sens, mais ses prises de sortie (AUX, MAIN, PHONES) sont mixées par LUI : les 18
+# « sorties » que golem dessinait n'existent pas. library/catalog/card-panels.json décrit les vraies prises, par clé USB.
+# Un canal du XR18 écoute SA PRISE OU l'USB, jamais les deux : golem qui revient sur 1/2 est muet dès qu'une guitare est
+# branchée en 1. Il revient donc sur une paire choisie (`main_out` du descripteur, 17-18 par défaut).
+PANELS_PATH = os.path.join(C.ROOT, "library", "catalog", "card-panels.json")
+
+
+def panel(cid):
+    """Les vraies prises de la carte (card-panels.json), ou None : l'écran dessine alors ses canaux."""
+    usb = (known(cid) or {}).get("usb") if cid else None
+    if not usb:
+        return None
+    try:
+        with open(PANELS_PATH, encoding="utf-8") as f:
+            return (json.load(f).get("panels") or {}).get(usb)
+    except (OSError, ValueError) as e:
+        _swallowed(e)
+        return None
+
+
+def main_out(cid):
+    """La paire où golem revient sur cette carte : « 17-18 ». « 1-2 » pour toute carte sans face décrite."""
+    ret = (panel(cid) or {}).get("returns") or {}
+    want = (known(cid) or {}).get("main_out") if cid else None
+    return want if want in (ret.get("options") or []) else ret.get("default") or "1-2"
+
+
+def set_main_out(cid, pair):
+    """Écrit le choix dans le descripteur (gardé par remember). ValueError : paire que cette carte n'offre pas."""
+    opts = ((panel(cid) or {}).get("returns") or {}).get("options") or []
+    if pair not in opts:
+        raise ValueError(f"this card has no return pair {pair!r}")
+    _wja(_path(cid), {**known(cid), "main_out": pair}, indent=1)
 
 
 def midi_out_port(cid):

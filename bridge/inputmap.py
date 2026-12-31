@@ -329,7 +329,17 @@ def _midi_role():
 # XR18. Quatre ports fixes, USB 1..4, toujours listés ; un port lié (soundcard.json usb<n>) porte un
 # rôle (keys / pads / keys-pads), un numéro dans son rôle (partagé avec les entrées audio : « Keys +
 # Pads 1 ») et une personne. Un port sans appareil reste affiché, non cochable.
-USB_PORTS = 4
+USB_PORTS = 4                                  # par défaut ; le nombre RÉEL se règle (usb_count), un boîtier 2U en a 6 ou 7
+USB_PORTS_MAX = 8
+
+
+def usb_count():
+    """Combien de prises USB pour des instruments ce golem montre (config/io.json `usb_ports`, 4 par défaut)."""
+    try:
+        with open(os.path.join(C.CONFIG_DIR, "io.json"), encoding="utf-8") as f:
+            return max(1, min(USB_PORTS_MAX, int(json.load(f)["usb_ports"])))
+    except (OSError, ValueError, KeyError, TypeError):
+        return USB_PORTS
 USB_ROLES = ("keys", "pads", "keys-pads", "drums", "none")   # drums : un module de batterie en USB-MIDI (docs/drums-kit.md)
 
 
@@ -354,9 +364,9 @@ def _usb_write(cfg):
 
 
 def usb_ports():
-    """Les USB_PORTS ports du rack, liés ou non — BRUTS (le numéro et le libellé viennent de current())."""
+    """Les usb_count() ports du rack, liés ou non — BRUTS (le numéro et le libellé viennent de current())."""
     cfg, out = _usb_cfg(), []
-    for n in range(1, USB_PORTS + 1):
+    for n in range(1, usb_count() + 1):
         b = cfg.get(f"usb{n}")
         bound = isinstance(b, dict) and bool(b.get("enabled"))
         roles = (b.get("roles") or ["keys", "pads"]) if bound else []
@@ -381,8 +391,8 @@ def _usb_update(ch, role=None, person=..., nth=...):
     from . import devices
     m = re.fullmatch(r"usb([1-9])", str(ch))
     port = int(m.group(1)) if m else 0
-    if not 1 <= port <= USB_PORTS:
-        raise ValueError(f"USB port must be 1..{USB_PORTS}")
+    if not 1 <= port <= usb_count():
+        raise ValueError(f"USB port must be 1..{usb_count()}")
     key = devices.key_at(port)
     if role is not None:
         if role not in USB_ROLES:

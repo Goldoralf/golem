@@ -139,6 +139,19 @@ DEVICE = os.environ.get("GOLEM_ENGINE_DEVICE")
 BACKEND = os.environ.get("GOLEM_ENGINE_BACKEND")
 
 
+def main_out_env():
+    """La paire où golem revient sur une console (cards.main_out) : relue à chaque lancement, comme la carte. Rien quand
+    c'est 1-2, ni quand la carte est épinglée (un banc)."""
+    if DEVICE is not None:
+        return {}
+    try:
+        from .. import cards
+        first = int(cards.main_out(C.alsa_card()).split("-")[0])
+    except Exception:
+        return {}
+    return {"GOLEM_ENGINE_MAIN_OUT": str(first)} if first > 1 else {}
+
+
 def launch_target():
     """(backend, carte) avec lesquels lancer le moteur MAINTENANT : l'épinglé s'il y en a un, sinon la carte active."""
     dev = DEVICE if DEVICE is not None else (card_device() or "")
@@ -903,6 +916,7 @@ class ArdourEngine(EngineAdapter):
         buf = card_buffer() if device else None
         if buf:
             env["GOLEM_ENGINE_BUFFER"] = str(buf)              # le buffer de la carte (Windows : Settings ▸ Audio)
+        env.update(main_out_env())
         shim = mlock_shim()
         if shim:
             env["LD_PRELOAD"] = shim                            # le moteur ne part jamais en swap (provision/golem-mlock.c)

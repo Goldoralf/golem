@@ -53,6 +53,20 @@ Local state (git-ignored). Module `bridge/cards.py`.
 - ALSA gives the **number** of channels, never their **independence** (a headphone jack usually
   mirrors OUT 1–2). That is declared (`phones`), never guessed ([mixer.md](mixer.md) §5).
 
+### The face of a mixer (CODED 2026-12-31)
+
+`library/catalog/card-panels.json` describes the **real connectors** of a card, by USB id (`cards.panel`). The Soundcard
+page draws them instead of the USB channels: an XR18 has 18 channels each way, but its outputs (AUX, MAIN, PHONES) are
+mixed on the unit. A card without a face keeps the channel view.
+
+On such a mixer a channel plays **its jack or the USB return, never both**. golem's `1-2` therefore comes back on a chosen
+pair, `main_out` in the descriptor (kept by `remember`), 17-18 by default on the XR18. The bridge passes it to the Golem
+Engine at launch (`GOLEM_ENGINE_MAIN_OUT`, its first channel); there it is an **alias** of outputs 1 and 2, every other
+number keeps its channel. The engine reports `main_out` in its status: without it (REAPER, an engine up to g14) golem comes
+back on 1-2 and the page says so. The channel's USB switch is set by hand in X AIR Edit.
+
+The number of USB sockets drawn is told by the user (`usb_ports` in `config/io.json`, 4 by default, 8 at most).
+
 ### Routes (`bridge/routes_system.py`, admin)
 
 | Route | Effect |
@@ -60,6 +74,8 @@ Local state (git-ignored). Module `bridge/cards.py`.
 | `GET /api/cards` | `{active, connected[], registry[]}`; connected cards carry `known`, `ignored`, `active`, `candidate` (connected, not active, not ignored — drives the "switch" banner); registry cards carry `connected`, `active`, `prepared` (an input map exists) |
 | `POST /api/cards/adopt {id}` | adopt a connected card (§2) |
 | `POST /api/cards/declare {id, name, inputs, outputs}` | declare a card never plugged (§3) |
+| `POST /api/cards/main-out {pair}` | the pair golem comes back on (a mixer); restarts the Golem Engine |
+| `POST /api/cards/usb-count {count}` | how many USB sockets this golem shows, 1 to 8 |
 | `POST /api/cards/ignore {id}` | never propose this card (e.g. a dock's audio); descriptor kept |
 
 ## 2. Adopting a card

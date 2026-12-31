@@ -1,0 +1,72 @@
+{
+ "_doc": "The real connectors of a sound card, by USB id: the Soundcard page draws them instead of the USB channel grid (docs/gear-registry.md §1). mixer: true = the outputs are mixed on the card itself, golem comes back on the pair `returns.default`.",
+ "panels": {
+  "1397:00d4": {
+   "name": "XR18",
+   "mixer": true,
+   "source": "X AIR user manual, Callouts and Channel tab; connectors listed by the maintainer from the unit; the row order is not confirmed yet (2026-12-31)",
+   "inputs": [
+    {
+     "id": "mic",
+     "label": "INPUTS 1–16",
+     "note": "1 and 2 take a guitar directly",
+     "jack": "combo",
+     "from": 1,
+     "to": 16,
+     "per_row": 8
+    },
+    {
+     "id": "line",
+     "label": "LINE IN",
+     "jack": "trs",
+     "from": 17,
+     "to": 18,
+     "per_row": 1,
+     "names": [
+      "L/mono",
+      "R"
+     ]
+    }
+   ],
+   "outputs": [
+    {
+     "id": "aux",
+     "label": "AUX OUT",
+     "jack": "xlr",
+     "count": 6,
+     "per_row": 3
+    },
+    {
+     "id": "main",
+     "label": "MAIN",
+     "jack": "xlr",
+     "names": [
+      "L",
+      "R"
+     ],
+     "per_row": 1
+    },
+    {
+     "id": "phones",
+     "label": "PHONES",
+     "jack": "trs",
+     "names": [
+      ""
+     ],
+     "per_row": 1
+    }
+   ],
+   "midi": true,
+   "returns": {
+    "default": "17-18",
+    "options": [
+     "17-18",
+     "15-16",
+     "13-14",
+     "1-2"
+    ],
+    "app": "X AIR Edit"
+   }
+  }
+ }
+}

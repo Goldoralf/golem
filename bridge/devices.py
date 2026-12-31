@@ -31,7 +31,7 @@ from .golog import get
 
 log = get("devices")
 
-MAX_PORTS = 4
+MAX_PORTS = 8
 _SEEN_THROTTLE = 60.0
 _seen_at = 0.0
 

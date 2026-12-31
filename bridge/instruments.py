@@ -24,7 +24,7 @@ REMOTE_FILE = os.path.join(C.CONFIG_DIR, "instruments.remote.json")
 ROLES = ("guitar", "bass", "voice", "keys", "drums", "pads", "keys-pads", "line")
 ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,47}$")
 
-_cache = {"key": None, "data": None}
+_cache = {"key": "", "data": None}               # « » et non None : None = « pas de fichier », et load() rendait None (rack neuf)
 
 
 def _valid(d):

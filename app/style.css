@@ -9233,6 +9233,40 @@ button.mode-live{background:transparent; cursor:pointer}
 .tb-sl-txt{display:flex; flex-direction:column; align-items:flex-start; justify-content:center; min-width:0; line-height:1.15}
 .tb-sl-txt small{font-size:11px}
 
+/* ── LA FACE D'UNE CONSOLE (2026-12-31, mockups/soundcard-xr18.html) : les vraies prises du XR18, golem qui revient ── */
+.sc-face{overflow:hidden}
+.sc-face .sc-rl,.sc-face+.sc-row .sc-rl{width:66px}
+.sc-fg{padding:7px 10px; display:flex; flex-direction:column; gap:3px}
+.sc-fg+.sc-fg{border-left:1px solid var(--line)}
+.sc-fg.ins{flex:9 1 0} .sc-fg.outs{flex:5.6 1 0} .sc-fg.usb{flex:5 1 0} .sc-fg.midi{flex:2 1 0} .sc-fg.ret{flex:2.6 1 0}
+.sc-fg h5{margin:0; font-size:10.5px; letter-spacing:.1em; font-weight:700; color:var(--muted); text-align:center; white-space:nowrap}
+.sc-fgrid{display:grid; gap:2px; flex:1; align-items:center}
+.sc-fj{background:none; border:1px solid transparent; border-radius:9px; color:#6b7688; display:flex; flex-direction:column; align-items:center;
+  justify-content:flex-end; gap:1px; padding:1px 3px 2px; height:64px; min-width:42px; cursor:pointer}
+.sc-row .sc-fj .sc-g,.sc-row .sc-fj .sc-g.xl{width:31px; height:31px; margin:0; flex:none}
+.sc-row .sc-fj .sc-g.usb{width:36px; height:25px; margin:0}
+.sc-fj .t{flex:none; font-size:13px; height:15px; line-height:15px; display:flex; align-items:center; max-width:120px; overflow:hidden; white-space:nowrap}
+.sc-fj b{font-size:11px; color:var(--text); white-space:nowrap} .sc-fj i{font-style:normal; font-weight:500; font-size:10px; color:var(--muted)}
+.sc-fj:hover{border-color:var(--line)}
+.sc-fj.on{color:var(--funk)}
+.sc-fj.desk{color:#4a5262} .sc-fj.desk b{color:var(--muted)}
+.sc-fj.veto{opacity:.42}
+.sc-fj.sel{border-color:var(--accent)}
+.sc-fj.host{cursor:default; box-sizing:border-box}
+.sc-face+.sc-row .sc-fg{padding:4px 10px} .sc-face+.sc-row .sc-fg h5{height:24px; line-height:24px} .sc-fg.usb .sc-fj{height:50px}
+.sc-fg.usb .sc-fj .t,.sc-fg.midi .sc-fj .t{font-size:11px; font-weight:700; gap:4px}
+.sc-usbn{margin-left:10px} .sc-usbn button{min-width:30px; min-height:0; height:22px; line-height:18px; padding:0 8px; margin-left:3px; border-radius:7px; border:1px solid var(--line); background:var(--panel2); color:var(--text); font-size:12px; cursor:pointer}
+.sc-return{align-self:center; margin:auto 0; display:flex; align-items:center; gap:10px; padding:10px 14px; border-radius:10px; color:var(--text); cursor:pointer;
+  border:1px solid color-mix(in srgb,var(--funk) 45%,var(--line)); background:color-mix(in srgb,var(--funk) 8%,transparent)}
+.sc-return .ic{color:var(--funk); font-size:20px; flex:none} .sc-return b{font-size:18px} .sc-return em{font-style:normal; font-weight:700; font-size:12px; color:var(--muted); white-space:nowrap}
+.sc-return.sel{border-color:var(--accent)}
+.sc-fg.midi .sc-fj .t{max-width:88px; display:block; text-align:center; text-overflow:ellipsis}
+/* une fiche ouverte : la face se resserre, la fiche d'une entrée (Instrument, Plays, Person) tient sans défiler */
+.sc-compact .sc-fg.sc-fg{padding:3px 10px} .sc-compact .sc-fg.sc-fg h5{height:18px; line-height:18px} .sc-compact .sc-fg.sc-fg .sc-fj{height:52px; gap:0; padding-bottom:0}
+.sc-compact .sc-fg.usb.usb .sc-fj{height:42px} .sc-compact .sc-row .sc-fj .sc-g,.sc-compact .sc-row .sc-fj .sc-g.xl{width:23px; height:23px}
+.sc-compact .sc-row .sc-fj .sc-g.usb{width:28px; height:15px} .sc-compact .sc-usbn button{height:18px; line-height:14px} .sc-compact .sc-fj .t{height:14px; line-height:14px}
+@media (max-width:600px){ .sc-fg.sc-fg{flex:none} }
+
 /* le lien d'une invitation : un appui le copie, un appui long ouvre le menu du navigateur */
 .dv-link{display:inline-block; margin:4px 0 6px; padding:6px 8px; border-radius:7px; background:var(--bg); color:var(--text);
   font:12px/1.4 ui-monospace,monospace; overflow-wrap:anywhere}

@@ -576,6 +576,42 @@ async def cards_declare(body: dict):
     return {"ok": True, "card": d}
 
 
+@router.post("/api/cards/main-out")
+async def cards_main_out(body: dict):
+    """La paire où golem revient sur une console (« 17-18 ») : écrite dans le descripteur de la carte active, puis le
+    Golem Engine relancé (~10 s sans son) — il relit la paire à son lancement."""
+    from . import cards as cards_mod, engine, engines
+    cid = C.alsa_card() if sys.platform == "linux" else ""
+    if engines.current() != "ardour":
+        return JSONResponse({"error": "only the Golem Engine can choose where golem comes back"}, status_code=409)
+    if (state.perf or {}).get("recording"):
+        return JSONResponse({"error": "a take is recording — stop it first"}, status_code=409)
+    try:
+        cards_mod.set_main_out(cid, str((body or {}).get("pair") or ""))
+    except ValueError as e:
+        return JSONResponse({"error": str(e)}, status_code=400)
+    try:
+        await asyncio.to_thread(engine.get().restart, "main-out")
+    except Exception as e:
+        return JSONResponse({"error": f"saved, but the engine did not restart: {e}"}, status_code=500)
+    return {"ok": True, "pair": cards_mod.main_out(cid), "restarting": True}
+
+
+@router.post("/api/cards/usb-count")
+async def cards_usb_count(body: dict):
+    """Combien de prises USB ce golem montre pour des instruments : {count: 1..8}. Un fait du boîtier, que le noyau ne
+    sait pas (il liste aussi les prises internes) : dit par le musicien."""
+    from . import inputmap
+    n = (body or {}).get("count")
+    if type(n) is not int or not 1 <= n <= inputmap.USB_PORTS_MAX:
+        return JSONResponse({"error": f"count must be 1..{inputmap.USB_PORTS_MAX}"}, status_code=400)
+    path = os.path.join(C.CONFIG_DIR, "io.json")
+    store._write_json_atomic(path, {**(_read_json(path, {}) or {}), "usb_ports": n})
+    state.inputmap = inputmap.current()
+    state.touch()
+    return {"ok": True, "count": n}
+
+
 @router.post("/api/cards/ignore")
 async def cards_ignore(body: dict):
     """Marque une carte « jamais proposée » (ex. l'audio du dock USB) — descriptor conservé."""
@@ -823,8 +859,8 @@ async def soundcard_usb(body: dict):
     `roles` (P0 claviers, docs/archive/keys-rig-plan.md) : "keys" / "pads" se combinent ; ["drums"] est exclusif."""
     from . import inputmap, devices
     port = body.get("port")
-    if port not in range(1, inputmap.USB_PORTS + 1):
-        return JSONResponse({"error": f"port must be 1..{inputmap.USB_PORTS}"}, status_code=400)
+    if port not in range(1, inputmap.usb_count() + 1):
+        return JSONResponse({"error": f"port must be 1..{inputmap.usb_count()}"}, status_code=400)
     key = devices.key_at(port)
     if body.get("enabled"):
         roles = body.get("roles")
@@ -1001,14 +1037,24 @@ def soundcard():
                 usb.append({"name": m.group(3).strip(), "kind": "audio", "active": False})
     except Exception as _e:
         _swallowed(_e)
+    from . import cards as _cards, inputmap as _im
+    # LA FACE DE LA CARTE (card-panels.json) : ses vraies prises, et la paire où golem revient. `active` = celle que le
+    # moteur TIENT (son statut), pas celle qu'on a demandée ; None = ce moteur ne sait pas la choisir (REAPER, ou un
+    # Golem Engine d'avant) : golem revient alors sur 1-2, et l'écran le dit.
+    face, returns = _cards.panel(alsa), None
+    if face and face.get("returns"):
+        eng = _cards.engine_card() or {}
+        got = eng.get("main_out")
+        returns = {**face["returns"], "chosen": _cards.main_out(alsa), "supported": got is not None,
+                   "active": f"{got}-{got + 1}" if got else "1-2"}
     return {
-        "card": {"alsa": alsa, "name": name, "present": present},
+        "card": {"alsa": alsa, "name": name, "present": present, "panel": face, "returns": returns},
         "playback_open": _pcm_open(alsa, "p"),
         "capture_open": _pcm_open(alsa, "c"),
         "bsize": _read_bsize(),
         "midi": {"present": bool(own), "in_active": any(c["to"] for c in own),
                  "out_active": any(c["frm"] for c in own)},
-        "usb": usb[:2],
+        "usb": usb[:_im.usb_count()], "usb_count": _im.usb_count(),
         "binding": _soundcard_cfg(),
     }
 

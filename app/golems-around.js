@@ -97,7 +97,7 @@ export function GolemsPanel({ alone = false }) {
     if (!g) return html`<div><h2>No golem found yet</h2></div><p class="ga-p">Switch your golem on, and put it on the same network as this computer. It appears here by itself.</p>`;
     if (g.state === 'on') return html`<div><h2>${g.name}</h2><div class="s"><b>● On</b> · ${g.dedicated ? 'dedicated golem' : 'on a computer'}${g.info.admin ? '' : ' · you only play there'}</div></div>
       <button class="ga-open" disabled=${!!busy} onClick=${open}>${busy === 'open' ? 'Opening…' : `Open ${g.name} in this window`}</button>
-      <p class="ga-h">${alone ? 'You control it completely from here.' : `You control it completely from here. ${d.here.name} keeps running: ‹ at the top brings you back.`}</p>
+      <p class="ga-h">${alone ? 'You control it completely from here.' : `You control it completely from here. ${d.here.name} keeps running: to come back, tap the name at the top left.`}</p>
       <div class="ga-k"><span>Preset</span><b>${g.info.preset || '—'}</b><span>Sound card</span><b>${g.info.card || '—'}</b>
         <span>Version</span><b>${g.info.version || '—'}</b><span>Address</span><b>${g.address}</b></div>
       ${errEl}${note ? html`<p class="ga-h">${note}</p>` : ''}
@@ -124,10 +124,26 @@ export function GolemsPanel({ alone = false }) {
     <div class="ga-d">${detail()}</div>${confirmEl}</div>`;
 }
 
-// — LE RETOUR : ouvert depuis un autre golem (connect.html l'a retenu pour cet onglet), un bouton ‹ y ramène —
+// — OÙ JE SUIS : ouvert depuis un autre golem (connect.html l'a retenu pour cet onglet), la barre porte le nom de CE
+// golem à la place du logo ; le toucher propose de rentrer. « ‹ nom du golem de départ » se lisait comme le golem ouvert
+// (retour du mainteneur, 2027-01-01) —
 export function BackHome({ locked }) {
   const [home] = useState(() => { try { return JSON.parse(sessionStorage.getItem('golem.home')); } catch { return null; } });
-  if (!home || !/^https?:\/\/[\w.\-:[\]]+\/app\//.test(home.url || '')) return '';
-  return html`<button class=${cls('tb-home', locked && 'keep')} title=${'Back to ' + home.name} aria-label=${'Back to ' + home.name}
-    onClick=${() => { try { sessionStorage.removeItem('golem.home'); } catch { /* privé */ } window.top.location.href = home.url; }}>‹<span>${home.name}</span></button>`;
+  const ok = !!home && /^https?:\/\/[\w.\-:[\]]+\/app\//.test(home.url || '');
+  const [name, setName] = useState(() => location.hostname.replace(/\.local$/, ''));
+  const [open, setOpen] = useState(false);
+  const box = useRef(null);
+  useEffect(() => { if (ok) fetch('/api/hello').then(r => r.json()).then(h => { if (h && h.name) setName(h.name); }).catch(() => {}); }, [ok]);
+  useEffect(() => {
+    if (!open) return undefined;
+    const out = e => { if (e.type === 'keydown' ? e.key === 'Escape' : !(box.current && box.current.contains(e.target))) setOpen(false); };
+    document.addEventListener('pointerdown', out); document.addEventListener('keydown', out);
+    return () => { document.removeEventListener('pointerdown', out); document.removeEventListener('keydown', out); };
+  }, [open]);
+  if (!ok) return '';
+  const back = () => { try { sessionStorage.removeItem('golem.home'); } catch { /* privé */ } window.top.location.href = home.url; };
+  return html`<div class=${cls('tb-home', locked && 'keep')} ref=${box}>
+    <button class="tb-home-b" title=${'You are on ' + name} aria-haspopup="menu" aria-expanded=${open} onClick=${() => setOpen(!open)}><span>${name}</span><i>▾</i></button>
+    ${open ? html`<div class="tb-home-m" role="menu"><p>You are on <b>${name}</b></p>
+      <button role="menuitem" onClick=${back}>‹ Back to ${home.name}</button></div>` : ''}</div>`;
 }

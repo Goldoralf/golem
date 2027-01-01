@@ -218,16 +218,18 @@ const CAP_PAGES = /^(live|designer|library\/tones\/(amps|pedals))/;
 function CapturesMissing({ route, rev, locked }) {
   const { data: c } = useAsync(() => fetch('/api/factory/captures').then(r => r.json()).catch(() => null), [rev]);
   const [folded, setFolded] = useState(() => { try { return sessionStorage.getItem('golemCapFold') === '1'; } catch (e) { return false; } });
-  if (locked || !c || !c.total || c.present >= c.total || !CAP_PAGES.test(route)) return '';
+  // une capture que son auteur a supprimée de TONE3000 ne se télécharge plus : Content ▸ Factory le dit, pas ce bandeau
+  const miss = ((c && c.missing) || []).filter(m => !m.gone).length;
+  if (locked || !c || !miss || !CAP_PAGES.test(route)) return '';
   if (c.download && c.download.phase && c.download.phase !== 'idle') return '';
   const fold = v => { setFolded(v); try { sessionStorage.setItem('golemCapFold', v ? '1' : '0'); } catch (e) { /* privé */ } };
   if (folded) return html`<button class="cm-banner cm-folded cap-banner" onClick=${() => fold(false)}
     title="amp and pedal captures are missing">⚠ No captures</button>`;
   const none = !c.present;
   return html`<div class="cm-banner cap-banner" role="status">
-    <span class="cm-title" onClick=${() => fold(true)}>⚠ ${none ? 'No amp sound yet' : (c.total - c.present) + ' captures missing'}</span>
+    <span class="cm-title" onClick=${() => fold(true)}>⚠ ${none ? 'No amp sound yet' : miss + (miss === 1 ? ' capture missing' : ' captures missing')}</span>
     <span class="cm-hint">${none ? 'golem ships without amp and pedal captures: those blocks stay silent.' : 'the blocks that use them stay silent.'}
-      ${c.connected ? html` Download the <b>${c.total}</b> factory captures.` : html` Connect TONE3000 (free account), then download the <b>${c.total}</b> factory captures.`}</span>
+      ${c.connected ? html` Download ${miss === 1 ? 'it' : html`the <b>${miss}</b> factory captures`}.` : html` Connect TONE3000 (free account), then download ${miss === 1 ? 'it' : html`the <b>${miss}</b> factory captures`}.`}</span>
     <button class="cm-switch" onClick=${() => go(c.connected ? 'system/content/factory' : 'system/connect/tone3000')}>
       ${c.connected ? 'Download ›' : 'Connect TONE3000 ›'}</button>
     <button class="an-close" aria-label="Fold" onClick=${() => fold(true)}>✕</button>

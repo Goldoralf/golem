@@ -243,12 +243,12 @@ export function FactoryCaptures({ authed }) {
   const running = d && d.download && d.download.phase === 'running';
   useEffect(() => { if (!running) return; const t = setInterval(load, 1500); return () => clearInterval(t); }, [running]);
   if (!d) return '';
-  const miss = (d.missing || []).length, dl = d.download || {};
+  const gone = (d.missing || []).filter(m => m.gone), miss = (d.missing || []).length - gone.length, dl = d.download || {};
   const go = async () => { setErr(''); const r = await post('/api/factory/captures/download').catch(e => (e.body || { error: String(e) }));
     if (r && r.error) setErr(r.error); load(); };
   return html`<div class="fac-cap">
     <div class="fac-cap-hd"><b>Factory sounds</b>
-      <span class=${cls('muted', !miss && 'ok')}>${miss ? `${d.present} of ${d.total} captures on this rack` : `all ${d.total} captures on this rack ✓`}</span></div>
+      <span class=${cls('muted', !miss && !gone.length && 'ok')}>${miss || gone.length ? `${d.present} of ${d.total} captures on this rack` : `all ${d.total} captures on this rack ✓`}</span></div>
     <p class="muted">The factory patches and presets use amps, pedals and cabs from TONE3000. golem does not ship them: they come from your TONE3000 account.</p>
     ${miss ? html`<div class="row">
         <button class="primary edit-only" disabled=${!d.connected || running} title=${d.connected ? '' : 'connect to TONE3000 first (Settings ▸ Connect ▸ TONE3000)'}
@@ -256,6 +256,7 @@ export function FactoryCaptures({ authed }) {
         ${/* Settings ▸ Content ▸ Factory n'a RIEN au-dessus (« — above » renvoyait au vide) : le lien mène au compte */''}
         ${!d.connected ? html`<span class="muted">connect to TONE3000 first — <a href="#/system/connect/tone3000">Settings ▸ Connect ▸ TONE3000</a></span>` : ''}
         ${running && dl.current ? html`<span class="muted">${esc(dl.current)}</span>` : ''}</div>` : ''}
+    ${gone.length && dl.phase === 'idle' ? html`<p class="muted">${gone.map(m => esc(m.title || 'tone ' + m.tone)).join(', ')}: a capture was removed from TONE3000 by its author. Choose another one in the patches that use it.</p>` : ''}
     ${dl.phase === 'done' && (dl.installed || []).length ? html`<p class="ok">✓ ${dl.installed.length} capture${dl.installed.length === 1 ? '' : 's'} downloaded.</p>` : ''}
     ${(dl.failed || []).length ? html`<div class="fac-cap-fail">${dl.failed.map(f => html`<div class="bad">✗ ${esc(f.title || 'tone ' + f.tone)} — ${esc(f.why)}</div>`)}</div>` : ''}
     ${err ? html`<p class="bad">✗ ${esc(err)}</p>` : ''}

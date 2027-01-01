@@ -522,3 +522,25 @@ def test_un_split_d_usine_a_deux_branches_au_plus():
                 n = len((((lane.get("chain") or {}).get("split")) or {}).get("branches") or [])
                 assert n <= 2, f"{os.path.basename(f)} : {n} branches"
 
+
+
+def test_une_capture_supprimee_de_tone3000_se_dit_et_ne_se_reclame_plus(tmp_path, monkeypatch):
+    """Vécu le 2027-01-01 : le modèle 418175 n'existe plus, le téléchargement se disait réussi, le bandeau revenait sans fin."""
+    from bridge import factory, resolver
+    from bridge import routes_t3k as T
+    monkeypatch.setattr(factory, "GONE", str(tmp_path / "gone.json"))
+    monkeypatch.setattr(factory, "_factory_refs", lambda: {"6237": {"1", "2"}})
+    monkeypatch.setattr(resolver, "_tones_index", lambda: {"6237": {"title": "Deluxe", "models": [{"id": 1}]}})
+    monkeypatch.setattr(resolver, "_components", lambda: {})
+    monkeypatch.setattr(resolver, "_resolve", lambda *a: "x.nam")
+    monkeypatch.setattr(T, "_install_worker", lambda tid, ids: T._ST.update(phase="done"))
+    monkeypatch.setattr(factory, "_DL", dict(factory._DL, failed=[], installed=[]))
+    status = [503]
+    monkeypatch.setattr(T._t3k, "api_get", lambda p: (status[0], {}))
+    todo = factory.captures()["missing"]
+    assert todo == [{"tone": 6237, "models": ["2"], "title": "Deluxe", "gone": False}]
+    factory._download_worker(todo)
+    assert not factory._DL["installed"] and factory._DL["failed"] and not factory.captures()["missing"][0]["gone"]   # panne : on réessaiera
+    status[0] = 404
+    factory._download_worker(todo)
+    assert "removed it from TONE3000" in factory._DL["failed"][-1]["why"] and factory.captures()["missing"][0]["gone"]

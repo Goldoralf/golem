@@ -555,6 +555,28 @@ def _groove_meta(ids):
 _CAP_TYPES = ("amp", "amp-nam", "cab", "pedal-nam", "preamp-nam", "comp-nam", "ir-fx")
 _DL = {"phase": "idle", "done": 0, "total": 0, "current": None, "failed": [], "installed": []}
 _dl_lock = __import__("threading").Lock()
+# CE QUE TONE3000 N'A PLUS (2027-01-01) : l'auteur du tone 6237 a supprimé le modèle 418175 ; le téléchargement se disait
+# réussi et le bandeau « 1 captures missing » revenait à chaque page. Un 404 sur le modèle est retenu : on le dit dans
+# Content ▸ Factory, on ne réclame plus un geste qui ne peut pas aboutir.
+GONE = os.path.join(C.PRESETS_DIR, ".captures-gone.json")
+
+
+def _gone():
+    try:
+        with open(GONE, encoding="utf-8") as f:
+            d = json.load(f)
+        return {str(x) for x in d} if isinstance(d, list) else set()
+    except (OSError, ValueError):
+        return set()
+
+
+def _still_missing(tid, models):
+    """Après une installation : les modèles demandés qui ne sont toujours pas au catalogue → (absents, supprimés de TONE3000)."""
+    from . import routes_t3k as T
+    from .resolver import _tones_index
+    have = {str(m.get("id")) for m in ((_tones_index().get(str(tid)) or {}).get("models") or [])}
+    left = [m for m in models or [] if str(m) not in have]
+    return left, [m for m in left if T._t3k.api_get(f"/api/v1/models/{m}")[0] == 404]
 
 
 def _factory_refs():
@@ -588,13 +610,15 @@ def captures():
     """Ce qu'il faut à l'usine, ce qui est là, ce qui manque — lu sur le disque, pas supposé."""
     from .resolver import _components, _resolve, _tones_index
     comps, idx = _components(), _tones_index()
-    missing, present = [], 0
+    missing, present, dead = [], 0, _gone()
     for tid, models in sorted(_factory_refs().items(), key=lambda x: int(x[0])):
         want = models or {None}
         gone = [m for m in want if not ((p := _resolve(tid, comps, m)) and (not os.path.isabs(p) or os.path.isfile(p))
                                         and (m is None or any(str(x.get("id")) == m for x in (idx.get(tid) or {}).get("models") or [])))]
         if gone:
-            missing.append({"tone": int(tid), "models": sorted(x for x in gone if x), "title": (idx.get(tid) or {}).get("title")})
+            ids = sorted(x for x in gone if x)
+            missing.append({"tone": int(tid), "models": ids, "title": (idx.get(tid) or {}).get("title"),
+                            "gone": bool(ids) and set(ids) <= dead})
         else:
             present += 1
     return {"total": present + len(missing), "present": present, "missing": missing}
@@ -632,6 +656,13 @@ def _download_worker(todo):
             T._install_worker(tid, ids)
             if T._ST.get("phase") == "error":
                 raise RuntimeError(T._ST.get("error") or "install failed")
+            left, gone = _still_missing(tid, item.get("models"))
+            if gone:
+                with open(GONE, "w", encoding="utf-8") as f:
+                    json.dump(sorted(_gone() | {str(m) for m in gone}), f)
+            if left:
+                raise RuntimeError("its author removed it from TONE3000: choose another capture in the patches that use it"
+                                   if len(gone) == len(left) else "TONE3000 did not give every capture asked for")
             _DL["installed"].append(tid)
         except Exception as e:
             _DL["failed"].append({"tone": tid, "title": item.get("title"), "why": str(e)[:200]})

@@ -15,7 +15,8 @@ another golem" shows the same list without starting the computer's own golem.
 | off | connected before, does not answer now | wait for it, or forget it. A golem that is off cannot be switched on from here |
 
 - **Add by address** is for a golem that mDNS does not show (other subnet, filtered network).
-- **Opening** replaces the page of this window. This golem keeps running; the "‹ name" button, in place of the logo, comes back.
+- **Opening** replaces the page of this window. This golem keeps running. In place of the logo, the bar shows the name of
+  the golem you are on; tapping it offers "‹ Back to" the one you came from.
   Closing the window over there stops golem desktop here, as its cross always does (`app.stop_if_window_closed`).
 
 ## How it works

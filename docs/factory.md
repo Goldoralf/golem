@@ -234,7 +234,7 @@ version says by itself that it lacks a newer factory patch.
 | Endpoint | Function |
 |---|---|
 | `GET /api/factory/captures` | `captures()`: `{total, present, missing: [{tone, models, title}]}`, read on disk through the resolver, plus `connected` (a TONE3000 token exists) and the download state |
-| `POST /api/factory/captures/download` | `start_download()`: one thread, one tone at a time, through the TONE3000 install pipeline (`routes_t3k._install_worker`) with the user's account; requests the **union** of the models already installed and the models the factory needs. `409` if a TONE3000 install is already running |
+| `POST /api/factory/captures/download` | `start_download()`: one thread, one tone at a time, through the TONE3000 install pipeline (`routes_t3k._install_worker`) with the user's account; requests the **union** of the models already installed and the models the factory needs. `409` if a TONE3000 install is already running. A model that is still missing afterwards is a failure, never a success; when TONE3000 answers 404 for it (its author removed it), it is kept in `presets/.captures-gone.json`, `captures()` marks it `gone`, and the "captures missing" banner stops asking for it. The cure is another pin in `library/factory/` (2027-01-01: `418175` → `413043`, the closest of the 13 left, measured on the reference DI) |
 
 ## 5. Content
 

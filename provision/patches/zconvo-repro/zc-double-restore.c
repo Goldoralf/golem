@@ -2,10 +2,12 @@
  * in quick succession on a freshly instantiated plugin.
  *
  *   cc -O1 -g -fsanitize=address -pthread zc-double-restore.c -o zc-double-restore -ldl
- *   ./zc-double-restore /path/to/zeroconvolv.so a.wav b.wav [seq|threads] [iterations]
+ *   ./zc-double-restore /path/to/zeroconvolv.so a.wav b.wav [seq|patch|threads] [iterations]
  *
  * seq     : deterministic, single thread. Restores A then B, then reads back the IR with
  *           save(). Expected "B", observed "A": the IR of the second restore is discarded.
+ * patch   : deterministic, single thread. The default state (A) is restored, then the host sends patch:Set (B)
+ *           before the first run() -- what golem's engine does for every cab. Upstream 05405cb fails it.
  * threads : worker thread + "audio" thread calling run() every 2.7 ms, like a real host.
  *           Same two restores, repeated on fresh instances. Use an ASan build of the plugin.
  */
@@ -18,6 +20,8 @@
 #include <unistd.h>
 
 #include <lv2/atom/atom.h>
+#include <lv2/atom/forge.h>
+#include <lv2/patch/patch.h>
 #include <lv2/buf-size/buf-size.h>
 #include <lv2/core/lv2.h>
 #include <lv2/options/options.h>
@@ -103,6 +107,33 @@ static LV2_Handle                  inst;
 static float in[NFRAMES], out[NFRAMES], latency, ctl[4] = { 0, 0, 0, 1 }; /* buffered off, dry 0 dB?, wet, enable */
 static union { LV2_Atom_Sequence seq; uint8_t buf[4096]; } control, notify;
 
+static int control_set;
+static void
+clear_control (void)
+{
+	control_set           = 0;
+	control.seq.atom.size = sizeof (LV2_Atom_Sequence_Body);
+	control.seq.atom.type = map_uri (NULL, LV2_ATOM__Sequence);
+}
+static void
+send_patch_set (const char* path)
+{
+	LV2_Atom_Forge       forge;
+	LV2_Atom_Forge_Frame seq, obj;
+	lv2_atom_forge_init (&forge, &map);
+	lv2_atom_forge_set_buffer (&forge, control.buf, sizeof (control));
+	lv2_atom_forge_sequence_head (&forge, &seq, 0);
+	lv2_atom_forge_frame_time (&forge, 0);
+	lv2_atom_forge_object (&forge, &obj, 0, map_uri (NULL, LV2_PATCH__Set));
+	lv2_atom_forge_key (&forge, map_uri (NULL, LV2_PATCH__property));
+	lv2_atom_forge_urid (&forge, map_uri (NULL, URI_IR));
+	lv2_atom_forge_key (&forge, map_uri (NULL, LV2_PATCH__value));
+	lv2_atom_forge_path (&forge, path, strlen (path) + 1);
+	lv2_atom_forge_pop (&forge, &obj);
+	lv2_atom_forge_pop (&forge, &seq);
+	control_set = 1;
+}
+
 static int
 work_one (void)
 {
@@ -117,8 +148,7 @@ work_one (void)
 static void
 run_cycle (void)
 {
-	control.seq.atom.size = sizeof (LV2_Atom_Sequence_Body);
-	control.seq.atom.type = map_uri (NULL, LV2_ATOM__Sequence);
+	if (!control_set) { clear_control (); }
 	notify.seq.atom.size  = sizeof (notify) - sizeof (LV2_Atom);
 	desc->run (inst, NFRAMES);
 	Msg m; /* like jalv: responses are delivered right after run() */
@@ -226,7 +256,7 @@ int
 main (int argc, char** argv)
 {
 	if (argc < 4) {
-		fprintf (stderr, "usage: %s zeroconvolv.so a.wav b.wav [seq|threads] [iterations]\n", argv[0]);
+		fprintf (stderr, "usage: %s zeroconvolv.so a.wav b.wav [seq|patch|threads] [iterations]\n", argv[0]);
 		return 2;
 	}
 	void* lib = dlopen (argv[1], RTLD_NOW);
@@ -262,6 +292,28 @@ main (int argc, char** argv)
 		printf ("restored A then B, plugin now holds: %s\n", current_ir ());
 		int ok = strcmp (saved_ir, argv[3]) == 0;
 		printf ("%s\n", ok ? "OK (B)" : "BUG: the second restore was discarded");
+		desc->cleanup (inst);
+		return ok ? 0 : 1;
+	}
+
+	if (!strcmp (mode, "patch")) {
+		/* a fresh instance that has NOT run yet: its default state is restored, then the host
+		 * sends patch:Set (another IR). Both are handled in the very first run() cycle. */
+		new_instance ();
+		restore (argv[2]);      /* schedules LOAD A                                       */
+		work_one ();            /* worker: A loaded into clv_offline, SWAP queued          */
+		send_patch_set (argv[3]);
+		run_cycle ();           /* run(): LOAD B queued; then SWAP: A online, FREE queued  */
+		clear_control ();
+		while (work_one ()) {   /* LOAD B -> clv_offline = B; FREE deletes clv_offline (B) */
+		}
+		for (int i = 0; i < 4; ++i) {
+			run_cycle ();
+			while (work_one ()) {
+			}
+		}
+		int ok = strcmp (current_ir (), argv[3]) == 0;
+		printf ("%s\n", ok ? "OK (B)" : "BUG: the IR sent by patch:Set was destroyed");
 		desc->cleanup (inst);
 		return ok ? 0 : 1;
 	}

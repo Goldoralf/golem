@@ -40,11 +40,11 @@ restores ~40 ms apart are enough — and every `SetTrackStateChunk` re-restores 
 Distribution packages also ship it compiled with assertions (an `assert` in the audio thread aborts
 the host).
 
-**Rule.** Use the rack's build: upstream commit `05405cb` (x42/zconvo.lv2#12, fixed after our report: a
-restore that arrives while an engine is pending is queued). Our own patch did the same job until
-2026-11-03; the standalone reproducer passes on `05405cb` and fails on v0.7.2. `git pull` does not fix an
-installed rack: run the install script, restart REAPER, check `/proc/<pid>/maps`. When a release carries
-the fix, pin the release and rerun the reproducer.
+**Rule.** Use the rack's build: upstream commit `05405cb` **plus** `provision/patches/zconvo-retired-engines.patch`.
+Upstream covers two restores in a row (x42/zconvo.lv2#12), not a file sent before the first `run()`. `git pull` does
+not fix an installed rack: run the install script, restart the audio engine, check `/proc/<pid>/maps`.
+`zeroconvo.lv2/golem-build.txt` must end with `+ zconvo-retired-engines.patch`. Before pinning a newer upstream commit, rerun
+the reproducer in its three modes.
 
 **05405cb is not enough (2026-12-22, Windows, Golem Engine 9.9-g12).** The engine still died in `zeroconvolv.dll`'s
 `run()` (`clv_online->ready ()`, or a `memmove` to NULL in release builds) on every
@@ -55,9 +55,12 @@ the fix, pin the release and rerun the reproducer.
 On Windows `Convproc::cleanup()` waits with `usleep()`, so the window is milliseconds wide. Our old
 `zconvo-retired-engines.patch` closes it and applies unchanged on 05405cb: 3 crashes in 3 runs → 0 in 3. The Windows
 engine now builds zeroconvo from source with that patch (golem-engine `golem/tools/win-lv2-deps.sh`,
-`golem/tools/windows/zconvo-retired-engines.patch`). **Linux is open**: `install-zconvo.sh` still pins 05405cb without
-the patch. The race is the same; only its window is narrower. Rerun the reproducer on the Linux engine before
-deciding whether to put the patch back there.
+`golem/tools/windows/zconvo-retired-engines.patch`).
+
+**Linux too (2027-01-01).** The reproducer's `patch` mode fails on 05405cb every time: default state restored, then
+`patch:Set` before the first cycle, and the new impulse response is destroyed. That is what the engine does for every
+cab. The unmodified Linux engine died once in about 170 chained patch changes (null write in the audio thread); a
+prototype with the patched plugin did 300 without a crash. The patch is back in `install-zconvo.sh`.
 
 **Detect.** `./tools/check-recall-stress.sh [N]` (expected: 0 crashes; it brings REAPER down when
 the bug bites — never while someone plays). Settings ▸ Licences ▸ Libraries shows

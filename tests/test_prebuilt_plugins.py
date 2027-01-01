@@ -51,3 +51,13 @@ def test_un_nam_compile_ici_d_une_autre_version_est_recompile():
     # le précompilé (golem-binaries) et la release de plugins.sh sont la même version que ce commit
     ver = re.search(r'^NAM_VER="(v[0-9.]+)"', _read("plugins.sh"), re.M).group(1)
     assert re.search(rf'# tag {re.escape(ver)} ', sh) and commit
+
+
+def test_le_convolveur_porte_notre_correctif():
+    # l'amont seul (05405cb) détruit encore le baffle qu'il vient de charger (2027-01-01) : le patch doit rester
+    # appliqué, et un précompilé qui ne le porte pas doit être refusé (sa marque diffère)
+    sh = _read("install-zconvo.sh")
+    assert "git apply '$ZC_PATCH'" in sh
+    assert 'ZC_STAMP="x42/zconvo.lv2 $ZC_COMMIT + zconvo-retired-engines.patch"' in sh
+    patch = _read(os.path.join("patches", "zconvo-retired-engines.patch"))
+    assert "clv_retired" in patch and "diff --git a/src/lv2.cc b/src/lv2.cc" in patch

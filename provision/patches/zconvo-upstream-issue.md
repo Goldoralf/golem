@@ -1,6 +1,7 @@
 <!--
-RESOLVED: fixed upstream by 05405cb (2026-10-02, "Work around double restore"); golem pins that commit and dropped
-its patch on 2026-11-03 (provision/install-zconvo.sh). The patch named below no longer exists in this tree.
+PARTLY RESOLVED upstream by 05405cb (2026-10-02, "Work around double restore"): two restores in a row are covered, a
+patch:Set sent before the first run() is not (zconvo-repro, mode `patch`). golem pins 05405cb and applies its own patch
+again since 2027-01-01 (provision/install-zconvo.sh). The issue is closed upstream; this second case is not reported yet.
 Text of the upstream issue https://github.com/x42/zconvo.lv2/issues/12 (filed 2026-10-01), kept here for reference.
 It is in English, the language of the upstream repository. The issue body starts below the "---" line.
 Title: CMD_FREE can delete a freshly loaded engine: second state restore is lost, or use-after-free in run()

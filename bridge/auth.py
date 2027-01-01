@@ -95,7 +95,7 @@ SENSITIVE_GET_PREFIX = ("/api/backup/", "/api/loop", "/api/take/", "/api/backing
 ADMIN_PATHS = ("/api/auth/qr",       # audit 2026-11-04 (L1) : le QR d'une invitation EST son jeton
                "/api/connect/settings", "/api/auth/revoke", "/api/auth/conductor", "/api/auth/extend", "/api/auth/pair-code",
                "/api/ui/quit", "/api/system/update",
-               "/api/system/reaper-update", "/api/system/reaper-restart", "/api/audio-buffer",
+               "/api/system/reaper-update", "/api/system/reaper-restart", "/api/audio-buffer", "/api/audio-periods",
                "/api/fcb/flash",
                # 2026-10-03 : `/api/fcb/flash` n'était plus qu'un ALIAS de /api/pedalboard/load — le vrai
                # chemin du flash restait ouvert à tout appareil appairé. Avec lui, ce qui réécrit le pédalier

@@ -255,6 +255,41 @@ def test_le_buffer_change_a_chaud_et_se_garde(monkeypatch, tmp_path):
         e.set_buffer(100)
 
 
+def test_deux_ou_trois_periodes_se_choisissent_pour_la_carte_active(monkeypatch, tmp_path):
+    """2027-01-01 : 96×2 sur la XR18 = 10 ms, mais l'iTwo ne tient pas ×2 — le choix ne suit pas d'une carte à l'autre."""
+    import asyncio
+    from bridge import backing, engine, monitors, routes_system
+    monkeypatch.setattr(A.sys, "platform", "linux")
+    card = ["XR18"]
+    monkeypatch.setattr(C, "alsa_card", lambda: card[0])
+    e = _alive_engine(monkeypatch, tmp_path, {"buffer": 96, "sample_rate": 48000, "backend": "ALSA"})
+    monkeypatch.setattr(e, "descriptor", lambda: {"name": "Golem Engine"})
+    why, rec = [], [True]
+    monkeypatch.setattr(e, "restart", lambda w="requested": why.append(w))
+    monkeypatch.setattr(backing, "_perf_recording", lambda: rec[0])
+    monkeypatch.setattr(monitors, "_LAT", dict(monitors._LAT, nper=None))
+    prev, post = engine.use(e), lambda n: asyncio.run(routes_system.audio_periods({"periods": n}))
+    try:
+        assert routes_system.system()["audio_periods"] == 3
+        assert post(2).status_code == 409 and not why                        # une prise tourne
+        rec[0] = False
+        assert post(4).status_code == 400 and not why
+        assert post(2)["ok"] and why == ["settings"] and routes_system.system()["audio_periods"] == 2
+    finally:
+        engine.use(prev)
+    e.send = lambda c: 1
+    assert e.set_buffer(128)["ok"] and e._cfg() == {"buffer": 128, "periods": 2, "periods_card": "XR18"}
+    e._periods_of_this_card()
+    assert e.periods() == 2
+    card[0] = "iTwo"
+    e._periods_of_this_card()
+    assert e.periods() == 3 and e._cfg() == {"buffer": 128}
+    (tmp_path / "presets" / ".engine-status.json").write_text(json.dumps({"backend": "PortAudio"}))
+    assert e.periods() is None
+    with pytest.raises(RuntimeError):
+        e.set_periods(2)
+
+
 def test_les_routes_du_dashboard_suivent_le_moteur_actif(monkeypatch, tmp_path):
     import asyncio
     from bridge import engine, routes_system

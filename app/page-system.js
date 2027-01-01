@@ -512,7 +512,7 @@ export function LatencySplit({ split }) {
   return html`<span class="dash-split" title=${'round-trip ' + (Math.round((b + c) * 10) / 10) + ' ms = golem buffers ' + b + ' ms (the buffer you choose here) + sound card ' + c + ' ms (converters, USB, driver: fixed for this card and setting, measured with a cable)'}>
     <span class="ds-bar"><i class="ds-buf" style=${'flex:' + b} /><i class="ds-card" style=${'flex:' + c} /></span>
     <span class="ds-leg"><i class="ds-buf" />golem <b>${b} ms</b></span>
-    <span class="ds-leg"><i class="ds-card" />card <b>${c} ms</b></span>
+    <span class="ds-leg"><i class="ds-card" />sound card <b>${c} ms</b></span>
   </span>`;
 }
 
@@ -684,6 +684,15 @@ function DashboardPanel({ rig, admin, acts, power }) {
     // le Golem Engine change son buffer À CHAUD (aucune relance, docs/ardour-plan.md §7c) : rien à attendre
     else if (r.restarting === false) { setTimeout(() => { setApplying(null); reload(); }, 600); }
   };
+  // ×2 / ×3 (ALSA, Golem Engine) : en deux temps, le moteur redémarre ; l'écran de chargement prend le relais
+  const periods = data && data.audio_periods;
+  const setPer = async n => {
+    if (n === periods || applying) return;
+    if (arm !== 'per' + n) { setArm('per' + n); return; }
+    setArm(null); setPerf('');
+    const r = await post('/api/audio-periods', { periods: n }).catch(e => ({ error: (e.body && e.body.error) || String(e) }));
+    if (r.error) setPerf(r.error); else setTimeout(reload, 15000);
+  };
   // fin de relance = la latence MESURÉE (hw_params ALSA) correspond à la théorique du nouveau buffer.
   useEffect(() => {
     if (!applying || desktopAudio) return;
@@ -759,7 +768,10 @@ function DashboardPanel({ rig, admin, acts, power }) {
         <div class="dash-buf">
           <div class="dash-buf-head">
             <b>Audio buffer</b>
-            <span class="muted" title=${desktopAudio ? null : LATENCY_WHY[s.latency_source] || null}>${lat != null ? html`<b class="dash-lat">${desktopAudio ? lat + ' ms' : latencyLabel({ ...s, latency_ms: lat })}</b> ` : '— '}${desktopAudio ? 'device latency' : 'round-trip'} · ${desktopAudio ? (latencySource === 'measured' ? 'measured with a cable' : latencySource === 'reaper' ? 'REAPER reports' : latencySource === 'driver' ? 'the driver reports' : 'nominal estimate') : s.latency_source === 'measured' ? 'measured with a cable' : s.latency_source === 'estimated' ? 'estimated' : 'buffers only'}${desktopAudio ? '' : ` · ${xr} dropout${xr === 1 ? '' : 's'}`}</span>
+            <span class="muted" title=${desktopAudio ? null : LATENCY_WHY[s.latency_source] || null}>${lat != null ? html`Latency <b class="dash-lat">${desktopAudio ? lat + ' ms' : latencyLabel({ ...s, latency_ms: lat })}</b> ` : '— '}${desktopAudio ? 'of the device' : 'in to out'} · ${desktopAudio ? (latencySource === 'measured' ? 'measured with a cable' : latencySource === 'reaper' ? 'REAPER reports' : latencySource === 'driver' ? 'the driver reports' : 'nominal estimate') : s.latency_source === 'measured' ? 'measured with a cable' : s.latency_source === 'estimated' ? 'estimated' : 'buffers only'}${desktopAudio ? '' : ` · ${xr} dropout${xr === 1 ? '' : 's'}`}</span>
+            ${periods ? html`<span class="dash-per" role="group" aria-label="Buffers in a row">${[[2, 'faster'], [3, 'safer']].map(([n, w]) => html`<button
+              class=${cls('ro-inert', periods === n && 'on', arm === 'per' + n && 'arm')} aria-pressed=${periods === n} disabled=${!!applying} onClick=${() => setPer(n)}
+              title=${n === 2 ? 'two buffers in a row: one cycle less latency. Some sound cards crackle or stop' : 'three buffers in a row: works with every sound card'}>${arm === 'per' + n ? 'Restart the sound?' : html`×${n} <small>${w}</small>`}</button>`)}</span>` : ''}
           </div>
           <div class="dash-buf-chips">
             ${sizes.map(sz => { const off = !!(okSizes && !okSizes.includes(sz) && sz !== bsize);
@@ -774,7 +786,7 @@ function DashboardPanel({ rig, admin, acts, power }) {
           <div class="dash-buf-hint">
             ${!audioReady && desktopAudio ? html`<span class="dash-hint">Restart the golem desktop launcher to load the audio controls.</span>`
               : applying ? html`<span class="dash-hint">⏳ applying ${applying} — audio engine restarting (~10 s)…</span>`
-              : html`<span class="muted">${bsize ? `${bsize} smp — ${BUF_HINT[bsize] || ''}` : '…'}${!desktopAudio && xr > 0 ? ' · ⚠ dropouts: step the buffer UP' : ''}</span>`}
+              : html`<span class="muted">${bsize ? `${bsize} smp — ${BUF_HINT[bsize] || ''}` : '…'}${!desktopAudio && xr > 0 ? (periods === 2 ? ' · ⚠ dropouts: choose ×3, or a bigger buffer' : ' · ⚠ dropouts: step the buffer UP') : ''}</span>`}
             ${!applying ? html`<${LatencySplit} split=${s.latency_split} />` : ''}
             ${/* LE PILOTE GARDE LA MAIN (2026-10-18) : sa latence ne suit pas le buffer demandé — le réglage vit dans son
                   panneau (Focusrite Control, ASIO Configuration de REAPER…), pas ici */''}

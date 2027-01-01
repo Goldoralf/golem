@@ -177,7 +177,7 @@ function ConnectLive({ open }) {
           <div class="row"><button class="btn primary" onClick=${() => open(pair.approve_url || srv.url || 'https://' + srv.host)}>Open golem.fm ↗</button>
             <button class="btn ghost" onClick=${pairCancel}>Cancel</button></div>
           <p class="muted">Sign in or sign up there, check that the code matches, and approve.
-            ${pair.approve_url ? '' : ' Type it in golem ▸ Access ▸ Pair a golem.'}</p>
+            ${pair.approve_url ? '' : ' Type it in golem ▸ Access ▸ Link a golem.'}</p>
           <p class=${cls('small', pair.unreachable ? 'warn' : 'muted')}>${pair.unreachable ? '⚠ golem.fm is not answering — still waiting' : '⏳ waiting for your approval — this card updates by itself'}</p>`
         : fm.authed ? html`
           <div class="paired"><span class="ok">✓ Linked</span><span>— ${fm.band ? fm.band : 'your golem.fm account'}</span></div>

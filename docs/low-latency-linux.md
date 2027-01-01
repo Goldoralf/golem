@@ -80,7 +80,10 @@ Volt 276 (USB, `snd_usb_audio lowlatency=Y`), 48 kHz, 10 clicks per setting, all
 
 Played on the rack (Eight-String Nu, Golem Engine): 96 × 2 and 64 × 3 hold (0 xrun in 2 min 30, DSP ~50 %); 64 × 2 and
 32 × 3 fall apart (50–100 xruns a second). The engine's period count is `periods` in `config/golem-engine.json` (read at
-start, default 3: the iTwo needs it).
+start, default 3: the iTwo needs it). On screen since 2027-01-01: Settings ▸ System ▸ Dashboard, **×2 faster / ×3 safer**
+(`POST /api/audio-periods`, restarts the engine, refused during a take). The choice belongs to the card it was made on
+(`periods_card`): with another card the engine restarts in ×3. The XR18 plays 96 × 2 = 10.0 ms measured, 4 of golem and 6
+of the card, 0 dropout in six minutes of playing.
 
 **Measuring it from the screen**: Settings ▸ Gear ▸ Soundcard ▸ **Measure latency…** (Linux, Windows in ASIO:
 [`latency-windows.md`](latency-windows.md), and macOS in Core Audio, coded blind: [`platforms.md`](platforms.md) §4; admin). A guided

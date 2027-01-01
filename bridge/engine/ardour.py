@@ -909,6 +909,8 @@ class ArdourEngine(EngineAdapter):
                 from .. import diag
                 diag.intent("reaper", f"restart-{why}")
         self.launched_at = time.time()
+        with contextlib.suppress(OSError):
+            self._periods_of_this_card()
         dead = self.stop()
         # encodage explicite : sans PYTHONUTF8, Windows écrit en cp1252 et « ── » lève avant même de lancer le moteur
         logf = open(RUN_LOG, "a", encoding="utf-8")
@@ -1013,6 +1015,51 @@ class ArdourEngine(EngineAdapter):
         os.replace(tmp, path)
         log.info(f"ardour : buffer {size} repris du moteur d'avant ({b})")
 
+    # ── LES PÉRIODES ALSA (×2 / ×3, Settings ▸ System ▸ Dashboard, 2027-01-01) ──
+    # Une période de moins vaut un cycle de latence (XR18 : 96×3 = 12,5 ms, 96×2 = 10 ms au câble), mais toutes les cartes
+    # n'y tiennent pas : l'iTwo en ×2 finissait en « Audio Process Terminated » (golem_watch.lua). Le choix vaut donc pour
+    # LA carte où il a été fait (`periods_card`) ; une autre carte repart en ×3.
+    PERIODS = (2, 3)
+
+    def _cfg_path(self):
+        return os.path.join(C.ROOT, "config", "golem-engine.json")
+
+    def _cfg(self):
+        try:
+            with open(self._cfg_path(), encoding="utf-8") as f:
+                return json.load(f) or {}
+        except (OSError, ValueError):
+            return {}
+
+    def _cfg_write(self, cfg):
+        path = self._cfg_path()
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path + ".tmp", "w", encoding="utf-8") as f:
+            json.dump(cfg, f, indent=1)
+        os.replace(path + ".tmp", path)
+
+    def periods(self):
+        """Le nombre de périodes demandé (3 par défaut), ou None quand il ne se choisit pas (pas d'ALSA)."""
+        if sys.platform in ("win32", "darwin") or "ALSA" not in str(self.audio().get("backend") or ""):
+            return None
+        n = self._cfg().get("periods")
+        return n if n in self.PERIODS else 3
+
+    def set_periods(self, n):
+        """Écrit le choix, pour la carte active. Lu au DÉMARRAGE du moteur : l'appelant le relance."""
+        if type(n) is not int or n not in self.PERIODS:
+            raise ValueError(f"periods must be one of {list(self.PERIODS)}")
+        if self.periods() is None:
+            raise RuntimeError("this sound system has no periods to choose")
+        self._cfg_write({**self._cfg(), "periods": n, "periods_card": C.alsa_card()})
+
+    def _periods_of_this_card(self):
+        """Avant une relance : un ×2 choisi pour une AUTRE carte ne la suit pas."""
+        cfg = self._cfg()
+        if cfg.get("periods_card") and cfg["periods_card"] != C.alsa_card():
+            log.info(f"périodes ALSA : ×{cfg.get('periods')} valait pour {cfg['periods_card']}, retour à ×3")
+            self._cfg_write({k: v for k, v in cfg.items() if k not in ("periods", "periods_card")})
+
     def set_buffer(self, size):
         """À chaud : le veilleur arrête puis relance le moteur avec le nouveau buffer (~26 ms), la session reste. Le
         choix est gardé dans config/golem-engine.json (état local), relu à chaque démarrage du moteur."""
@@ -1033,7 +1080,7 @@ class ArdourEngine(EngineAdapter):
         self.buffer_set_at = time.time()                        # le moniteur laisse le flux repartir (monitors._engine_settling)
         seq = self.send({"action": "audio_set", "buffer": size}) if self.pid() is not None else None
         return {"ok": True, "size": size, "restarting": False, "applied_live": seq is not None,
-                "theoretical_ms": round(2 * size / 48000 * 1000, 1)}
+                "theoretical_ms": round((self.periods() or 2) * size / 48000 * 1000, 1)}
 
     _version = None
 

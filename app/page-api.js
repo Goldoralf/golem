@@ -185,7 +185,7 @@ export function ApiPage({ rig, sub, bare }) {
         </svg>` : ''}
         <div class="qr-help">
           <b>Code: <code style="font-size:16px">${pair.code}</code></b><br/>
-          Scan the QR (or type the code in golem.fm ▸ golem ▸ Access ▸ Pair a golem) on a device where you're logged in,
+          Scan the QR (or type the code in golem.fm ▸ golem ▸ Access ▸ Link a golem) on a device where you're logged in,
           check the code matches, and approve. This panel closes automatically.
           ${pair.approve_url ? html`<br/><a href=${safeHref(pair.approve_url)} target="_blank" rel="noopener noreferrer">Approve on this device</a>` : ''}
           <div><button class="mini" onClick=${() => { clearInterval(pairPollRef.current); setPair(null); }}>cancel</button></div>

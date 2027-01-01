@@ -4,7 +4,7 @@
 // (bridge/cpu_cores.py, GET /api/cpu/cores, relu toutes les 2,5 s), à côté de l'estimation d'avant de jouer.
 // On ne dit PAS « telle lane tourne sur tel cœur » : le moteur distribue ses pistes sur ses fils à chaque cycle et le
 // système déplace ces fils — la maquette le montrait, c'était faux.
-import { html, useState, useEffect, useRef, useAsync, post, cls, esc } from './lib.js';
+import { html, useState, useEffect, useRef, useAsync, post, cls, esc, latencyLabel, LATENCY_WHY } from './lib.js';
 
 const fmt = v => v == null ? '—' : (v < 10 ? v.toFixed(1) : Math.round(v)) + ' %';
 const lvl = p => p == null ? '' : p > 90 ? 'bad' : p > 70 ? 'warn' : 'ok';
@@ -88,7 +88,8 @@ export function CpuCoresPanel({ rig }) {
           ? html`<div><span title="the CPU time of all the engine's threads, in cores: 1.0 = one core fully busy">golem's sound</span><b>${(d.engine_total / 100).toFixed(1)} cores</b></div>`
           : html`<div><span>Engine load</span><b class=${'cc-' + lvl(a.dsp_load)}>${a.dsp_load != null ? fmt(a.dsp_load) : '—'}</b></div>`}
         <div><span>Dropouts since start</span><b class=${a.xruns ? 'cc-warn' : 'cc-ok'}>${a.xruns != null ? a.xruns : '—'}</b>
-        </div><div><span title="one cycle: the time the engine has to compute each block of samples. The latency you hear is longer: two cycles, plus the converters and the USB driver">Buffer · time per cycle</span><b>${a.buffer ? a.buffer + ' smp' + (a.cycle_ms ? ' · ' + a.cycle_ms + ' ms' : '') : '—'}</b>
+        </div><div><span title="the time golem has to compute each block of sound. It is not the latency: a late block is a dropout">Cycle</span><b>${a.buffer ? (a.cycle_ms ? a.cycle_ms + ' ms · ' : '') + a.buffer + ' smp' : '—'}</b>
+        </div><div><span title=${LATENCY_WHY[st.latency_source] || 'from the input to the output'}>Latency</span><b>${latencyLabel(st)}</b>
       </div></div>
       <div class="cc-card">
         <div class="cc-hd"><b>${d.cores.length} cores</b><small>${esc(d.cpu || '')}${d.cores.some(c => c.kind) ? ' · P = performance, E = efficiency' : ''}</small>

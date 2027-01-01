@@ -256,6 +256,11 @@ def system():
         out["audio_dsp_load"] = eng_audio.get("dsp_load")
         out["audio_backend"] = eng_audio.get("backend")
         out["audio_live_buffer"] = True                  # le buffer change à chaud : pas de redémarrage
+        # ALSA : ×2 ou ×3 périodes, ce que la carte a VRAIMENT ouvert ; None = ne se choisit pas ici
+        want = getattr(eng, "periods", lambda: None)()
+        if want:
+            from . import monitors
+            out["audio_periods"] = monitors._LAT["nper"] or want
         # la latence et la carte : celles que le moteur a ouvertes, pas la télémétrie (vide ou périmée) de REAPER
         from . import cards as _cards
         card = _cards.engine_card() if desktop else None
@@ -333,6 +338,28 @@ def _bsize_choices(desktop):
     except (OSError, ValueError, KeyError):
         shown, allowed, driver = list(desktop_audio.BUFFER_SIZES), None, None
     return {"audio_bsizes": shown, "audio_bsizes_ok": allowed, "audio_driver": driver}
+
+
+@router.post("/api/audio-periods")
+async def audio_periods(body: dict):
+    """×2 ou ×3 périodes ALSA (Golem Engine, Linux) : lu au démarrage du moteur, donc il REDÉMARRE — le son coupe une
+    dizaine de secondes. Jamais pendant une prise."""
+    from . import backing, boot_progress, engine, monitors
+    eng = engine.get()
+    if not hasattr(eng, "set_periods"):
+        return JSONResponse({"error": "only the Golem Engine on Linux has this setting"}, status_code=409)
+    if backing._perf_recording():
+        return JSONResponse({"error": "a take is recording: stop it first"}, status_code=409)
+    try:
+        await asyncio.to_thread(eng.set_periods, body.get("periods"))
+        boot_progress.reset("restart")
+        await asyncio.to_thread(eng.restart, "settings")
+    except ValueError as e:
+        return JSONResponse({"error": str(e)}, status_code=400)
+    except (OSError, RuntimeError) as e:
+        return JSONResponse({"error": str(e)}, status_code=409)
+    monitors.xruns_clear()
+    return {"ok": True, "periods": body["periods"], "restarting": True}
 
 
 @router.post("/api/audio-buffer")

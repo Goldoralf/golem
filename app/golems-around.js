@@ -55,8 +55,8 @@ export function GolemsPanel({ alone = false }) {
     if (!r || r.error) { setErr((r && r.error) || 'golem did not answer'); return r && r.recording ? r : null; }
     return r;
   };
-  if (denied) return html`<div class="ga-denied"><b>Only an admin device sees the other golems.</b>
-    <p class="muted">On an admin device, open Settings ▸ Connect ▸ Devices and tap ☆ next to this one.</p></div>`;
+  if (denied) return html`<div class="ga-denied"><b>This device only plays.</b>
+    <p class="muted">A guest with an end date does not see the other golems.</p></div>`;
   if (!d) return html`<div class="ga-denied muted">Searching the network…</div>`;
 
   const list = d.golems || [];
@@ -95,7 +95,7 @@ export function GolemsPanel({ alone = false }) {
     if (!g && !alone) return html`<div><h2>${d.here.name}</h2><div class="s"><b>● On</b> · this is the golem you are looking at</div></div>
       ${list.length ? '' : html`<p class="ga-p">No other golem on this network. A golem that is switched on, on the same network, appears here by itself.</p>`}`;
     if (!g) return html`<div><h2>No golem found yet</h2></div><p class="ga-p">Switch your golem on, and put it on the same network as this computer. It appears here by itself.</p>`;
-    if (g.state === 'on') return html`<div><h2>${g.name}</h2><div class="s"><b>● On</b> · ${g.dedicated ? 'dedicated golem' : 'on a computer'}${g.info.admin ? ' · you are admin ★ there' : ''}</div></div>
+    if (g.state === 'on') return html`<div><h2>${g.name}</h2><div class="s"><b>● On</b> · ${g.dedicated ? 'dedicated golem' : 'on a computer'}${g.info.admin ? '' : ' · you only play there'}</div></div>
       <button class="ga-open" disabled=${!!busy} onClick=${open}>${busy === 'open' ? 'Opening…' : `Open ${g.name} in this window`}</button>
       <p class="ga-h">${alone ? 'You control it completely from here.' : `You control it completely from here. ${d.here.name} keeps running: ‹ at the top brings you back.`}</p>
       <div class="ga-k"><span>Preset</span><b>${g.info.preset || '—'}</b><span>Sound card</span><b>${g.info.card || '—'}</b>
@@ -104,8 +104,8 @@ export function GolemsPanel({ alone = false }) {
       <div class="ga-a">${g.dedicated ? html`<button disabled=${!g.info.power || !!busy} onClick=${() => power('restart')}>↻ Restart golem</button>
         <button disabled=${!g.info.power || !!busy} onClick=${() => power('shutdown')}>⏻ Shut down golem</button>` : ''}${forgetBtn}</div>`;
     if (g.state === 'new') return html`<div><h2>${g.name}</h2><div class="s">On · found on this network · ${g.address}</div></div>
-      <ol><li>On ${g.name}, open <b>Settings ▸ Connect ▸ Devices ▸ Connect a device</b>.</li><li>Type the code it shows:</li></ol>
-      <form class="ga-code" onSubmit=${connect}><input inputmode="numeric" maxlength="6" value=${code} placeholder="······" aria-label="Code shown by this golem" autocomplete="off"
+      <ol><li>On ${g.name}, open <b>Settings ▸ Connect ▸ Devices ▸ Connect a device</b>.</li><li>Type the code under the QR:</li></ol>
+      <form class="ga-code" onSubmit=${connect}><input inputmode="numeric" maxlength="7" value=${code.length > 3 ? code.slice(0, 3) + ' ' + code.slice(3) : code} placeholder="··· ···" aria-label="Code shown by this golem" autocomplete="off"
         onInput=${e => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} /><button disabled=${code.length !== 6 || !!busy}>${busy ? 'Connecting…' : 'Connect'}</button></form>${errEl}
       <p class="ga-h">Once only. Then it opens with one tap, without internet.</p>
       ${g.known ? html`<div class="ga-a">${forgetBtn}</div>` : ''}`;

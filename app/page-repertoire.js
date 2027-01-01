@@ -37,7 +37,7 @@ const syncChip = (sy, rev) => {
   if (st === 'rejected') return html`<span class="chip warn" title="golem.fm refused it — it stays on this rack until it changes">⚠ golem.fm: ${esc(sy.why || 'refused')}</span>`;
   if (st === 'factory') return html`<span class="chip" title="a factory song — it ships with golem and stays on this rack">◆ Factory</span>`;
   if (st === 'pending') return html`<span class="chip sg-up" title="it goes up at the next round trip with golem.fm">↑ waiting for golem.fm</span>`;
-  return html`<span class="chip sg-up" title="this rack is not paired with golem.fm">rack only</span>`;
+  return html`<span class="chip sg-up" title="this golem is not linked to golem.fm">rack only</span>`;
 };
 // après « ＋ New song… » depuis une setlist : la chanson créée y revient ajoutée (docs/songs.md §9.6)
 const RETURN_KEY = 'golem.newSongFor';
@@ -99,7 +99,7 @@ function ImportPage() {
         <span class="chip warn">not available yet</span>
         <p>${esc(data.says || '')}</p>
         ${data.why === 'not_paired'
-          ? html`<button class="primary" onClick=${() => go('system/connect/golemfm')}>Pair this rack →</button>`
+          ? html`<button class="primary" onClick=${() => go('system/connect/golemfm')}>Link this golem →</button>`
           : html`<p class="muted sg-mean">Meanwhile, a song reaches this rack <b>with a setlist</b>:
               every line that names one brings it along.</p>`}
       </div>`}

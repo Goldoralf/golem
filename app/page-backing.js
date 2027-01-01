@@ -78,7 +78,7 @@ export function BackingPage({ vocals = false } = {}) {
     setSubToolbar(html`
       <input class="search" type="search" placeholder="Search songs…" onInput=${e => setQ(e.target.value)} />
       <span class=${cls('t3k-dot', mst && mst.authed && 'on')} title=${!mst ? 'checking…' : mst.authed ? 'golem.fm online'
-        : mst.configured ? 'golem.fm offline — cache only' : 'not paired (Settings ▸ Connect ▸ golem.fm)'}></span>
+        : mst.configured ? 'golem.fm offline — cache only' : 'not linked (Settings ▸ Connect ▸ golem.fm)'}></span>
       <span class="bkg-disk muted" title="local stems cache">💾 ${fmtBytes((cache || {}).bytes)}</span>
       ${listenMsg ? html`<span class="muted std-msg">${listenMsg}</span>` : ''}`);
     return () => setSubToolbar(null);

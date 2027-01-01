@@ -283,6 +283,18 @@ def person_side_ok(person, doc=None):
     return not sides or owner_of(current_space(d), attached) in sides
 
 
+def attached_only(person, doc=None):
+    """Cette personne n'est-elle connue QUE d'un groupe rattaché ? Elle joue sur ce rack, mais la machine n'est pas à elle :
+    ses appareils n'ont pas les réglages (auth.full)."""
+    d = doc if doc is not None else _band_doc()
+    attached = attached_ids(d)
+    if not attached or not person or str(person).startswith("guest:"):
+        return False
+    hers = [b.get("id") for b in (d.get("bands") or []) if isinstance(b, dict)
+            and any(isinstance(p, dict) and p.get("id") == person for p in (b.get("people") or []))]
+    return bool(hers) and all(b in attached for b in hers)
+
+
 # ── ce que montrent les écrans (§3) ────────────────────────────────────────────────────────────────────────────
 def visible(obj_band, doc=None):
     """Un objet (chanson, setlist) se montre-t-il sur l'écran du groupe qui joue ? Un groupe rattaché voit les siens ;

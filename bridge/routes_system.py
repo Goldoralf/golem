@@ -2347,10 +2347,11 @@ def auth_devices():
 
 @router.post("/api/auth/devices")
 async def auth_device_create(body: dict):
-    """Crée une INVITATION taguée (rôle × type) -> son QR l'échange au 1er scan."""
+    """Crée un TICKET (pour qui), montré en QR et en code. `id` : change pour qui est un ticket en attente."""
     from . import auth as auth_mod
     r = auth_mod.create_invite(body.get("role"), body.get("kind"), person=body.get("person"),
-                               guest=body.get("guest"), days=body.get("days"), display=body.get("display"))
+                               guest=body.get("guest"), days=body.get("days"), display=body.get("display"),
+                               iid=body.get("id"))
     if r.get("error"):
         return JSONResponse(r, status_code=400)
     return r
@@ -2363,18 +2364,6 @@ def auth_device_remove(did: str):
     if not auth_mod.remove(did):
         return JSONResponse({"error": "unknown device"}, status_code=404)
     return {"ok": True}
-
-
-@router.post("/api/auth/promote")
-def auth_promote(body: dict):
-    """Promeut (ou rétrograde) un appareil ADMIN — audit 2026-08-12, M-1. Le middleware
-    réserve déjà cette route aux admins : depuis l'écran du rack (localhost), ou depuis un
-    appareil déjà promu. Un rack neuf n'a AUCUN admin : la première promotion se fait
-    debout devant la machine, comme l'appairage."""
-    from . import auth as auth_mod
-    if not auth_mod.set_admin(body.get("id"), bool(body.get("admin", True))):
-        return JSONResponse({"error": "unknown device"}, status_code=404)
-    return auth_mod.list_devices()
 
 
 @router.get("/api/auth/whoami")
@@ -2425,7 +2414,7 @@ def auth_extend(body: dict):
 # ── le premier écran d'un rack sans écran (docs/devices-people.md, lot C) ─────────────────────────
 @router.post("/api/auth/pair-code")
 def auth_pair_code():
-    """Un code à six chiffres, 10 min, usage unique (local ou admin : `golem pair`, Remote devices)."""
+    """Le ticket sans personne : code à six chiffres et QR, 15 min, une fois (local ou admin : `golem pair`)."""
     from . import auth as auth_mod
     return auth_mod.create_pair_code()
 
@@ -2439,8 +2428,8 @@ def auth_pair_status():
 
 @router.post("/api/auth/pair")
 async def auth_pair(request: Request):
-    """Échange le code d'appairage contre un appareil « Rack screen » (tablette, admin). Ouverte sans
-    token comme /api/auth/claim : le code est le secret, à usage unique, 10 essais au plus."""
+    """Le ticket par son code. Ouverte sans token comme /api/auth/claim : le code est le secret, à usage unique,
+    10 essais au plus."""
     from . import auth as auth_mod
     try:
         body = await request.json() or {}
@@ -2449,7 +2438,7 @@ async def auth_pair(request: Request):
     got = auth_mod.claim_pair(body.get("code"), ua=request.headers.get("user-agent", ""),
                               ip=request.client.host if request.client else "", name=body.get("name"))
     if not got:
-        return JSONResponse({"error": "wrong or expired code — run `golem pair` on the rack for a new one"}, status_code=410)
+        return JSONResponse({"error": "Wrong or expired code. On the golem: Settings ▸ Connect ▸ Devices ▸ Connect a device."}, status_code=410)
     return got
 
 

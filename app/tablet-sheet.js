@@ -7,8 +7,8 @@
 // Le moteur ne bouge pas : seule la fenêtre s'en va (onClose — /api/ui/quit sans stop, qui marque la fermeture VOULUE ;
 // la croix système, elle, arrête golem desktop — 2026-11-08). Avant, on
 // donne ce dont la tablette a besoin : l'adresse qui MARCHE (le nom s'il répond, sinon l'IP — /api/network/open-url),
-// son QR, et un code d'appairage si aucun appareil principal n'existe encore : sans lui, une tablette ne pourrait pas
-// arrêter golem, et sans fenêtre personne d'autre ne le peut.
+// et le ticket « Connect a device » (QR et code) : sans lui, une tablette ne pourrait pas arrêter golem, et sans fenêtre
+// personne d'autre ne le peut.
 
 const CSS = `
 #tab-sheet{position:fixed; inset:0; z-index:30; display:flex; align-items:center; justify-content:center;
@@ -52,15 +52,16 @@ export async function openTabletSheet({ onClose } = {}) {
   const [open, devs] = await Promise.all([j('/api/network/open-url'), j('/api/auth/devices')]);
   const url = (open && open.url) || ('http://' + location.hostname + ':' + location.port + '/');
   const main = ((devs && devs.devices) || []).some(d => d.admin);
-  const pairUrl = url.replace(/\/app\/?$/, '/').replace(/\/?$/, '/') + 'app/pair.html';
+  // le MÊME ticket que « Connect a device » (docs/pairing.md) : le QR et le code connectent, l'un ou l'autre
+  const tk = await fetch('/api/auth/pair-code', { method: 'POST' }).then(r => r.ok ? r.json() : null).catch(() => null);
+  const addr = url.replace(/^https?:\/\//, '').replace(/\/(app\/?)?$/, '');
   el.innerHTML = `<div class="ts-card">
     <h2>Continue on a tablet</h2>
-    <div class="ts-row"><img src="/api/network/open-qr?v=${Date.now()}" alt="QR: open golem">
-      <div><div class="ts-mute">On the tablet, scan or open</div><div class="ts-url">${esc(url)}</div>
+    <div class="ts-row"><img src="${tk && tk.id ? '/api/auth/qr?invite=' + encodeURIComponent(tk.id) : '/api/network/open-qr?v=' + Date.now()}" alt="QR: connect the tablet">
+      <div><div class="ts-mute"><b>Scan</b> with the tablet, or open</div><div class="ts-url">${esc(addr)}</div>
+        ${tk && tk.code ? `<div class="ts-mute">and type</div><div class="ts-code">${esc(tk.code.slice(0, 3) + ' ' + tk.code.slice(3))}</div>` : ''}
         ${open && !open.named ? '<div class="ts-mute">on the same Wi-Fi as this computer</div>' : ''}</div></div>
-    <div id="ts-pair">${main
-      ? '<span class="ts-mute">Your main tablet opens golem directly.</span> <button class="link" id="ts-new">Pair another tablet</button>'
-      : '<span class="ts-mute">No tablet is paired yet — it needs a code once.</span> <button class="link" id="ts-new">Show a pairing code</button>'}</div>
+    ${main ? '<div class="ts-mute">A tablet already connected only needs to open golem.</div>' : ''}
     <div class="ts-mute">${onClose
       ? 'This window closes; golem keeps running and the sound does not stop. Open golem again to get the window back.'
       : 'golem keeps running; the sound does not stop.'}</div>
@@ -70,11 +71,4 @@ export async function openTabletSheet({ onClose } = {}) {
   document.getElementById('ts-cancel').onclick = () => { el.dataset.off = ''; };
   const go = document.getElementById('ts-go');
   if (go) go.onclick = () => onClose();
-  document.getElementById('ts-new').onclick = async () => {
-    const box = document.getElementById('ts-pair');
-    const r = await fetch('/api/auth/pair-code', { method: 'POST' }).then(r => r.ok ? r.json() : null).catch(() => null);
-    box.innerHTML = r && r.code
-      ? `<div class="ts-mute">On the tablet, open <b>${esc(pairUrl)}</b> and type (valid 10 min, once):</div><div class="ts-code">${esc(r.code)}</div><div class="ts-mute">That tablet becomes the main device: it can also stop golem.</div>`
-      : '<span class="ts-mute">Could not create a code — try Settings ▸ Connect ▸ Devices.</span>';
-  };
 }

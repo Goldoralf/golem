@@ -37,8 +37,8 @@ the rack creates the device with it (`auth.connect_device`):
 | `Computer` | the full app | same |
 
 **"Use as the rack screen"** is offered only to the **rack's owner**, for a tablet: the device becomes
-"Rack screen", with no person and admin rights — like the pairing code. A band member never gets admin
-this way.
+"Rack screen", with no person. Every connected device has full access ([pairing.md](pairing.md)), a band member's
+included.
 
 
 **A phone stays a `Phone`** (2026-11-26). A phone that picked "Tablet" became a real Tablet device and skipped the

@@ -319,11 +319,11 @@ server() {
   local msg="golem is running on this computer, without a window. On your tablet or phone, open http://${ip:-<this machine>}:${PORT}/app/"
   # un rack sans écran et sans appareil admin : le code d'appairage de la première tablette (docs/devices-people.md, lot C)
   local code; code=$(pair_code quiet)
-  [ -n "$code" ] && msg="golem is running on this computer, without a window. On your tablet or phone, open http://${ip:-<this machine>}:${PORT}/app/pair.html and type the code $code (10 min)"
+  [ -n "$code" ] && msg="golem is running on this computer, without a window. On your tablet or phone, open http://${ip:-<this machine>}:${PORT} and type the code $code (15 min)"
   echo "$msg"
   command -v notify-send >/dev/null 2>&1 && notify-send -i golem "golem" "$msg" 2>/dev/null || true
 }
-# `golem pair` : un code à six chiffres, 10 min, usage unique — la tablette qui le saisit devient l'écran du rack
+# `golem pair` : le code de « Connect a device » (Devices), dans le terminal : 15 min, une fois, l'appareil devient admin
 pair_code() {
   if [ "${1:-}" = "quiet" ]; then
     # au démarrage : seulement si aucun appareil admin n'existe encore (sinon, rien à afficher)
@@ -334,8 +334,8 @@ pair_code() {
   local code; code=$(printf '%s' "$out" | python3 -c "import json,sys; print(json.load(sys.stdin).get('code',''))" 2>/dev/null)
   if [ "${1:-}" = "quiet" ]; then echo "$code"; return 0; fi
   local ip; ip=$(hostname -I 2>/dev/null | awk '{print $1}')
-  echo "Pairing code: $code   (valid 10 min, one use)"
-  echo "On the tablet: http://${ip:-<this machine>}:${PORT}/app/pair.html"
+  echo "Code: $code   (one device, 15 min)"
+  echo "On the tablet, phone or computer, open http://${ip:-<this machine>}:${PORT} and type it."
 }
 # ── BOÎTE DÉDIÉE : `golem server` au boot, sans session (provision/autostart/install-autostart.sh)
 autostart() {

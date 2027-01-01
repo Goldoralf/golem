@@ -63,15 +63,15 @@ logged once and `GET` of the golem.fm status reports it in `error`.
 
   | Route | Secret | Result |
   |---|---|---|
-  | `POST /api/auth/claim` | A one-time **invitation** token, encoded in the QR code that **Network ▸ Devices** shows (`GET /api/auth/qr`, URL `http://<rack>:8770/app/?auth=<invite>`). An invitation expires after 15 min (`INVITE_TTL`). | A **fresh** device token; the invitation is consumed, so a photographed QR code is useless after the scan (`auth.claim`). |
-  | `POST /api/auth/pair` | A six-digit **pairing code**, valid 10 min, single use, dropped after 10 wrong attempts (`PAIR_TTL`, `PAIR_TRIES`). Created by `golem pair` or `POST /api/auth/pair-code`, and published in the log at startup when the rack runs as `golem server` and no admin device exists. | An admin device (`auth.claim_pair`): "Rack screen" for a tablet, else a phone or a computer. This is how a rack without a screen gets its first tablet. |
+  | `POST /api/auth/claim` | The **ticket** of [`docs/pairing.md`](docs/pairing.md), by its QR or link (`GET /api/auth/qr`). 15 min (`INVITE_TTL`), one device. | A **fresh** device token; the ticket is consumed, so a photographed QR code is useless after the scan (`auth.claim`). |
+  | `POST /api/auth/pair` | The **same ticket**, by its six-digit code. Ten wrong codes (`PAIR_TRIES`) kill every waiting code. Shown next to the QR, by `golem pair`, and in the log at startup when golem runs as `golem server` and no lasting device is connected. | The same device, with the same rights (`auth.claim_pair`, `auth._accept`). |
   | `POST /api/auth/connect` | A ticket issued by golem.fm (see [`docs/connect.md`](docs/connect.md)). | The person's device, created or found again by its `client` id (`auth.connect_device`). |
   | `POST /api/auth/handoff/claim` | A one-time code (60 s, in memory) created by an already-paired device with `POST /api/auth/handoff`. | The **same** device token, set under another origin (for example `http://<rack>.local:8770`) — `auth.claim_handoff`. |
 
 - **Revocation.** `DELETE /api/auth/devices/{id}` revokes one device (or cancels one invitation).
   `POST /api/auth/revoke` revokes every device and invitation; the local screen is not affected.
   A revoked or expired token makes `GET /api/auth/whoami` answer `"token": "unknown"`, and the app
-  says the device is no longer paired.
+  opens `app/pair.html?lost=1` to connect it again.
 - **Expiry.** A member's device never expires. A guest's device expires after 1, 7 or 30 days
   (`GUEST_DAYS`, default 1 day); `POST /api/auth/extend` extends it.
 
@@ -79,10 +79,12 @@ logged once and `GET` of the golem.fm status reports it in `error`.
 
 | Tier | What makes it | Extra rights |
 |---|---|---|
-| **admin** | The local screen, or a device with `admin: true` (set by `POST /api/auth/promote`, or created by the pairing code or a golem.fm "screen" connect). **The first device connected is admin** when no valid admin device exists, however it arrives, except a guest with an end date (`auth._first_is_admin`, 2026-12-31). Until then, system gestures are only possible in front of the rack. | Everything, including the admin paths below. |
-| **conductor** | A device of kind `Phone` with `conductor: true`. Set by `POST /api/auth/conductor`, or granted once at creation when the person is `owner` or `admin` of the band (`auth._grant_conductor`; never overwritten afterwards). | A phone may load, start or stop a song or a take only if it is conductor or admin. |
-| **member** | Any other paired device attached to a person of the band, or to a role only. | All non-admin writes and sensitive reads. A **phone** member cannot use the conductor paths. Tablets and computers are not restricted by the conductor rule. |
-| **guest** | A device with an `expires` date, or whose `person` starts with `guest:` (`auth.is_guest`). | Same as member, except that **any `DELETE` is refused** unless the device is also admin (a one-night guest does not delete the band's takes). |
+| **full** | The local screen, and **every connected device** except the limited ones below (`auth.full`, decided 2027-01-01: golem is a tool to play, there is no admin star any more). | Everything, including the admin paths below. |
+| **conductor** | A device of kind `Phone` with `conductor: true`. Set by `POST /api/auth/conductor`, or granted at creation to a shared phone, to the first device, and when the person is `owner` or `admin` of the band (`auth._grant_conductor`; never overwritten afterwards). | A phone may load, start or stop a song or a take only if it is conductor. Tablets and computers are not restricted by this rule. |
+| **limited** | A guest's device with an end date (`expires`); a person known only from a band attached to a shared rack (`rack_spaces.attached_only`); a device with `admin: false` (its star was removed by hand before 2027). | All other writes and sensitive reads, no admin path. A guest (`auth.is_guest`) cannot `DELETE` either. |
+
+What this means: **whoever you connect without an end date controls the machine** (sound card, engines, network, updates,
+backups). Connect people you trust; give the others an end date.
 
 ## 4. The decision, in order (`auth.allowed_http`)
 
@@ -106,9 +108,9 @@ logged once and `GET` of the golem.fm status reports it in `error`.
    its host must equal the request's host, or be local. This stops a third-party page on the LAN
    from replaying the device cookie (CSRF).
 6. **Device token required.** No valid, unexpired token → refused.
-7. **Admin paths** → admin only. **Admin writes** (non-`GET`) → admin only.
-8. **Guest `DELETE`** → refused unless admin.
-9. **Conductor paths** for a `Phone` → conductor or admin only.
+7. **Admin paths** and **admin writes** (non-`GET`) → full devices only.
+8. **Guest `DELETE`** → refused if the access has an end date.
+9. **Conductor paths** for a `Phone` → conductor only.
 10. Otherwise allowed.
 
 The WebSocket `/ws` (`auth.allowed_ws`) applies steps 1 and 5 to **every** client, local ones
@@ -137,11 +139,11 @@ There are two kinds of lists in `bridge/auth.py`:
 |---|---|---|---|
 | `SENSITIVE_GET` | exact | `/api/network/qr` (Wi-Fi passphrase), `/api/auth/qr`, `/api/auth/devices`, `/api/backups`, `/api/system/autostart`, `/api/system/harden`, `/api/integrations`, `/api/system/update`, `/api/system/reaper-update` (so the admin tier applies to reading them) | `GET` treated like a write: needs local or a token. |
 | `SENSITIVE_GET_PREFIX` | prefix | Band data and rack state: `/api/state`, `/api/sandbox`, `/api/preset`, `/api/patch`, `/api/setlist`, `/api/mode`, `/api/inputmap`, `/api/song`, `/api/roster`, `/api/band`; recordings and assets: `/api/loop`, `/api/take/`, `/api/peaks`, `/api/sample`, `/api/backing/asset/`, `/api/backup/`; `/api/diag`, `/api/separation`, `/api/golemfm/pair`; the rack's file system: `/api/kits/import`, `/api/song-folders`, `/api/inbox`, `/api/storage` | Same. |
-| `ADMIN_PATHS` | exact | `/api/auth/qr` (an invitation's QR is its token); network and pairing management (`/api/connect/settings`, `/api/auth/revoke`, `/promote`, `/conductor`, `/extend`, `/pair-code`); engine and system (`/api/system/update`, `/reaper-update`, `/reaper-restart`, `/reaper-switch`, `/reaper-license`, `/bridge-restart`, `/api/audio-buffer`, `/api/ui/quit`); this computer (`/api/ui/show`, `/api/system/autostart`, `/api/system/harden` — docs/installer.md §4); pedalboard flashing (`/api/fcb/flash`, `/api/pedalboard/load`, `/hold`, `/flashed`, `/select`, `/learn/save`); `/api/integrations` (golem.fm server and keys written to `.env`); `/api/karaoke/cmd`; the development probes of `routes_dev` (`/api/rig_recall`, `/api/loadtest`, `/api/chunkdump`, `/api/namtest`, `/api/projreload`, `/api/fxprobe`, `/api/fxdump`, `/api/gapmeter`, `/api/lcbench`) | Admin only for every **guarded** request. A `GET` is guarded only if it is also in a sensitive list: the read routes above are listed in `SENSITIVE_GET` for that reason. |
+| `ADMIN_PATHS` | exact | `/api/auth/qr` (an invitation's QR is its token); network and pairing management (`/api/connect/settings`, `/api/auth/revoke`, `/conductor`, `/extend`, `/pair-code`); engine and system (`/api/system/update`, `/reaper-update`, `/reaper-restart`, `/reaper-switch`, `/reaper-license`, `/bridge-restart`, `/api/audio-buffer`, `/api/ui/quit`); this computer (`/api/ui/show`, `/api/system/autostart`, `/api/system/harden` — docs/installer.md §4); pedalboard flashing (`/api/fcb/flash`, `/api/pedalboard/load`, `/hold`, `/flashed`, `/select`, `/learn/save`); `/api/integrations` (golem.fm server and keys written to `.env`); `/api/karaoke/cmd`; the development probes of `routes_dev` (`/api/rig_recall`, `/api/loadtest`, `/api/chunkdump`, `/api/namtest`, `/api/projreload`, `/api/fxprobe`, `/api/fxdump`, `/api/gapmeter`, `/api/lcbench`) | Admin only for every **guarded** request. A `GET` is guarded only if it is also in a sensitive list: the read routes above are listed in `SENSITIVE_GET` for that reason. |
 | `ADMIN_PREFIX` | prefix | `/api/network/`, `/api/auth/devices`, `/api/backup`, `/api/cards/`, `/api/separation`, `/api/import` (restoring a backup rewrites presets, library and settings), `/api/diag` (a report holds the bridge log), `/api/golemfm/pair`, and browsing the rack's folders (`/api/kits/import/browse`, `/scan`, `/read`, `/volumes`, `/api/song-folders/browse`) | Admin only for every **guarded** request (writes, and the sensitive `GET`s among them). |
 | `ADMIN_WRITES` | exact | `/api/mode/update`, `/api/mode/new`, `/api/mode/reset`, `/api/recorder`, `/api/inputmap`, `/api/inputmap/pair`, `/api/tones-jobs/run` | Admin only for non-`GET`; reading stays allowed to members. |
 | `ADMIN_WRITE_PREFIX` | prefix | `/api/devices/` | Same. |
-| `CONDUCTOR_PATHS` | exact, plus prefix `/api/backing/` | `/api/recall`, `/api/arrangement`, `/api/perf/start`, `/api/perf/stop`, `/api/backing` and `/api/backing/*` — except `/api/backing/meta` and `/api/backing/meta/*` | Phones: conductor or admin only. |
+| `CONDUCTOR_PATHS` | exact, plus prefix `/api/backing/` | `/api/recall`, `/api/arrangement`, `/api/perf/start`, `/api/perf/stop`, `/api/backing` and `/api/backing/*` — except `/api/backing/meta` and `/api/backing/meta/*` | Phones: conductor only. |
 
 Note that `ADMIN_PATHS` and `ADMIN_PREFIX` entries only bite on guarded requests: a plain
 `GET /api/network/status` from a paired member is answered, because it is neither a write nor a
@@ -181,7 +183,7 @@ From another device on the LAN (or from the rack with `curl http://<lan-ip>:8770
 a local peer):
 
 - `POST /api/system/bridge-restart`, `POST /api/pedalboard/load` or `POST /api/network/forget`
-  without a token → **403**; with a member token → **403** (admin paths); with an admin token → OK.
+  without a token → **403**; with the token of a guest with an end date → **403** (admin paths); with any other device's token → OK.
 - `GET /api/network/qr` or `GET /api/state` without a token → **403**.
 - `/ws` without a token → closed with **4403**; on the rack, `/ws` with `Origin: http://evil.example`
   → closed with **4403** too.

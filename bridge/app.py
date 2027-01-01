@@ -874,8 +874,8 @@ async def _startup():
     try:
         if os.environ.get("GOLEM_LAUNCH") == "server" and not auth_mod.admin_exists():
             pc = auth_mod.create_pair_code()
-            log_boot.warning(f"rack sans écran et sans appareil admin — code d'appairage {pc['code']} "
-                             f"(10 min) : ouvrir http://<ip>:8770/app/pair.html sur la tablette")
+            log_boot.warning(f"rack sans écran et sans appareil admin — code {pc['code']} "
+                             f"(15 min) : ouvrir http://<ip>:8770 sur la tablette")
     except Exception as _e:
         log_boot.warning(f"code d'appairage : {_e}")
     recall_mod.attach_loop(_loop)        # le moteur planifie ses différés (+0,8 s) sur CETTE boucle

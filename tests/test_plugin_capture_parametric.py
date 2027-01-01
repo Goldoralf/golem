@@ -227,7 +227,7 @@ def test_backup_keeps_the_parametric_source_with_the_playable_snapshots(catalog,
         assert "assets/models/captures/test/parametric.nam" in z.namelist()
 
 
-def test_control_capture_routes_require_pairing_and_setup_requires_admin(monkeypatch):
+def test_control_capture_routes_require_pairing_and_setup_refuses_a_passing_guest(monkeypatch):
     from bridge import auth
     class Req:
         method = "GET"
@@ -238,12 +238,12 @@ def test_control_capture_routes_require_pairing_and_setup_requires_admin(monkeyp
     req = Req()
     monkeypatch.setattr(auth, "_device_by_token", lambda t: None)
     assert not auth.allowed_http(req)
-    monkeypatch.setattr(auth, "_device_by_token", lambda t: {"id": "m"})
+    monkeypatch.setattr(auth, "_device_by_token", lambda t: {"id": "m", "expires": 9e12})
     assert auth.allowed_http(req)
     req.method = "POST"
     req.url.path = "/api/vst-host/capture/parametric/setup"
     assert not auth.allowed_http(req)
-    monkeypatch.setattr(auth, "_device_by_token", lambda t: {"id": "a", "admin": True})
+    monkeypatch.setattr(auth, "_device_by_token", lambda t: {"id": "a"})
     assert auth.allowed_http(req)
 
 

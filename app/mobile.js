@@ -78,7 +78,7 @@ function useCompanion(st) {
   return {
     who, dev, person, role, mine, lanes, sl, lines, idx, songOf, presets, titleOf, reloadWho,
     personName: dev.person_name || (mine && mine.person_name) || qp.get('person') || role || 'Guest',
-    conductor: !!(dev.conductor || dev.admin || qp.get('conductor') === '1' || (who && who.local && qp.get('conductor') !== '0' && !qp.get('person') && !qp.get('role'))),
+    conductor: !!(dev.conductor || qp.get('conductor') === '1' || (who && who.local && qp.get('conductor') !== '0' && !qp.get('person') && !qp.get('role'))),
     hasVoice: lanes.some(L => L.role === 'voice'),
     current: st.preset_id && (presets || []).find(p => p.id === st.preset_id),
   };

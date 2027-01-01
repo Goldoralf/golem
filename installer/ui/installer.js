@@ -57,9 +57,9 @@ function TabletCard({ tab }) {
         <span class="muted">golem runs without a window. On the tablet, scan or open</span>
         <b class="tablet-url">${i.url}</b>
         ${!i.named ? html`<span class="muted small">on the same Wi-Fi as this computer</span>` : ''}
-        ${i.code ? html`<span class="muted">First tablet: open <b>${i.pair_url}</b> and type (valid 10 min, once)</span>
+        ${i.code ? html`<span class="muted">and type this code (one device, 15 min); the QR types it for you</span>
           <b class="tablet-code">${i.code}</b>
-          <span class="muted small">That tablet becomes the main device: it can show golem on this computer again, or stop it.</span>`
+          <span class="muted small">That tablet can also show golem on this computer again, or stop it.</span>`
         : html`<span class="muted">Your main tablet opens golem directly.</span>`}
       </div></div>
     <div class="row"><span class="muted small">golem keeps running when the installer closes.</span></div></div>`;
@@ -106,7 +106,7 @@ function ConnectLive({ open }) {
       if (s.approved) { stop('pair'); setPair(null); load(); }
       else if (!s.active) {
         stop('pair'); setPair(null);
-        setFmMsg('✗ ' + (s.down ? s.error : s.error === 'already claimed' ? 'this code was already used — pair again' : 'the code expired — pair again'));
+        setFmMsg('✗ ' + (s.down ? s.error : s.error === 'already claimed' ? 'this code was already used — link again' : 'the code expired — link again'));
       } else setPair(p => p && { ...p, unreachable: !!s.unreachable });
     });
   };
@@ -154,12 +154,12 @@ function ConnectLive({ open }) {
 
   const fm = L.golemfm, t3 = L.t3k, srv = fm.server || {};
   const fmChip = pair ? html`<span class="chip accentchip">waiting for approval</span>`
-    : fm.authed ? html`<span class="chip okchip">✓ paired</span>`
+    : fm.authed ? html`<span class="chip okchip">✓ linked</span>`
     : fm.paired && fm.reachable ? html`<span class="chip warnchip">token refused</span>`
     // UNREACHABLE SEULEMENT APPAIRÉ (2026-12-01) : sans jeton, bridge/golemfm.status() ne sonde pas golem.fm (rien ne
     // part) et rend reachable:false — chaque installation neuve disait « unreachable, check the Internet connection »
     : fm.paired && !fm.reachable ? html`<span class="chip warnchip">unreachable</span>`
-    : html`<span class="chip">not paired</span>`;
+    : html`<span class="chip">not linked</span>`;
   const f = fac || {}, dl = f.download || {};
   const running = dl.phase === 'running';
   const t3Chip = t3.authed ? html`<span class="chip okchip">✓ signed in</span>`
@@ -180,12 +180,12 @@ function ConnectLive({ open }) {
             ${pair.approve_url ? '' : ' Type it in golem ▸ Access ▸ Pair a golem.'}</p>
           <p class=${cls('small', pair.unreachable ? 'warn' : 'muted')}>${pair.unreachable ? '⚠ golem.fm is not answering — still waiting' : '⏳ waiting for your approval — this card updates by itself'}</p>`
         : fm.authed ? html`
-          <div class="paired"><span class="ok">✓ Paired</span><span>— ${fm.band ? fm.band : 'your golem.fm account'}</span></div>
+          <div class="paired"><span class="ok">✓ Linked</span><span>— ${fm.band ? fm.band : 'your golem.fm account'}</span></div>
           <p class="muted">This golem has its own device token. You can revoke it on golem.fm, golem ▸ Access ▸ Who can reach your golems.</p>`
         : html`
-          <div class="row"><button class="btn primary" disabled=${busy === 'pair'} onClick=${pairStart}>${busy === 'pair' ? '⏳ asking golem.fm…' : fm.paired ? '↻ Pair this golem again' : 'Pair this golem'}</button></div>
+          <div class="row"><button class="btn primary" disabled=${busy === 'pair'} onClick=${pairStart}>${busy === 'pair' ? '⏳ asking golem.fm…' : fm.paired ? '↻ Link this golem again' : 'Link this golem'}</button></div>
           <p class="muted small">You sign in (or sign up) on golem.fm in your browser — golem never sees your password.</p>
-          ${fm.paired && fm.reachable ? html`<p class="warn small">The saved token was refused (revoked?) — pair again.</p>` : ''}
+          ${fm.paired && fm.reachable ? html`<p class="warn small">The saved token was refused (revoked?) — link again.</p>` : ''}
           ${fm.paired && !fm.reachable ? html`<p class="warn small">golem.fm does not answer at ${srv.host} — check the Internet connection, then ↻.</p>` : ''}
           ${fm.error ? html`<p class="warn small">${fm.error}</p>` : ''}`}
         ${fmMsg ? html`<p class="bad small">${fmMsg}</p>` : ''}
@@ -210,7 +210,7 @@ function ConnectLive({ open }) {
           ${fm.authed ? html`<b>Through golem.fm</b><span class="muted small">No key needed: golem.fm passes the sign-in on to this golem.</span>`
           : t3.key.set && !keyEdit ? html`<div class="row"><b>Your own key</b><span class="muted">saved (${t3.key.hint})</span>
               <button class="linkbtn" onClick=${() => setKeyEdit(true)}>change</button></div>`
-          : html`<b>Pair golem.fm first</b>
+          : html`<b>Link golem.fm first</b>
             <span class="muted small">golem.fm then passes the TONE3000 sign-in on to this golem: no key to paste.</span>
             <button class="linkbtn" onClick=${() => setKeyOpen(!keyOpen)}>${keyOpen || keyEdit ? '▾' : '▸'} No golem.fm? Use your own TONE3000 key</button>
             ${keyOpen || keyEdit ? html`<div class="field"><input type="password" autocomplete="off" spellcheck="false" placeholder="paste it from tone3000.com ▸ Settings ▸ API Keys"
@@ -226,7 +226,7 @@ function ConnectLive({ open }) {
             <span class="muted small">⏳ this card updates by itself. <button class="linkbtn" onClick=${() => open(signin.auth_url)}>Open the sign-in page again ↗</button></span>
             ${signin.redirect_uri ? html`<span class="muted small">First time? TONE3000 must know golem's address: add${' '}<code>${signin.redirect_uri}</code>${' '}to your key's redirect URIs (tone3000.com ▸ Settings ▸ API Keys), then sign in again.</span>` : ''}`
           : html`<div class="row"><button class="btn primary" disabled=${!(fm.authed || t3.key.set) || busy === 'signin'} onClick=${signIn}>Sign in to TONE3000</button>
-              ${!(fm.authed || t3.key.set) ? html`<span class="muted small">pair golem.fm first</span>` : ''}</div>
+              ${!(fm.authed || t3.key.set) ? html`<span class="muted small">link golem.fm first</span>` : ''}</div>
             ${t3.reason && !/not signed in|publishable key/i.test(t3.reason) ? html`<span class="warn small">${t3.reason}</span>` : ''}`}
         </div></li>
         <li class=${cls(f.up && !f.missing && 'done', !t3.authed && 'off')}><i>${f.up && !f.missing ? '✓' : '3'}</i><div>
@@ -672,7 +672,7 @@ function App() {
       return html`
       <h1>Your accounts <small>now, so your sounds download while golem installs — both are optional</small></h1>
       <div class="card">
-        <div class="row"><b>golem.fm</b>${paired ? html`<span class="chip okchip">✓ paired${pr.name ? ' — ' + pr.name : ''}</span>` : ''}</div>
+        <div class="row"><b>golem.fm</b>${paired ? html`<span class="chip okchip">✓ linked${pr.name ? ' — ' + pr.name : ''}</span>` : ''}</div>
         ${paired ? html`<p class="muted">This golem is linked to your golem.fm account: backups, sharing, the assistant, and a one-tap TONE3000 sign-in.</p>`
         : html`<p class="muted">Backups, sharing and the assistant — and it signs this golem in to TONE3000 for you. No password: you sign in or create your account on golem.fm, and come back here.</p>
           <div class="row"><button class="btn primary" disabled=${pr.phase === 'waiting' && !(st && st.dry)} onClick=${pairGo}>

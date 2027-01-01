@@ -62,11 +62,11 @@ def test_sans_groupe_rattache_rien_ne_change(monkeypatch):
 
 
 # ── §2 rattacher et détacher : l'écran local seulement ───────────────────────────────────────────────────────────
-def test_rattacher_est_un_geste_d_admin(world):
+def test_un_groupe_rattache_ne_touche_pas_a_la_machine(world):
     for method, path in (("POST", "/api/golemfm/attach"), ("GET", "/api/golemfm/attach/status"),
                          ("DELETE", "/api/golemfm/attachments/b_kids")):
-        assert auth.allowed_http(Req(method, path, "bassphone")) is False, path
-        assert auth.allowed_http(Req(method, path, "tablet")) is False, path
+        assert auth.allowed_http(Req(method, path, "kidphone")) is False, path        # un groupe rattaché joue, sans plus
+        assert auth.allowed_http(Req(method, path, "bassphone")) is True, path        # le côté du propriétaire (2027-01-01)
         assert auth.allowed_http(Req(method, path, "admin")) is True, path
 
 

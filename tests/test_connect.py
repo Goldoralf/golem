@@ -119,7 +119,7 @@ class FakeFm:
 
 
 def _an_admin_exists():
-    """Le premier appareil connecté est admin (2026-12-31) : ces tests parlent des SUIVANTS."""
+    """Le premier appareil connecté conduit, même un téléphone : ces tests parlent des SUIVANTS."""
     auth._load()["devices"].append({"id": "adm", "name": "Rack screen", "kind": "Tablet", "screen": True, "admin": True,
                                     "token": "adm-token", "created": 1, "last_seen": 1})
 
@@ -143,7 +143,7 @@ def test_un_ticket_cree_l_appareil_de_la_personne_et_ne_sert_qu_une_fois(db, mon
     assert st == 200 and got["name"] == "Alex · Phone" and got["open"] == "/app/m.html"
     assert got["local_url"] == "http://golem-rack.local:8770"
     dev = auth.device_of(Req(got["token"]))
-    assert (dev["person"], dev["kind"], dev["admin"], dev["conductor"]) == ("alex", "Phone", None, None)
+    assert (dev["person"], dev["kind"], dev["admin"], dev["conductor"]) == ("alex", "Phone", True, False)
     assert next(d for d in auth.list_devices()["devices"] if d["id"] != "adm")["via"] == "golem.fm"
     st, again = connect.redeem("t1")
     assert st == 410 and "expired or was already used" in again["error"]
@@ -171,7 +171,7 @@ def test_une_tablette_ouvre_l_app_et_l_ecran_du_rack_est_admin_sans_personne(db,
     assert (d["name"], d["admin"], d["screen"], d.get("person")) == ("Rack screen", True, True, None)
     _ticket(fm, "back", kind="Tablet", client="c-tab")                    # redevenue la tablette du mainteneur
     d = auth.device_of(Req(connect.redeem("back")[1]["token"]))
-    assert d["person"] == "alex" and not d.get("admin") and not d.get("screen")
+    assert d["person"] == "alex" and not d.get("screen")
 
 
 def test_une_personne_absente_du_cache_resynchronise_le_groupe(db, monkeypatch):
@@ -229,7 +229,7 @@ def test_les_portes_des_routes_connect(db, monkeypatch):
         assert auth.allowed_http(HttpReq("POST", path, origin="https://evil.example")) is False, path
     assert auth.allowed_http(HttpReq("POST", "/api/auth/handoff")) is False                  # il faut un appareil
     assert auth.allowed_http(HttpReq("POST", "/api/auth/handoff", tok)) is True
-    assert auth.allowed_http(HttpReq("POST", "/api/connect/settings", tok)) is False         # la case : admin ou local
+    assert auth.allowed_http(HttpReq("POST", "/api/connect/settings", tok)) is True          # connecté = tout (2027-01-01)
     assert auth.allowed_http(HttpReq("POST", "/api/connect/settings", host="127.0.0.1")) is True
 
 
@@ -272,46 +272,18 @@ def test_un_telephone_appaire_par_qr_se_connecte_sans_doublon(db, monkeypatch):
     assert auth.pending_signin("192.168.0.30") is None                     # un seul retour
 
 
-def test_les_gestes_d_owner_suivent_la_connexion_golem_fm(db, monkeypatch):
+def test_un_membre_connecte_par_golem_fm_peut_tout_comme_les_autres(db, monkeypatch):
+    """2027-01-01 : plus d'étoile ni de geste réservé à l'owner — un appareil connecté peut tout, s'il n'a pas de fin."""
     _an_admin_exists()
     fm = FakeFm(monkeypatch)
-    _rights_ticket(fm, "own", "owner")
     _rights_ticket(fm, "mem", "member", client="c-member")
-    otok = connect.redeem("own")[1]["token"]
-    mtok = connect.redeem("mem")[1]["token"]
+    tok = connect.redeem("mem")[1]["token"]
     for method, path in (("GET", "/api/auth/devices"), ("POST", "/api/auth/devices"), ("GET", "/api/auth/qr"),
-                         ("POST", "/api/golemfm/pair")):
-        assert auth.allowed_http(PhoneReq(method, path, otok)) is True, path
-        assert auth.allowed_http(PhoneReq(method, path, mtok)) is False, path
-    # révoquer un appareil ou en promouvoir un reste un geste d'admin
-    assert auth.allowed_http(PhoneReq("DELETE", "/api/auth/devices/x", otok)) is False
-    assert auth.allowed_http(PhoneReq("POST", "/api/auth/promote", otok)) is False
-    # la preuve vieillit, et se déconnecter la retire
-    db["t"] += auth.FM_AUTH_TTL + 1
-    assert auth.allowed_http(PhoneReq("POST", "/api/auth/devices", otok)) is False
-    _rights_ticket(fm, "own2", "owner")
-    connect.redeem("own2")
-    assert auth.allowed_http(PhoneReq("POST", "/api/auth/devices", otok)) is True
-    auth.sign_out(auth.device_of(Req(otok))["id"])
-    assert auth.allowed_http(PhoneReq("POST", "/api/auth/devices", otok)) is False
-    assert auth.device_of(Req(otok))["person"] == "alex"                  # toujours appairé
-
-
-def test_appairer_un_rack_neuf_a_golem_fm_depuis_un_telephone_conductor(db, monkeypatch):
-    """Rack pas encore appairé : un conductor lance l'appairage (personne ne détourne un lien qui n'existe pas).
-    Rack déjà appairé : re-lier reste un geste d'owner."""
-    _an_admin_exists()
-    FakeFm(monkeypatch, paired=False)
-    inv = auth.create_invite(None, "Phone", person="alex")
-    tok = auth.claim(auth.invite_token(inv["id"]))["token"]
-    assert auth.allowed_http(PhoneReq("POST", "/api/golemfm/pair", tok)) is False
-    auth.set_conductor(auth.device_of(Req(tok))["id"], True)
-    assert auth.allowed_http(PhoneReq("POST", "/api/golemfm/pair", tok)) is True
-    assert auth.allowed_http(PhoneReq("GET", "/api/golemfm/pair/status", tok)) is True
-    from bridge import golemfm
-    monkeypatch.setattr(golemfm, "_cfg", lambda: ("https://golem.fm", "gmt_x"))
-    assert auth.allowed_http(PhoneReq("POST", "/api/golemfm/pair", tok)) is False
-    assert auth.allowed_http(PhoneReq("GET", "/api/golemfm/pair/status", tok)) is False
+                         ("DELETE", "/api/auth/devices/x"), ("POST", "/api/golemfm/pair"), ("GET", "/api/golemfm/pair/status")):
+        assert auth.allowed_http(PhoneReq(method, path, tok)) is True, path
+    auth.sign_out(auth.device_of(Req(tok))["id"])
+    assert auth.allowed_http(PhoneReq("POST", "/api/auth/devices", tok)) is True
+    assert auth.device_of(Req(tok))["person"] == "alex"                  # toujours connecté
 
 
 def test_le_ticket_peut_porter_l_affichage_d_un_telephone(db, monkeypatch):

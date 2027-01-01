@@ -1227,9 +1227,8 @@
   "button | Wi-Fi QR",
   "button | golem.fm",
   "button | ↻ Revoke all remote devices",
-  "button | ▣ Pairing code",
-  "button | ★ Who can do what",
   "button | ＋ Connect a device",
+  "button | ＋ Connect a screen",
   "button | ＋ Guest for a day, a week or a month"
  ],
  "#/system/connect/golems": [
@@ -1273,7 +1272,7 @@
   "button | golem.fm",
   "button | ↻ Test",
   "button | 💾",
-  "button | 🔗 Pair",
+  "button | 🔗 Link this golem",
   "input:checkbox | on"
  ],
  "#/system/connect/tone3000": [

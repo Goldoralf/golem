@@ -16,7 +16,7 @@ class Req:
         self.client = type("C", (), {"host": client})()
 
 
-DEVS = {"musician": {"id": "m"}, "guest": {"id": "g", "expires": 9e12, "person": "guest:bob"}, "admin": {"id": "a", "admin": True}}
+DEVS = {"musician": {"id": "m", "admin": False}, "guest": {"id": "g", "expires": 9e12, "person": "guest:bob"}, "admin": {"id": "a", "admin": True}}
 
 
 @pytest.fixture

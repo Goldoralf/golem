@@ -205,7 +205,7 @@ export function SoundcardPage({ rig }) {
           ${band.people.map(pe => html`<button class=${cls('sc-chip', e && e.person === pe.id && 'onn')}
             title=${'this input is ' + pe.name + '’s line — their patches come first in the Designer'}
             onClick=${async () => { await post('/api/inputmap', { kind: 'input', ch: (e && e.ch) || ch, person: pe.id }); reloadImap(); }}>${esc(pe.name)}</button>`)}`
-        : html`<span class="muted">pair the rack with golem.fm to get the band roster</span>`}
+        : html`<span class="muted">link this golem to golem.fm to get the band roster</span>`}
         ${pairBtn}
       </div>
       ${vetoIn(ch) ? html`<p class="sc-veto-note">This input is turned off by the active mode (${modeSt.name}) — Mode tab to change it.</p>` : ''}`;

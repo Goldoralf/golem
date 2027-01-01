@@ -91,7 +91,7 @@ Per-OS details, manual install and requirements: [`docs/platforms.md`](docs/plat
 
 ```sh
 golem desktop      # start golem and open its window (1024×600, the rack's format); `golem` alone does the same
-golem server       # start golem without a window; prints the address and a pairing code for a tablet
+golem server       # start golem without a window; prints the address and a code to connect a tablet
 golem status       # bridge / REAPER / OSC link
 golem stop
 ```
@@ -100,8 +100,8 @@ On Windows and macOS the same commands are `python -m provision.desktop start|se
 and the shortcuts the installer creates. The two uses share one installation, and you switch from
 one to the other without stopping the sound ([`docs/installer.md`](docs/installer.md) §4).
 
-1. **A tablet as the screen** (optional): `golem pair` gives a six-digit code; enter it on
-   `http://<rack>:8770/app/pair.html` ([`SECURITY.md`](SECURITY.md), [`docs/network.md`](docs/network.md)).
+1. **A tablet as the screen** (optional): `golem pair` gives a six-digit code; open
+   `http://<rack>:8770` on the tablet and type it ([`SECURITY.md`](SECURITY.md), [`docs/network.md`](docs/network.md)).
 2. **The sound card**: **Settings ▸ Gear ▸ Soundcard** detects it and offers to adopt it; patch each input
    to a role (guitar, bass, voice, keys…).
 3. **Controllers**: **Settings ▸ Gear** — pedalboard, MIDI pedals, keyboards and pads, drums

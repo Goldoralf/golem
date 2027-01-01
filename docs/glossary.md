@@ -91,10 +91,9 @@ So `/api/loops` returns takes, not looper loops.
 
 ## Glossary
 
-**Admin / conductor / guest** (device tiers) — Paired devices carry flags. `admin` allows system mutations
-(`ADMIN_PATHS`); the rack's own screen (localhost) is always allowed. `conductor` lets a phone start the band
-(songs, backing); owners and admins of the band space get it automatically on a new phone. A guest is a
-device whose `person` starts with `guest:` and expires (`guest_ttl`); a guest cannot DELETE unless also admin.
+**Full / conductor / guest** (device rights) — A connected device can do everything (`auth.full`), the "admin" paths
+(`ADMIN_PATHS`) included, except a guest with an end date, a person of an attached band only, or a device limited by hand
+before 2027. `conductor` lets a phone start the band (songs, backing). See [pairing.md](pairing.md).
 *Source of truth:* `bridge/auth.py` (`ADMIN_PATHS`, `_grant_conductor`, `create_invite`, the permission check near l.700).
 
 **Arrangement** (bloc `arrangement`, "the conductor") — A service block in the `arr` config lane that plays a

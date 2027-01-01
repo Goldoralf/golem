@@ -4,6 +4,7 @@
 // rack), Account (se connecter avec golem.fm). Ce qui demande un droit le dit sur sa ligne, AVANT qu'on tape : les
 // droits viennent de whoami.rights (auth.rights_of), jamais recopiés ici.
 import { html, useState, useEffect, useRef, post, cls } from './lib.js';
+import { useTicket, spaced } from './connect-sheet.js';
 import { canFullscreen, toggleFullscreen, useFullscreen } from './fullscreen.mjs';
 import { usePower } from './power.js';
 
@@ -34,18 +35,18 @@ function Menu({ who, rights, local, go, fm }) {
   return html`<div class="c-page">
     <div class="cs-acc"><span class="cs-av">${local ? '⌂' : signed ? (dev.person_name || '?').charAt(0).toUpperCase() : '?'}</span>
       <div><b>${local ? "The rack's own screen" : signed ? 'Signed in with golem.fm' : 'Not signed in'}</b>
-        <small>${local ? 'everything is allowed here' : (dev.name || 'this phone') + (dev.conductor || dev.admin ? ' · conductor' : '') + (signed && rights.band_role ? ' · ' + rights.band_role : '')}</small></div></div>
+        <small>${local ? 'everything is allowed here' : (dev.name || 'this phone') + (dev.conductor ? ' · conductor' : '') + (signed && rights.band_role ? ' · ' + rights.band_role : '')}</small></div></div>
     <div class="cs-menu">
       <button class="cs-mi" onClick=${() => go('connect')}><span class="ic">ⓘ</span><div><b>This golem</b><small>its addresses on this network</small></div><em>›</em></button>
       ${local ? '' : html`<button class="cs-mi" onClick=${() => go('display')}><span class="ic">▭</span><div><b>Display</b>
         <small>phone display, or the tablet display sideways</small></div><em>›</em></button>`}
-      <button class="cs-mi" onClick=${() => go('pair')}><span class="ic">＋</span><div><b>Pair a phone or tablet</b><small>a QR to scan with the other device</small></div>
-        ${rights && rights.pair_devices ? html`<em>›</em>` : html`<span class="cs-need">OWNER</span>`}</button>
+      <button class="cs-mi" onClick=${() => go('pair')}><span class="ic">＋</span><div><b>Connect a device</b><small>phone, tablet or computer: a QR and a code</small></div>
+        ${rights && rights.pair_devices ? html`<em>›</em>` : html`<span class="cs-need">🔒</span>`}</button>
       <button class="cs-mi" onClick=${() => go('golem.fm')}><span class="ic">◎</span><div><b>golem.fm</b>
-        <small>${!fm ? 'checking…' : fm.paired ? 'this golem is paired' : 'pair this golem with golem.fm'}</small></div>
+        <small>${!fm ? 'checking…' : fm.paired ? 'this golem is linked' : 'link this golem to golem.fm'}</small></div>
         <span class=${cls('cs-need', fm && fm.paired && 'ok')}>${!fm ? '' : fm.paired ? 'ON' : 'OFF'}</span></button>
       ${local ? '' : html`<button class="cs-mi" onClick=${() => go('account')}><span class="ic">→</span><div><b>${signed ? 'Account' : 'Sign in with golem.fm'}</b>
-        <small>${signed ? 'what this phone can do' : "unlocks pairing for the band's owner"}</small></div><em>›</em></button>`}
+        <small>${signed ? 'what this phone can do' : 'says who you are in the band'}</small></div><em>›</em></button>`}
     </div>
     ${power.show ? html`<div class="cs-menu">${[['restart', '↻', 'Restart golem', 'its computer too — it comes back on its own'], ['shutdown', '⏻', 'Shut down golem', 'and its computer']].map(([a, ic, lb, sub]) => html`
       <button class="cs-mi" disabled=${!power.can} onClick=${() => power.go(a)}><span class="ic">${ic}</span><div><b>${lb}</b><small>${power.can ? sub : power.why}</small></div></button>`)}</div>` : ''}
@@ -76,7 +77,7 @@ function ThisGolem({ st, back }) {
     <span class="c-lbl pad">Open golem on this network, no sign-in</span>
     ${urls.length ? [...urls].sort((a, b) => (/\.local/.test(b) ? 1 : 0) - (/\.local/.test(a) ? 1 : 0)).map(u => html`<${Copy} text=${u} />`)
       : html`<p class="c-sub pad">${w ? 'No address found. Is the rack on a network?' : 'Loading…'}</p>`}
-    <p class="c-sub pad">The name follows the golem from home to the gig. If a phone can't open it, use the IP. A new phone still needs a pass: pair it from “Pair a phone or tablet”, or from golem.fm/connect.</p>
+    <p class="c-sub pad">The name follows the golem from home to the gig. If a phone can't open it, use the IP. A new phone is connected once: “Connect a device”, or golem.fm/connect.</p>
   </div>`;
 }
 
@@ -103,52 +104,40 @@ function DisplayPage({ back }) {
   </div>`;
 }
 
-// ── S3 · PAIR A DEVICE ──
-function PairDevice({ rights, back, goAccount }) {
-  const [kind, setKind] = useState('Phone');
+// ── S3 · CONNECT A DEVICE : la feuille de Settings ▸ Connect ▸ Devices (connect-sheet.js), à la taille du téléphone ──
+function PairDevice({ rights, back }) {
   const [band, setBand] = useState(null);
-  const [who, setWho] = useState(null);           // id du roster, ou 'guest'
+  const [who, setWho] = useState('');             // '' = partagé, id du roster, ou '~guest'
   const [guest, setGuest] = useState('');
-  const [disp, setDisp] = useState('phone');
-  const [inv, setInv] = useState(null);
-  const [err, setErr] = useState('');
-  const [, tick] = useState(0);
+  const [nm, setNm] = useState('');
   useEffect(() => { api('/api/band').then(setBand).catch(() => setBand({})); }, []);
-  useEffect(() => { if (!inv) return; const t = setInterval(() => tick(x => x + 1), 1000); return () => clearInterval(t); }, [inv]);
-  if (!rights || !rights.pair_devices) return html`<div class="c-page">
-    <${Crumb} title="Pair a device" onBack=${back} />
-    <div class="cc-lock"><i>🔒</i><div><b>Only the band's owner can pair a device.</b>
-      <span>Sign in with golem.fm as the owner or an admin of the band, or pair it from the rack screen (Settings ▸ Connect ▸ Devices).</span></div></div>
-    <button class="c-btn wide" onClick=${goAccount}><b>Sign in with golem.fm</b></button></div>`;
+  useEffect(() => { const h = setTimeout(() => setNm(guest.trim()), 500); return () => clearTimeout(h); }, [guest]);
+  const may = !!(rights && rights.pair_devices);
+  const isG = who === '~guest';
+  const k = useTicket(!may ? null : isG ? (nm ? { guest: nm, days: 7 } : null) : who ? { person: who } : { shared: true });
+  if (!may) return html`<div class="c-page">
+    <${Crumb} title="Connect a device" onBack=${back} />
+    <div class="cc-lock"><i>🔒</i><div><b>This phone only plays.</b>
+      <span>Connect the new device from another one: Settings ▸ Connect ▸ Devices ▸ Connect a device.</span></div></div></div>`;
   const people = ((band && band.band) || {}).people || [];
-  const create = async () => {
-    setErr('');
-    const body = kind === 'Tablet' ? { kind } : { kind, display: disp, ...(who === 'guest' ? { guest: guest.trim(), days: 1 } : { person: who }) };
-    try { const r = await post('/api/auth/devices', body); setInv({ ...r, at: Date.now() / 1000 }); }
-    catch (e) { setErr(errOf(e)); }
-  };
-  const left = inv ? 15 * 60 - (Date.now() / 1000 - inv.at) : 0;
+  const ready = k.t && !k.dead && (!isG || (nm && nm === guest.trim()));
+  if (k.arrived) return html`<div class="c-page"><${Crumb} title="Connect a device" onBack=${back} />
+    <div class="c-card cs-center"><span class="c-lbl">✓ Connected</span><div class="c-big cs-ok">${k.arrived.person_name || k.arrived.model || k.arrived.kind}</div></div>
+    <button class="c-btn wide" onClick=${k.again}><b>Connect another</b></button></div>`;
   return html`<div class="c-page">
-    <${Crumb} title="Pair a device" onBack=${back} />
-    ${inv ? html`
-      <div class="c-card cs-center"><span class="c-lbl">${inv.name || kind} · scan with the other device</span>
-        <img class="cs-qr" src=${'/api/auth/qr?invite=' + encodeURIComponent(inv.id)} alt="pairing QR code" />
-        <span class="c-sub">${left > 0 ? 'Expires in ' + mmss(left) + '. It works once.' : 'Expired. Make a new one.'}</span></div>
-      <button class="c-btn wide" onClick=${() => setInv(null)}><b>${left > 0 ? 'Done' : 'New QR'}</b></button>`
-    : html`
-      <div class="c-seg">${[['Phone', '📱 Phone'], ['Tablet', '▭ Tablet']].map(([k, lb]) => html`<button class=${cls(kind === k && 'on')} onClick=${() => setKind(k)}>${lb}</button>`)}</div>
-      ${kind === 'Phone' ? html`<span class="c-lbl pad">Who is it for?</span>
-        <div class="c-list">${people.map(p => html`<button class=${cls('c-row', 'cc-tap', who === p.id && 'cur')} onClick=${() => setWho(p.id)}>
-            <span class="cc-t">${p.name}</span><small>${(p.roles || []).join(' · ')}</small></button>`)}
-          <button class=${cls('c-row', 'cc-tap', who === 'guest' && 'cur')} onClick=${() => setWho('guest')}><span class="cc-t">A guest…</span><small>1 day</small></button></div>
-        ${who === 'guest' ? html`<input class="cs-in" id="guest-name" placeholder="First name" value=${guest} onInput=${e => setGuest(e.target.value)} />` : ''}
-        <span class="c-lbl pad">Display on that phone</span>
-        <div class="c-seg">${[['phone', 'Phone display'], ['tablet', 'Tablet display']].map(([k, lb]) => html`<button class=${cls(disp === k && 'on')} onClick=${() => setDisp(k)}>${lb}</button>`)}</div>
-        ${disp === 'tablet' ? html`<p class="c-sub pad">The full app, sideways and smaller. It can switch back in System ▸ Display.</p>` : ''}`
-      : html`<p class="c-sub pad">A tablet opens the full golem app. It belongs to the band, not to a person.</p>`}
-      ${err ? html`<p class="c-err">${err}</p>` : ''}
-      <button class="c-start cc-push" disabled=${kind === 'Phone' && (!who || (who === 'guest' && !guest.trim()))} onClick=${create}>
-        <b>Show the QR</b><small>VALID 15 MIN · ONE DEVICE</small></button>`}
+    <${Crumb} title="Connect a device" onBack=${back} />
+    <label class="c-lbl pad" for="cn-who">Who uses it?</label>
+    <select class="cs-in" id="cn-who" value=${who} onChange=${e => setWho(e.target.value)}>
+      <option value="">Shared device</option>${people.map(p => html`<option value=${p.id}>${p.name}</option>`)}<option value="~guest">A guest, for a week</option></select>
+    ${isG ? html`<input class="cs-in" id="guest-name" placeholder="First name" aria-label="Guest's first name" value=${guest} onInput=${e => setGuest(e.target.value)} />` : ''}
+    ${ready ? html`<div class="c-card cs-center">
+        <span class="c-sub"><b>Scan</b> with the other device,</span>
+        <img class="cs-qr" src=${'/api/auth/qr?invite=' + encodeURIComponent(k.t.id)} alt="QR to connect a device" />
+        <span class="c-sub">or open <b>${k.addr}</b> there and type</span>
+        <div class="cs-code">${spaced(k.t.code)}</div>
+        <span class="c-sub">One device · ${k.min} min left</span></div>`
+      : k.dead ? html`<button class="c-start" onClick=${k.again}><b>Show a new code</b></button>` : ''}
+    ${k.err ? html`<p class="c-err">${k.err}</p>` : ''}
   </div>`;
 }
 
@@ -176,18 +165,18 @@ function GolemFm({ rights, back, fm, reloadFm }) {
   return html`<div class="c-page">
     <${Crumb} title="golem.fm" onBack=${back} />
     <div class="c-card"><span class="c-lbl">This golem</span>
-      <div class=${cls('c-big', fm && (fm.paired ? 'cs-ok' : 'cs-warn'))}>${!fm ? 'Checking…' : fm.paired ? 'Paired' : 'Not paired'}</div>
+      <div class=${cls('c-big', fm && (fm.paired ? 'cs-ok' : 'cs-warn'))}>${!fm ? 'Checking…' : fm.paired ? 'Linked' : 'Not linked'}</div>
       <span class="c-sub">${fm && fm.paired ? (fm.reachable === false ? "golem.fm can't be reached right now. The rack keeps playing." : "It gets the band's songs and patches, sends its takes, and shows up on golem.fm/connect.")
-        : "Paired, it gets the band's songs and patches, sends its takes, and shows up on golem.fm/connect."}</span></div>
+        : "Linked, it gets the band's songs and patches, sends its takes, and shows up on golem.fm/connect."}</span></div>
     ${pair ? html`
       <div class="c-card cs-center"><span class="c-lbl">Code</span><div class="cs-code">${pair.code}</div>
         <span class="c-sub">Approve it on golem.fm, signed in as the person who will own this golem.</span></div>
       <a class="c-start cs-link" href=${pair.approve_url} target="_blank" rel="noopener"><b>Approve on golem.fm</b><small>OPENS GOLEM.FM IN THIS BROWSER</small></a>
       <details class="cs-more"><summary>Approve from another device</summary><${QrMatrix} m=${pair.qr} /></details>
       <p class="c-sub pad">Waiting for the approval…</p>`
-    : can ? html`<button class="c-start" onClick=${start}><b>${fm && fm.paired ? 'Pair again' : 'Pair this golem'}</b>
+    : can ? html`<button class="c-start" onClick=${start}><b>${fm && fm.paired ? 'Link again' : 'Link this golem'}</b>
         <small>${fm && fm.paired ? 'REPLACES THE CURRENT LINK' : 'A CODE TO APPROVE ON GOLEM.FM'}</small></button>`
-    : html`<div class="cc-lock"><i>🔒</i><div><b>${fm && fm.paired ? "Only the band's owner can pair this golem again." : 'Only a conductor or the owner can pair this golem.'}</b>
+    : html`<div class="cc-lock"><i>🔒</i><div><b>${fm && fm.paired ? "This phone cannot link this golem again." : 'This phone cannot link this golem.'}</b>
         <span>Sign in with golem.fm as the band's owner, or do it on the rack screen (Settings ▸ Connect ▸ golem.fm).</span></div></div>`}
     ${err ? html`<p class="c-err">${err}</p>` : ''}
   </div>`;
@@ -195,11 +184,11 @@ function GolemFm({ rights, back, fm, reloadFm }) {
 
 // ── S5 · ACCOUNT : se connecter avec golem.fm ──
 const RIGHTS_ROWS = [
-  ['Watch the song, lyrics, your lines', () => true, 'paired'],
-  ['Your pedals, marks in the take', () => true, 'paired'],
+  ['Watch the song, lyrics, your lines', () => true, 'connected'],
+  ['Your pedals, marks in the take', () => true, 'connected'],
   ['Load songs, scenes, stomps', r => r.control, 'conductor'],
-  ['Pair a phone or tablet', r => r.pair_devices, 'owner'],
-  ['Pair this golem with golem.fm', r => r.pair_golemfm, 'owner'],
+  ['Connect a device', r => r.pair_devices, 'full access'],
+  ['Link this golem to golem.fm', r => r.pair_golemfm, 'full access'],
 ];
 function Account({ who, rights, back, reload, fm }) {
   const [err, setErr] = useState('');
@@ -216,16 +205,16 @@ function Account({ who, rights, back, reload, fm }) {
     <${Crumb} title="Account" onBack=${back} />
     <div class="cs-acc"><span class="cs-av">${signed ? (dev.person_name || '?').charAt(0).toUpperCase() : '?'}</span>
       <div><b>${signed ? (dev.person_name || 'Signed in') : 'Not signed in'}</b>
-        <small>${signed ? 'golem.fm · ' + (rights.band_role || 'member') + ' of the band' : 'paired as “' + (dev.name || 'this phone') + '”'}</small></div></div>
+        <small>${signed ? 'golem.fm · ' + (rights.band_role || 'member') + ' of the band' : 'connected as “' + (dev.name || 'this phone') + '”'}</small></div></div>
     <span class="c-lbl pad">What this phone can do</span>
     <div class="cs-rights">${RIGHTS_ROWS.map(([lb, f, need]) => { const ok = !!(rights && f(rights));
       return html`<div class="cs-rg"><span>${lb}</span><b class=${ok ? 'cs-ok' : 'cs-no'}>${ok ? '✓' : '—'} ${need}</b></div>`; })}</div>
     ${err ? html`<p class="c-err">${err}</p>` : ''}
-    ${signed ? html`<p class="c-sub pad">Signed in until ${new Date(rights.signed_until * 1000).toLocaleDateString()}. Signing out keeps this phone paired.</p>
-        <button class="c-btn wide cc-push" onClick=${signOut}><b>Sign out</b><small>keeps the pairing</small></button>`
-      : html`<p class="c-sub pad">golem.fm tells the rack who you are. The band's owner can then pair devices and golem.fm from this phone. Playing never needs it.</p>
+    ${signed ? html`<p class="c-sub pad">Signed in until ${new Date(rights.signed_until * 1000).toLocaleDateString()}. Signing out keeps this phone connected to golem.</p>
+        <button class="c-btn wide cc-push" onClick=${signOut}><b>Sign out</b><small>stays connected to golem</small></button>`
+      : html`<p class="c-sub pad">golem.fm tells the rack who you are. Playing never needs it.</p>
         <button class="c-start cc-push" disabled=${busy || (fm && !fm.paired)} onClick=${signIn}>
-          <b>Sign in with golem.fm</b><small>${fm && !fm.paired ? 'PAIR THIS GOLEM WITH GOLEM.FM FIRST' : 'YOU COME BACK HERE'}</small></button>`}
+          <b>Sign in with golem.fm</b><small>${fm && !fm.paired ? 'LINK THIS GOLEM TO GOLEM.FM FIRST' : 'YOU COME BACK HERE'}</small></button>`}
   </div>`;
 }
 
@@ -237,7 +226,7 @@ export function SystemPage({ st, who, local, page, setPage, reloadWho }) {
   const back = () => setPage(null);
   if (page === 'connect') return html`<${ThisGolem} st=${st} back=${back} />`;
   if (page === 'display' && !local) return html`<${DisplayPage} back=${back} />`;
-  if (page === 'pair') return html`<${PairDevice} rights=${rights} back=${back} goAccount=${() => setPage('account')} />`;
+  if (page === 'pair') return html`<${PairDevice} rights=${rights} back=${back} />`;
   if (page === 'golem.fm') return html`<${GolemFm} rights=${rights} back=${back} fm=${fm} reloadFm=${() => { loadFm(); reloadWho(); }} />`;
   if (page === 'account' && !local) return html`<${Account} who=${who} rights=${rights} back=${back} reload=${reloadWho} fm=${fm} />`;
   return html`<${Menu} who=${who} rights=${rights} local=${local} go=${setPage} fm=${fm} />`;

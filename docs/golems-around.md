@@ -10,7 +10,7 @@ another golem" shows the same list without starting the computer's own golem.
 | State | Meaning | What can be done |
 |---|---|---|
 | ON | connected, switched on | open it in this window; restart or shut it down if it is a dedicated golem; forget it |
-| NEW | found, not connected (or it no longer knows this golem) | type the six-digit code it shows in Devices, once |
+| NEW | found, not connected (or it no longer knows this golem) | type the six-digit code under the QR of its Devices ▸ Connect a device, once ([pairing.md](pairing.md)) |
 | OLD | it answers, but from before `GET /api/hello` | nothing from here: update it first |
 | off | connected before, does not answer now | wait for it, or forget it. A golem that is off cannot be switched on from here |
 
@@ -26,7 +26,7 @@ another golem" shows the same list without starting the computer's own golem.
   `connect.rack_id()`, which is never sent itself. With a valid device token it adds `admin`, `preset`, `card`, `version`,
   `recording` and `power`.
 - **Connecting**: this golem becomes an ordinary **device** of the other one (`POST /api/auth/pair` with its name): kind
-  Computer, admin, visible and revocable in the other golem's Devices. The token stays in `config/golems.json` (0600,
+  Computer, visible and revocable in the other golem's Devices. The token stays in `config/golems.json` (0600,
   gitignored, not in backups) and never comes out of the API.
 - **Opening**: the other golem gives a one-time code (`POST /api/auth/handoff`, 60 s). The window exchanges it on the other
   golem's `/app/connect.html#h=…`, which also keeps the way back (`b`, `n`) for that tab only.
@@ -36,7 +36,7 @@ another golem" shows the same list without starting the computer's own golem.
 
 ## Rights
 
-`/api/golems` is an **admin** path, reads included: whoever opens a connected golem from here gets there the rights this golem
+`/api/golems` is closed to limited devices, reads included: whoever opens a connected golem from here gets there the rights this golem
 has, so a guest's phone must not.
 
 Known limit, shared with every golem address on a local network: traffic is plain HTTP, and a machine of the same network that

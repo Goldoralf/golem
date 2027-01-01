@@ -122,7 +122,7 @@ export function BatchStepper({ engine, rtf, onClose, onStarted }) {
         const off = !(quota && quota.online);
         return html`<label class=${cls('sb-store', off && 'off')}><input type="checkbox" disabled=${off} checked=${store} onChange=${e => setStore(e.target.checked)} />
           <span>☁ <b>Store on golem.fm when done</b> — in your private library, to sync a tablature, analyse the harmony or add a tab
-            <small class="muted"> · ${!quota ? 'reading golem.fm…' : off ? 'golem.fm not reachable, or this golem is not paired' : sec ? (sec.limit != null ? `${sec.used} of ${sec.limit} song places used` : `${sec.used} songs stored`) : ''}</small>
+            <small class="muted"> · ${!quota ? 'reading golem.fm…' : off ? 'golem.fm not reachable, or this golem is not linked to golem.fm' : sec ? (sec.limit != null ? `${sec.used} of ${sec.limit} song places used` : `${sec.used} songs stored`) : ''}</small>
             ${store && left != null && left < chosen.length ? html`<small class="warnish"> · only ${left} place${left === 1 ? '' : 's'} left: the songs after that stay on this golem</small>` : ''}</span></label>
           ${store ? html`<label class="sb-decl"><input type="checkbox" checked=${declared} onChange=${e => setDeclared(e.target.checked)} /><span>${DECLARATION}</span></label>` : ''}`;
       })()}`;

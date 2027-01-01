@@ -37,7 +37,7 @@ def hello(request: Request):
     cards = state.cards or {}
     active = cards.get("active") or ""
     name = next((c.get("name") for c in cards.get("known") or [] if c.get("id") == active), None) or active
-    return {**out, "paired": True, "admin": bool(dev.get("admin")), "preset": state.preset_name, "card": name or None,
+    return {**out, "paired": True, "admin": auth.full(dev), "preset": state.preset_name, "card": name or None,
             "version": rigstatus.golem_version(), "recording": bool((state.perf or {}).get("recording")),
             "power": pw["available"]}
 

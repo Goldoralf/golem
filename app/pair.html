@@ -5,10 +5,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0c0e12">
-  <title>golem — pair this screen</title>
+  <title>golem — connect this device</title>
   <link rel="icon" href="icons/favicon-180.png?v=2">
-  <!-- docs/devices-people.md, lot C : le premier écran d'un rack sans écran. Le code (six chiffres, 10 min,
-       usage unique) vient de `golem pair` sur le rack, ou de Settings ▸ Connect ▸ Devices sur un écran admin.
+  <!-- LA SEULE PAGE D'ARRIVÉE d'un appareil que golem ne connaît pas (docs/pairing.md) : lib.js y mène, jamais connecté
+       (rien) ou refusé (?lost=1). #c=123456 : le code porté par un QR (installateur), rien à taper.
        Page AUTONOME : pas de lib.js (sa garde « jeton inconnu » renverrait ici un appareil déjà refusé). -->
   <style>
     :root{color-scheme:dark}
@@ -17,8 +17,7 @@
     main{max-width:440px;width:100%;display:flex;flex-direction:column;gap:16px}
     .mk{font:700 18px ui-monospace,monospace}.mk span{color:#ff5a3c}
     h1{margin:0;font-size:26px;line-height:1.2}
-    p{margin:0;color:#9aa4b1}
-    label{font:700 11px ui-monospace,monospace;letter-spacing:.08em;color:#9aa4b1;text-transform:uppercase}
+    p{margin:0;color:#9aa4b1}p b{color:#e8ecf1}
     input{font:800 40px ui-monospace,monospace;letter-spacing:.3em;text-align:center;width:100%;box-sizing:border-box;
       padding:14px 10px;border-radius:14px;border:2px solid #232b35;background:#12161c;color:#fff}
     input:focus{outline:none;border-color:#ff5a3c}
@@ -26,39 +25,45 @@
     button:disabled{opacity:.45}
     .msg{min-height:22px;font-weight:600}
     .msg.err{color:#ff8a80}.msg.ok{color:#8fe2b1}
-    code{color:#e8ecf1}
+    small{color:#8a94a3}code{color:#e8ecf1}
   </style>
 </head>
 <body>
   <main>
     <div class="mk"><span>/</span>golem_</div>
-    <h1>Connect this device to golem</h1>
-    <p id="state">Phone, tablet or computer: type the six-digit code golem shows. It works once, for 10 minutes. This device becomes an <b>admin</b>: it can add the others and change golem's settings.</p>
-    <label for="code">Pairing code</label>
-    <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="······" autofocus>
-    <button id="go" disabled>Connect this device</button>
-    <div id="msg" class="msg"></div>
+    <h1 id="h">Connect this device to golem</h1>
+    <p>On the golem, or on a device already connected to it, open <b>Settings ▸ Connect ▸ Devices ▸ Connect a device</b>. Scan the QR, or type the code here:</p>
+    <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="··· ···" aria-label="Code shown by golem" autofocus>
+    <button id="go" disabled>Connect</button>
+    <div id="msg" class="msg" role="status"></div>
+    <small>Once at this address (<span id="host"></span>). Then it stays connected, without internet. A golem without a screen shows its code with <code>golem pair</code>.</small>
   </main>
   <script>
     const code = document.getElementById('code'), go = document.getElementById('go'), msg = document.getElementById('msg');
-    fetch('/api/auth/pair').then(r => r.json()).then(d => {
-      if (!d.pending) document.getElementById('state').innerHTML = 'No code is waiting. On an admin device, open <b>Settings ▸ Connect ▸ Devices ▸ Connect a device</b>. No admin device yet? Run <code>golem pair</code> on the golem itself.';
-    }).catch(() => {});
-    code.addEventListener('input', () => { code.value = code.value.replace(/\D/g, '').slice(0, 6); go.disabled = code.value.length !== 6; msg.textContent = ''; });
-    const pair = async () => {
-      go.disabled = true; msg.className = 'msg'; msg.textContent = 'Pairing…';
+    document.getElementById('host').textContent = location.host;
+    if (new URLSearchParams(location.search).get('lost') === '1') {
+      document.getElementById('h').textContent = 'Connect this device again';
+      msg.textContent = 'golem no longer knows this device: it was removed, or its guest access ended.';
+    }
+    const digits = () => code.value.replace(/\D/g, '').slice(0, 6);
+    const connect = async () => {
+      go.disabled = true; msg.className = 'msg'; msg.textContent = 'Connecting…';
       try {
-        const r = await fetch('/api/auth/pair', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: code.value }) });
+        const r = await fetch('/api/auth/pair', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: digits() }) });
         const d = await r.json();
-        if (!r.ok || !d.token) throw new Error(d.error || 'wrong or expired code');
+        if (!r.ok || !d.token) throw new Error(d.error || 'Wrong or expired code.');
         localStorage.setItem('golem_token', d.token);
         document.cookie = 'golem_token=' + d.token + '; path=/; SameSite=Lax; max-age=31536000';
-        msg.className = 'msg ok'; msg.textContent = '✓ Connected. This device is an admin.';
-        setTimeout(() => location.replace('/app/'), 700);
-      } catch (e) { msg.className = 'msg err'; msg.textContent = e.message; go.disabled = code.value.length !== 6; }
+        msg.className = 'msg ok'; msg.textContent = '✓ Connected.';
+        setTimeout(() => location.replace(d.open || '/app/'), 700);
+      } catch (e) { msg.className = 'msg err'; msg.textContent = e.message; go.disabled = digits().length !== 6; }
     };
-    go.addEventListener('click', pair);
-    code.addEventListener('keydown', e => { if (e.key === 'Enter' && code.value.length === 6) pair(); });
+    // le sixième chiffre connecte : rien d'autre à faire sur cette page
+    code.addEventListener('input', () => { const d = digits(); code.value = d.length > 3 ? d.slice(0, 3) + ' ' + d.slice(3) : d; go.disabled = d.length !== 6; msg.textContent = ''; if (d.length === 6) connect(); });
+    go.addEventListener('click', connect);
+    code.addEventListener('keydown', e => { if (e.key === 'Enter' && digits().length === 6 && !go.disabled) connect(); });
+    const c = new URLSearchParams(location.hash.slice(1)).get('c');
+    if (c) { history.replaceState(null, '', location.pathname); code.value = c; if (digits().length === 6) connect(); }
   </script>
 </body>
 </html>

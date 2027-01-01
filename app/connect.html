@@ -71,7 +71,7 @@
       setTimeout(() => location.replace(d.open || '/app/'), 600);
     };
     const fail = e => say("Couldn't connect", e.message || String(e), 'err',
-      '<p>No internet here? Scan the QR on the rack instead (Settings ▸ Connect ▸ Devices).</p>');
+      '<p>On the golem: Settings ▸ Connect ▸ Devices ▸ Connect a device. Then scan the QR, or <a href="/app/pair.html">type the code</a>.</p>');
 
     const frag = new URLSearchParams(location.hash.slice(1));
     history.replaceState(null, '', location.pathname);            // le ticket ne reste ni dans l'URL ni dans l'historique
@@ -101,9 +101,9 @@
         if (frag.get('i')) {
           // LE QR D'INVITATION (2026-11-26) : il porte l'IP, toujours joignable ; l'invitation devient un jeton, puis,
           // si le NOM du rack répond depuis ce téléphone, le jeton est posé sous ce nom — comme au retour de golem.fm
-          say('Pairing this device…', 'One moment.');
+          say('Connecting this device…', 'One moment.');
           const c = await post('/api/auth/claim', { invite: frag.get('i') });
-          if (!c.token) throw new Error('This QR has expired or was already used. Ask for a new one on the rack.');
+          if (!c.token) throw new Error('This QR has expired or was already used. Ask for a new one.');
           store(c.token);
           const w = await fetch('/api/auth/whoami', { headers: { 'x-golem-token': c.token } }).then(r => r.json());
           const kind = (w.device || {}).kind;
@@ -143,7 +143,7 @@
           return done({ name: w.device.name, kind: w.device.kind, open: w.device.kind === 'Phone' ? '/app/m.html' : '/app/' });
         }
         say('Not connected yet', 'This phone has no pass for this golem under this address.', 'err',
-          '<p>Scan the QR on the rack (Settings ▸ Connect ▸ Devices). If this golem is paired with golem.fm, <code>golem.fm/connect</code> also finds it.</p>');
+          '<p>On the golem: Settings ▸ Connect ▸ Devices ▸ Connect a device. Then scan the QR, or <a href="/app/pair.html">type the code</a>. If this golem is linked to golem.fm, <code>golem.fm/connect</code> also finds it.</p>');
       } catch (e) { fail(e); }
     })();
   </script>

@@ -408,7 +408,7 @@ export function ModePanel({ rig, desktop, platform, view }) {
               ${((roster || {}).people || []).length ? html`<select onChange=${ev => ioSet({ ch: e.ch, person: ev.target.value || null })}>
                 <option value="" selected=${!e.person}>—</option>
                 ${roster.people.map(pe => html`<option value=${pe.id} selected=${pe.id === e.person}>${esc(pe.name)}</option>`)}
-              </select>` : html`<span class="muted" title="pair the rack with golem.fm to get the band roster">—</span>`}
+              </select>` : html`<span class="muted" title="link this golem to golem.fm to get the band roster">—</span>`}
             </div>`; })}
             ${/* PORTS USB = le RACK, pas la carte (2026-09-09) : le contrôleur est sur le serveur GoleM en
                   Home comme en Show. Quatre ports, toujours listés ; le numéro est partagé avec l'audio. */''}

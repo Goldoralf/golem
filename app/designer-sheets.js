@@ -2171,7 +2171,7 @@ export function CompoPanel({ svc, params, onParam }) {
         ${!pids.length ? html`<span class="muted">— nobody yet</span>` : ''}
       </div>
     </div>
-    <p class="muted">Tap = start, tap = stop. Riffs go to ${space ? html`<b>${esc(space.name || space.id)}</b>` : 'the current space (pair with golem.fm first)'} 20 s after they end — Drop on /live before that.</p>
+    <p class="muted">Tap = start, tap = stop. Riffs go to ${space ? html`<b>${esc(space.name || space.id)}</b>` : 'the current space (link this golem to golem.fm first)'} 20 s after they end — Drop on /live before that.</p>
     </div>
   </div>`;
 }

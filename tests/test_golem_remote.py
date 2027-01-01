@@ -41,7 +41,7 @@ def test_le_lanceur_linux_ouvre_la_fenetre_sans_rien_demarrer(tmp_path):
     srv = http.server.HTTPServer(("127.0.0.1", 0), H)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     out = tmp_path / "argv"
-    chrome = tmp_path / "bin" / "google-chrome"
+    chrome = tmp_path / "bin" / "chromium"                 # le PREMIER nom que le lanceur cherche : la CI a aussi un vrai chromium
     chrome.parent.mkdir()
     chrome.write_text(f'#!/bin/bash\nprintf "%s\\n" "$@" > {out}.tmp; mv {out}.tmp {out}\n')
     chrome.chmod(0o755)

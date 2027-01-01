@@ -56,7 +56,7 @@ REAPER** if it finds one at `$REAPER_BIN` (default `~/opt/REAPER/reaper`). The `
 (`provision/golem`: `golem desktop`, `golem phone`, `golem ui`…) calls `start.sh` too.
 
 Open **`http://localhost:8770/app/`**. Localhost always passes authentication; any other device has to be paired
-first (`/app/unpaired.html`).
+first (`/app/pair.html`).
 
 **What you will see**
 

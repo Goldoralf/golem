@@ -262,11 +262,11 @@ const _setTok = tok => {
   //   s'ouvrait figée (en version bureau, faute de savoir que c'était un téléphone), sans un mot.
   try {
     const w = await fetch('/api/auth/whoami').then(r => r.json());
-    if (w && !w.local && w.token === 'unknown') { location.replace('/app/unpaired.html'); return; }
+    if (w && !w.local && w.token === 'unknown') { location.replace('/app/pair.html?lost=1'); return; }
     // ET UN APPAREIL JAMAIS APPAIRÉ ICI (2026-10-03) : le jeton se range sous l'ORIGINE — un téléphone appairé
     // sur 192.168.0.22 arrive sans jeton sur golem.local. Le rack refusait son flux en 403, l'app s'ouvrait
     // derrière un « OFFLINE » clignotant et rien ne répondait : on lui dit de s'appairer, comme ci-dessus.
-    if (w && !w.local && w.token === 'none') { location.replace('/app/unpaired.html?new=1'); return; }
+    if (w && !w.local && w.token === 'none') { location.replace('/app/pair.html'); return; }
     if (w && !w.local) keepAwake();                     // le kiosk local gère son écran ; une tablette ou un téléphone, non
     if (!location.pathname.endsWith('/m.html') && new URL(location.href).searchParams.get('desktop') !== '1') {
       if (w && w.device && w.device.kind === 'Phone') location.replace('/app/m.html');

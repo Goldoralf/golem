@@ -200,7 +200,7 @@ function App() {
               ${est.fits === false ? html`<p class="bad">Not enough space there — pick another folder or a drive.</p>` : ''}
               ${est.error ? html`<p class="muted">size unknown: ${est.error}</p>` : ''}` : html`<p class="muted">measuring…</p>`}
             <label class=${cls('pick', 'chk-pick', B.secrets && 'on')}><input type="checkbox" checked=${B.secrets} disabled=${running} onChange=${e => backupCfg({ secrets: e.target.checked })} />
-              <span><b>Include my keys</b><br/><span class="warn">Copies your API keys, the golem.fm pairing token, your paired tablets and phones and your Wi-Fi passwords, readable by anyone who gets this folder. Keep it private — or leave this off and pair again after reinstalling.</span></span></label>
+              <span><b>Include my keys</b><br/><span class="warn">Copies your API keys, the golem.fm token, your connected tablets and phones and your Wi-Fi passwords, readable by anyone who gets this folder. Keep it private — or leave this off and connect them again after reinstalling.</span></span></label>
           </div>
           <div class="row">
             ${B.state === 'running' ? html`<button class="btn primary" disabled>⏳ backing up and checking…</button><span class="muted">this can take a few minutes</span>`

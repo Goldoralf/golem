@@ -4058,9 +4058,6 @@ html.tiles-still .lpad .lcy-it{animation:none}
 .dv-col .sp{flex:1}
 .dv-row{display:flex; gap:6px; align-items:center; flex-wrap:wrap}
 .dv-row.end{justify-content:flex-end}
-.dv-pair{display:flex; align-items:center; gap:10px; padding:7px 10px; border-radius:8px; background:var(--panel);
-  border:1px solid var(--accent); font-size:12px; color:var(--muted)}
-.dv-pair b{font:800 20px ui-monospace,monospace; letter-spacing:.14em; color:var(--text)}
 .dv-wifi{width:190px; align-self:center; background:#fff; border-radius:10px; padding:8px}
 
 /* feuilles : ajouter un appareil, inviter, la synchro */
@@ -9297,7 +9294,7 @@ button.mode-live{background:transparent; cursor:pointer}
   .tb-slot .sys-tabs{overflow-x:auto; scrollbar-width:none}
   .tb-slot .sys-tab{flex:none; padding:0 11px}
   .tb-action{flex-wrap:wrap; margin-right:0}
-  .mst-grid, .dv-members, .dv-cols2, .dv-qrbox{grid-template-columns:minmax(0,1fr)}
+  .mst-grid, .dv-members, .dv-cols2, .dv-qrbox, .cn-box{grid-template-columns:minmax(0,1fr)}
   .api-page{padding:0 10px}
   .tb-right{flex:1 1 100%; flex-wrap:wrap; min-width:0}
   .tb-right .live-acts{overflow-x:auto; max-width:100%}
@@ -9354,3 +9351,17 @@ button.mode-live{background:transparent; cursor:pointer}
 .tb-home:not(.keep) + .tb-brand{display:none}
 .tb-home.keep span{display:none}
 @media (max-width:600px){ .ga{grid-template-columns:1fr; overflow-y:auto} .ga-d{overflow:visible} }
+
+/* « Connect a device » (connect-sheet.js) */
+.dv-sheet.cn{gap:10px}
+.cn-row{display:grid; grid-template-columns:96px minmax(0,1fr); align-items:center; gap:8px}
+.cn-row .dv-field{width:150px; min-height:34px}
+.cn-box{display:grid; grid-template-columns:200px minmax(0,1fr); gap:20px; align-items:center; padding-top:12px; border-top:1px solid var(--line)}
+.cn-box.wait .dv-qr, .cn-box.wait .cn-code{opacity:.12}
+.cn-how{display:flex; flex-direction:column; align-items:flex-start; gap:5px; font-size:15px; line-height:1.4}
+.cn-how p{margin:0}
+.cn-addr{font-family:ui-monospace,monospace; word-break:break-all}
+.cn-code{font-size:40px; letter-spacing:.06em; line-height:1.15}
+.cn-how .cn-s{font-size:13px; color:var(--muted)}
+.cn-q{border:0; background:none; padding:6px 2px; color:var(--muted); font-size:13px; text-align:left; text-decoration:underline; text-underline-offset:3px; cursor:pointer}
+.cn-ok{margin:0; font-size:18px}

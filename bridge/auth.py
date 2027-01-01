@@ -93,7 +93,7 @@ SENSITIVE_GET_PREFIX = ("/api/backup/", "/api/loop", "/api/take/", "/api/backing
 # reste tout-puissant — c'est lui qui porte le groupe (docs/identity.md). Défaut sain :
 # aucun appareil admin -> ces gestes ne se font que debout devant le rack. ──
 ADMIN_PATHS = ("/api/auth/qr",       # audit 2026-11-04 (L1) : le QR d'une invitation EST son jeton
-               "/api/connect/settings", "/api/auth/revoke", "/api/auth/promote", "/api/auth/conductor", "/api/auth/extend", "/api/auth/pair-code",
+               "/api/connect/settings", "/api/auth/revoke", "/api/auth/conductor", "/api/auth/extend", "/api/auth/pair-code",
                "/api/ui/quit", "/api/system/update",
                "/api/system/reaper-update", "/api/system/reaper-restart", "/api/audio-buffer",
                "/api/fcb/flash",
@@ -195,7 +195,7 @@ def _set_guest_ttl(d, ttl):
     else:
         d.pop("expires", None)
         d["guest_days"] = 0
-PAIR_TTL = 10 * 60            # le code d'appairage du premier écran
+PAIR_TTL = INVITE_TTL         # le code et le QR sont les deux formes du MÊME ticket : une seule durée
 PAIR_TRIES = 10               # essais ratés avant que le code ne meure (six chiffres sur le LAN)
 
 
@@ -209,14 +209,12 @@ def _people():
 
 
 def _purge(db):
-    """Retire les invitations et le code d'appairage expirés. Rend True si quelque chose est parti."""
+    """Retire les tickets expirés (et l'ancien code séparé, d'avant 2027). Rend True si quelque chose est parti."""
     now = _now()
-    before = (len(db["invites"]), bool(db.get("pair")))
+    before = len(db["invites"]) + bool(db.get("pair"))
     db["invites"] = [i for i in db["invites"] if (i.get("created") or now) + INVITE_TTL > now]
-    p = db.get("pair")
-    if p and ((p.get("created") or 0) + PAIR_TTL <= now or (p.get("fails") or 0) >= PAIR_TRIES):
-        db.pop("pair", None)
-    return before != (len(db["invites"]), bool(db.get("pair")))
+    db.pop("pair", None)
+    return before != len(db["invites"])
 
 
 def _save():
@@ -266,10 +264,12 @@ def list_devices():
         if d.get("person") and not str(d["person"]).startswith("guest:"):
             row["person_name"] = ppl.get(d["person"]) or d.get("person_name") or d["person"]
             row["left_band"] = bool(ppl) and d["person"] not in ppl
+        row["admin"], row["conductor"] = full(d), conducts(d)
         row["expired"] = bool(d.get("expires") and d["expires"] <= now)
         out.append(row)
     return {"devices": out,
-            "invites": [{**{k: i.get(k) for k in ("id", "name", "role", "kind", "created", "person", "person_name")},
+            "invites": [{**{k: i.get(k) for k in ("id", "name", "role", "kind", "created", "person", "person_name", "guest", "ttl")},
+                         "code": i.get("code"),
                          "expires": (i.get("created") or now) + INVITE_TTL} for i in db["invites"]],
             "people": [{"id": k, "name": v} for k, v in ppl.items()]}
 
@@ -285,8 +285,19 @@ def _slug(s):
 DISPLAYS = ("phone", "tablet")
 
 
-def create_invite(role, kind, person=None, guest=None, days=None, display=None):
-    """Invitation TAGUÉE : QUI × QUOI. Depuis le 2026-09-15 (docs/devices-people.md, lot A), le « qui »
+def _new_code(db):
+    """Six chiffres, distincts de ceux qui attendent déjà."""
+    taken = {i.get("code") for i in db["invites"]}
+    while (code := f"{secrets.randbelow(1_000_000):06d}") in taken:
+        pass
+    return code
+
+
+def create_invite(role, kind, person=None, guest=None, days=None, display=None, iid=None):
+    """LE TICKET DE CONNEXION, le seul (docs/pairing.md, 2027-01-01) : il se montre en QR (son jeton) ET en code à six
+    chiffres, qui donnent exactement le même accès (avant : un code = admin, un QR = jamais). `iid` : changer pour qui est un ticket en attente, sans changer le QR ni
+    le code déjà à l'écran.
+    Invitation TAGUÉE : QUI × QUOI. Depuis le 2026-09-15 (docs/devices-people.md, lot A), le « qui »
     est une PERSONNE du groupe (`person` = id du roster) ou un INVITÉ d'un soir (`guest` = son prénom,
     appareil qui expire en 24 h) ; le rôle ne sert plus qu'à une personne SANS entrée (batterie sans pad,
     ingé son) pour choisir la vue. Sans personne, l'ancien comportement : un rôle. Ce n'est pas une
@@ -305,14 +316,17 @@ def create_invite(role, kind, person=None, guest=None, days=None, display=None):
         if ppl and person not in ppl:
             return {"error": "this person is not in the band"}
         inv.update(person=str(person), person_name=ppl.get(person) or str(person))
-    elif not role:
-        inv["role"] = role = "Guitar"
     if display in DISPLAYS:
         inv["display"] = display      # l'AFFICHAGE d'un téléphone (2026-11-26) : Companion, ou l'app tablette couchée
-    inv["name"] = f"{inv.get('person_name') or role}"          # « · Phone » s'ajoute au scan (kind_from_ua)
+    inv["name"] = f"{inv.get('person_name') or role or 'Shared device'}"     # « · Phone » s'ajoute au scan (kind_from_ua)
+    old = next((i for i in db["invites"] if iid and i["id"] == iid), None)
+    if old is not None:
+        inv.update({k: old[k] for k in ("id", "token", "created")})
+        db["invites"].remove(old)
+    inv["code"] = (old or {}).get("code") or _new_code(db)
     db["invites"].append(inv)
     _save()
-    return {"id": inv["id"], "name": inv["name"], "role": role, "kind": kind, "ttl": inv.get("ttl"),
+    return {"id": inv["id"], "name": inv["name"], "role": role, "kind": kind, "ttl": inv.get("ttl"), "code": inv["code"],
             "person": inv.get("person"), "person_name": inv.get("person_name"), "expires": inv["created"] + INVITE_TTL}
 
 
@@ -327,7 +341,12 @@ def _grant_conductor(dev):
     if dev.get("kind") != "Phone" or "conductor" in dev:
         return dev
     pid = dev.get("person")
-    if not pid or str(pid).startswith("guest:"):
+    if not pid or not admin_exists():
+        # un téléphone partagé, ou le premier appareil du golem : quelqu'un doit pouvoir lancer un morceau
+        if not dev.get("expires"):
+            dev["conductor"] = True
+        return dev
+    if str(pid).startswith("guest:"):
         return dev
     try:
         from . import roster
@@ -407,31 +426,36 @@ def invite_token(iid):
     return None
 
 
-def claim(invite_tok, ua="", ip=""):
-    """Échange invitation -> token d'appareil, UNE fois (l'invitation est consommée).
-    Le token d'appareil est FRAIS : celui du QR ne circule plus après le scan.
-    C'est ICI qu'on remplit la fiche de l'appareil : modèle (User-Agent), MAC, IP."""
+def _accept(db, i, ua="", ip="", name=None):
+    """Un ticket, présenté par son QR ou par son code, devient UN appareil : c'est ici, et nulle part ailleurs, qu'on
+    remplit sa fiche (modèle, MAC, IP). Son jeton est FRAIS : ce qui s'est affiché à l'écran ne circule plus."""
+    db["invites"].remove(i)
+    # le type d'appareil se LIT à l'arrivée ; celui de l'invitation ne sert que si l'UA ne dit rien
+    kind = kind_from_ua(ua) or i.get("kind")
+    who = i.get("person_name") or i.get("role")
+    screen = kind == "Tablet" and not who         # une tablette sans personne est l'écran du golem
+    name = re.sub(r"[^\w .-]", "", str(name or ""))[:40].strip()       # un AUTRE GOLEM qui se connecte dit le sien
+    dev = {"id": i["id"], "name": f"{who} · {kind}" if who else "Rack screen" if screen else name or kind,
+           "role": i.get("role"), "kind": kind, "model": (kind != "Tablet" and name) or _model_from_ua(ua),
+           "mac": _mac_of(ip), "ip": ip, "token": secrets.token_urlsafe(32), "created": _now(), "last_seen": _now()}
+    dev["screen"] = screen
+    for k in ("person", "person_name", "display"):
+        if i.get(k):
+            dev[k] = i[k]
+    if i.get("guest"):
+        _set_guest_ttl(dev, i.get("ttl", GUEST_TTL))
+    _grant_conductor(dev)
+    db["devices"].append(dev)
+    _save()
+    return {"token": dev["token"], "name": dev["name"], "kind": kind, "admin": full(dev), "open": open_path(kind)}
+
+
+def claim(invite_tok, ua="", ip="", name=None):
+    """Le ticket par son QR (ou son lien), UNE fois."""
     db = _load()
     _purge(db)                                    # une invitation expirée ne s'échange plus
-    for i in list(db["invites"]):
-        if _same(i.get("token", ""), invite_tok or ""):
-            db["invites"].remove(i)
-            # le type d'appareil se LIT au scan ; celui de l'invitation ne sert que si l'UA ne dit rien
-            kind = kind_from_ua(ua) or i.get("kind")
-            name = f"{i.get('person_name') or i.get('role') or 'Device'} · {kind}"
-            dev = {"id": i["id"], "name": name, "role": i.get("role"), "kind": kind,
-                   "model": _model_from_ua(ua), "mac": _mac_of(ip), "ip": ip,
-                   "token": secrets.token_urlsafe(32), "created": _now(), "last_seen": _now()}
-            for k in ("person", "person_name", "display"):
-                if i.get(k):
-                    dev[k] = i[k]
-            if i.get("guest"):
-                _set_guest_ttl(dev, i.get("ttl", GUEST_TTL))
-            _grant_conductor(dev)
-            db["devices"].append(_first_is_admin(dev))
-            _save()
-            return {"token": dev["token"], "name": dev["name"]}
-    return None
+    i = next((x for x in db["invites"] if _same(x.get("token", ""), invite_tok or "")), None)
+    return _accept(db, i, ua, ip, name) if i else None
 
 
 def remove(did):
@@ -502,70 +526,81 @@ def extend(did, hours=24, days=None):
 
 # ── LE PREMIER ÉCRAN D'UN RACK SANS ÉCRAN (docs/devices-people.md, lot C) ───────────────────────
 # Un rack `headless` n'a pas d'écran pour montrer un QR, et créer une invitation exige d'être en local
-# ou admin : un rack neuf ne pouvait donc JAMAIS avoir son premier écran. Un CODE à six chiffres,
-# créé en local (`golem pair`) ou publié au démarrage tant qu'aucun admin n'existe, valable 10 min,
-# usage unique : le premier appareil qui le saisit devient « Rack screen » (tablette, sans personne, admin).
+# déjà connecté : un rack neuf ne pouvait donc JAMAIS avoir son premier écran. Un ticket sans personne est créé en local
+# (`golem pair`) ou publié au démarrage tant qu'aucun appareil qui reste n'est connecté.
+def full(dev):
+    """UN APPAREIL CONNECTÉ PEUT TOUT FAIRE (décision du mainteneur, 2027-01-01 : « c'est un outil pour jouer »). Plus
+    d'étoile à donner. Trois exceptions, et pas une de plus : un invité dont l'accès a une FIN ; un membre d'un groupe
+    RATTACHÉ à un rack partagé (docs/shared-rack.md : il joue, la machine n'est pas à lui) ; un appareil à qui on avait
+    retiré l'étoile à la main (`admin: false`)."""
+    if not dev or dev.get("expires"):
+        return False
+    if dev.get("admin") is not None:
+        return bool(dev["admin"])
+    try:
+        from . import rack_spaces
+        return not rack_spaces.attached_only(dev.get("person"))
+    except Exception:
+        return True
+
+
+def conducts(dev):
+    """Un téléphone change le morceau, la scène, la prise : le 🎼, contre le doigt qui coupe le groupe en plein set — pas
+    un droit sur la machine. `admin` : les téléphones étoilés d'avant 2027 le pouvaient."""
+    return bool(dev and (dev.get("conductor") or dev.get("admin")))
+
+
 def admin_exists():
     now = _now()
-    return any(d.get("admin") and not (d.get("expires") and d["expires"] <= now) for d in _load()["devices"])
-
-
-def _first_is_admin(dev):
-    """LE PREMIER APPAREIL CONNECTÉ EST ADMIN (décision du mainteneur, 2026-12-31), qu'il arrive par le code, un QR ou
-    golem.fm : sinon personne ne pouvait en ajouter un autre sans revenir devant le golem. Tant qu'un admin existe,
-    les suivants reçoivent l'étoile dans Devices. Jamais un invité à durée limitée : son accès s'éteint tout seul."""
-    if not dev.get("expires") and not admin_exists():
-        dev["admin"] = True
-    return dev
+    return any(full(d) and not (d.get("expires") and d["expires"] <= now) for d in _load()["devices"])
 
 
 def create_pair_code():
+    """Le ticket sans personne : celui de `golem pair`, de l'installateur, du démarrage sans écran et de la feuille
+    « Connect a device ». UN seul à la fois, relu tant qu'il lui reste 5 min : tous les écrans montrent le même code."""
     db = _load()
-    code = f"{secrets.randbelow(1_000_000):06d}"
-    db["pair"] = {"code": code, "created": _now(), "fails": 0}
-    _save()
-    return {"code": code, "expires": db["pair"]["created"] + PAIR_TTL}
+    _purge(db)
+    mine = [i for i in db["invites"] if not i.get("person") and not i.get("role")]
+    i = next((i for i in mine if i.get("code") and i["created"] + INVITE_TTL - _now() > 300), None)
+    if i is not None:
+        return {"id": i["id"], "code": i["code"], "expires": i["created"] + INVITE_TTL}
+    db["invites"] = [x for x in db["invites"] if x not in mine]
+    got = create_invite(None, "Tablet")
+    return {k: got[k] for k in ("id", "code", "expires")}
 
 
 def pair_code_pending():
     db = _load()
     if _purge(db):
         _save()
-    p = db.get("pair")
-    return {"expires": p["created"] + PAIR_TTL} if p else None
+    exp = [i["created"] + INVITE_TTL for i in db["invites"] if i.get("code")]
+    return {"expires": max(exp)} if exp else None
 
 
 def claim_pair(code, ua="", ip="", name=None):
-    """Échange le code contre un token d'appareil ADMIN. `name` : un AUTRE GOLEM qui se connecte dit le sien (golems.pair). None si le code est faux ou mort."""
+    """Le ticket par son code, UNE fois. None si le code est faux ou mort : au bout de PAIR_TRIES essais ratés, tous les
+    codes en attente meurent (six chiffres sur le réseau local) ; les QR, eux, ne se devinent pas."""
     db = _load()
     _purge(db)
-    p = db.get("pair")
-    if not p:
+    code = str(code or "").strip()
+    i = next((x for x in db["invites"] if x.get("code") and _same(x["code"], code)), None)
+    if i is not None:
+        db.pop("fails", None)
+        return _accept(db, i, ua, ip, name)
+    if any(x.get("code") for x in db["invites"]):
+        db["fails"] = (db.get("fails") or 0) + 1
+        if db["fails"] >= PAIR_TRIES:
+            db.pop("fails")
+            for x in db["invites"]:
+                x.pop("code", None)
         _save()
-        return None
-    if not _same(str(p.get("code") or ""), str(code or "").strip()):
-        p["fails"] = (p.get("fails") or 0) + 1
-        _purge(db)
-        _save()
-        return None
-    db.pop("pair", None)
-    # le TYPE se lit, comme au scan : un téléphone passé par le code ouvrait l'app tablette, un PC s'appelait « Tablet »
-    # (2026-12-31). Une tablette est l'écran du golem ; un téléphone ou un ordinateur est l'appareil de quelqu'un.
-    kind = kind_from_ua(ua) or "Tablet"
-    tablet = kind == "Tablet"
-    name = re.sub(r"[^\w .-]", "", str(name or ""))[:40].strip()
-    dev = {"id": secrets.token_urlsafe(6), "name": "Rack screen" if tablet else name or kind, "role": None, "kind": kind,
-           "screen": tablet, "admin": True, "model": (not tablet and name) or _model_from_ua(ua), "mac": _mac_of(ip), "ip": ip,
-           "token": secrets.token_urlsafe(32), "created": _now(), "last_seen": _now()}
-    db["devices"].append(dev)
-    _save()
-    return {"token": dev["token"], "name": dev["name"], "kind": kind}
+    return None
 
 
 # ── LE CONDUCTOR (docs/devices-people.md, lot F — décision 2026-09-15) ────────────────────────
 # Charger un morceau reconstruit le rig pendant quelques secondes : cinq téléphones capables de le faire,
 # c'est un doigt qui coupe le son du groupe. Un TÉLÉPHONE ne charge, ne lance, n'arrête un morceau ou la
-# prise que s'il est CONDUCTOR (ou admin). Les écrans (tablette, ordinateur) gardent ce qu'ils avaient.
+# prise que s'il est CONDUCTOR. Les écrans (tablette, ordinateur) gardent ce qu'ils avaient.
 CONDUCTOR_PATHS = ("/api/recall", "/api/arrangement", "/api/perf/start", "/api/perf/stop", "/api/backing",
                    # LE MODE CONTROL DU COMPANION (docs/devices-people.md §4, 2026-11-26) : les cinq stomps du pédalier
                    # changent le son de tout le groupe, comme une scène. /api/stomp était ouvert à tout téléphone appairé.
@@ -609,10 +644,10 @@ def fm_signed_in(dev):
 
 
 def owner_ok(dev):
-    """Les gestes d'owner : un appareil admin, ou connecté avec golem.fm par un owner/admin de l'espace."""
+    """Les gestes d'owner : un appareil qui peut tout (full), ou connecté avec golem.fm par un owner/admin de l'espace."""
     if not dev:
         return False
-    return bool(dev.get("admin")) or (fm_signed_in(dev) and _fm_rights(dev) in ("owner", "admin"))
+    return full(dev) or (fm_signed_in(dev) and _fm_rights(dev) in ("owner", "admin"))
 
 
 def _golemfm_paired():
@@ -648,7 +683,7 @@ def rights_of(dev):
         return {"control": False, "pair_devices": False, "pair_golemfm": False, "other_band": True,
                 "signed_in": signed, "signed_until": (fa["at"] + FM_AUTH_TTL) if signed else None,
                 "band_role": _fm_rights(dev) if signed else None}
-    return {"control": (not phone) or bool(dev.get("conductor") or dev.get("admin")),
+    return {"control": (not phone) or conducts(dev),
             "pair_devices": owner_ok(dev),
             "pair_golemfm": owner_ok(dev) or (not _golemfm_paired() and bool(dev.get("conductor"))),
             "signed_in": signed,
@@ -710,17 +745,8 @@ def set_conductor(did, flag):
     for d in db["devices"]:
         if d["id"] == did:
             d["conductor"] = bool(flag)
-            _save()
-            return True
-    return False
-
-
-def set_admin(did, flag):
-    """Promeut/rétrograde un appareil (flag `admin`). True si l'appareil existe."""
-    db = _load()
-    for d in db["devices"]:
-        if d["id"] == did:
-            d["admin"] = bool(flag)
+            if not flag and d.get("admin"):
+                d.pop("admin")               # l'étoile d'avant valait aussi 🎼 ; sans elle, l'appareil peut toujours tout (full)
             _save()
             return True
     return False
@@ -752,7 +778,7 @@ def _device_by_token(tok):
 # avec le même `client` (haché par golem.fm avec l'id stable du rack) : il retrouve SA fiche et SON jeton,
 # ce qui garde valides le jeton rangé sous l'IP et celui rangé sous le nom `.local`.
 # Ce qu'un appareil distant NON APPAIRÉ peut lire (audit 2026-11-04, M4) : de quoi charger l'app et apprendre qu'il doit
-# s'appairer (app/lib.js redirige alors vers unpaired.html), le pouls du lanceur, le catalogue des blocs (aucune donnée
+# s'appairer (app/lib.js redirige alors vers pair.html), le pouls du lanceur, le catalogue des blocs (aucune donnée
 # du groupe), et le retour de connexion TONE3000, où atterrit un téléphone qui peut ne pas être appairé.
 # …et qui est ce golem (/api/hello : un nom et un identifiant, docs/golems-around.md) : ses voisins le listent avant de se connecter.
 PUBLIC_GET = ("/api/auth/whoami", "/api/health", "/api/hello", "/api/app-build", "/api/effects", "/api/t3k/auth/callback")
@@ -787,7 +813,7 @@ def connect_device(person=None, kind="Phone", screen=False, client=None, ua="", 
     if d is None:
         d = next((x for x in db["devices"] if client and x.get("client") == client), None)
     if d is None:
-        d = _first_is_admin({"id": secrets.token_urlsafe(6), "token": secrets.token_urlsafe(32), "created": _now()})
+        d = {"id": secrets.token_urlsafe(6), "token": secrets.token_urlsafe(32), "created": _now()}
         db["devices"].append(d)
     d.update(kind=kind, via="golem.fm", ip=ip, last_seen=_now(),
              model=_model_from_ua(ua) or d.get("model") or "", mac=_mac_of(ip) or d.get("mac") or "")
@@ -855,6 +881,7 @@ def device_of(request):
     if d is None:
         return None
     out = {k: d.get(k) for k in ("id", "name", "role", "kind", "person", "person_name", "screen", "admin", "conductor", "via")}
+    out["admin"], out["conductor"] = full(d), conducts(d)
     out["display"] = d.get("display") or "phone"
     if d.get("person") and not str(d["person"]).startswith("guest:"):
         out["person_name"] = _people().get(d["person"]) or d.get("person_name") or d["person"]
@@ -880,7 +907,7 @@ def request_is_admin(request):
     if _is_local(request.client.host if request.client else ""):
         return True
     dev = _device_by_token(_presented(request))
-    return bool(dev and dev.get("admin"))
+    return full(dev)
 
 
 def is_guest(dev):
@@ -1015,14 +1042,14 @@ def allowed_http(request):
             return bool(dev.get("conductor"))
         return False
     if path in ADMIN_PATHS or path.startswith(ADMIN_PREFIX):
-        return bool(dev.get("admin"))         # M-1 : les gestes SYSTÈME exigent la promotion
+        return full(dev)                      # M-1 : les gestes SYSTÈME, fermés à un invité de passage
     if method != "GET" and (path in ADMIN_WRITES or path.startswith(ADMIN_WRITE_PREFIX)
                             or (path.startswith(ADMIN_WRITES_PEDALS) and path.endswith("/omni"))):
-        return bool(dev.get("admin"))
-    if method == "DELETE" and is_guest(dev) and not dev.get("admin"):
+        return full(dev)
+    if method == "DELETE" and is_guest(dev) and not full(dev):
         return False                          # audit 2026-10-15 : un invité de 24 h n'efface pas les prises du groupe
     if dev.get("kind") == "Phone" and _conductor_path(path):
-        return bool(dev.get("conductor") or dev.get("admin"))   # lot F : un téléphone ne lance le groupe que s'il est conductor
+        return conducts(dev)                  # lot F : un téléphone ne lance le groupe que s'il est conductor
     return True
 
 

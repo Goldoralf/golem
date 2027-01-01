@@ -7,13 +7,14 @@
 // carte d'une personne — la question « qui ? » est posée par le geste, plus par un formulaire.
 //
 // Trois choses ne vivent PAS dans la vue d'un groupe, et c'est voulu : les invités (locaux au rack, avec
-// une durée), les écrans du rack (sans personne, admin) et les appareils appairés avant que la personne
+// une durée), les écrans du rack (sans personne) et les appareils appairés avant que la personne
 // n'existe. Ils ont leur propre puce, avec les outils système — on ne touche pas au code d'appairage en
 // ajoutant le téléphone du bassiste.
 //
 // ⚠ Choisir une puce ici ne change PAS l'espace courant du rack (celui où partent les prises) : ça reste
 // le mode et la feuille du bloc REC (docs/identity.md §3). La puce du courant porte un point vert.
-import { html, useState, useEffect, useAsync, post, del, cls, go, safeHref } from './lib.js';
+import { html, useState, useEffect, useAsync, post, del, cls, go } from './lib.js';
+import { ConnectSheet } from './connect-sheet.js';
 
 const KIND_ICO = { Phone: '📱', Tablet: '⬛', Computer: '💻' };
 const GUEST_DAYS = [[1, '1 day'], [7, '1 week'], [30, '1 month'], [0, 'No end']];   // 0 = jusqu'à ce qu'on retire l'appareil
@@ -41,13 +42,12 @@ const leftFor = ts => {
 };
 
 export function DevicesPanel() {
-  // un appareil appairé mais PAS admin reçoit 403 : la page se taisait (« No device yet », un QR qui ne venait jamais)
+  // un appareil appairé mais limité (invité de passage) reçoit 403 : la page se taisait (« No device yet », un QR qui ne venait jamais)
   const { data, err, reload } = useAsync(() => fetch('/api/auth/devices').then(r => r.status === 403 ? { denied: true } : r.json()), []);
   const { data: band, reload: reloadBand } = useAsync(() => fetch('/api/band').then(r => r.json()).catch(() => null), []);
   const { data: imap } = useAsync(() => fetch('/api/inputmap').then(r => r.json()).catch(() => null), []);
   const [space, setSpace] = useState(null);           // id d'espace | GUESTS | null (= le courant)
-  const [sheet, setSheet] = useState(null);           // {kind:'add'|'guest'|'invite'|'sync', person?}
-  const [pair, setPair] = useState(null);
+  const [sheet, setSheet] = useState(null);           // {kind:'connect'|'invite'|'sync', first?}
   const [wifi, setWifi] = useState(false);
   const [busy, setBusy] = useState('');
   const [, tick] = useState(0);
@@ -58,7 +58,6 @@ export function DevicesPanel() {
 
   const denied = !!(data && data.denied);
   const devices = (data && data.devices) || [], invites = (data && data.invites) || [];
-  const pending = invites[0] || null;
   const bands = (band && band.bands) || [], current = ((band && band.band) || {}).id || null;
   const cur = space || current || (bands[0] || {}).id || GUESTS;
   const shown = bands.find(b => b.id === cur) || null;
@@ -69,13 +68,12 @@ export function DevicesPanel() {
     return acc;
   }, {}));
 
-  // un QR (ou un code) qui attend se fait consommer par le scan : on suit jusqu'à ce que l'appareil arrive
+  // un ticket qui attend se consomme ailleurs : on suit jusqu'à ce que l'appareil arrive
   useEffect(() => {
-    if (!pending && !pair) return;
-    const t = setInterval(() => { reload(); tick(x => x + 1); }, 2500);
+    if (!invites.length) return;
+    const t = setInterval(() => { reload(); tick(x => x + 1); }, 4000);
     return () => clearInterval(t);
-  }, [!!pending, !!pair]);
-  useEffect(() => { if (pending && sheet && sheet.kind === 'invite') setSheet(null); }, [!!pending]);
+  }, [invites.length > 0]);
 
   const devicesOf = pid => devices.filter(d => d.person === pid && !d.screen);
   const guests = devices.filter(d => isGuest(d.person) && !d.screen);
@@ -89,25 +87,8 @@ export function DevicesPanel() {
 
   const act = async (fn) => { setBusy('1'); try { await fn(); } finally { setBusy(''); reload(); } };
   const drop = id => act(() => del('/api/auth/devices/' + id).catch(() => {}));
-  // la feuille RESTE ouverte : l'invitation créée devient `pending`, et la même feuille montre son QR. Avant,
-  // elle se fermait — il fallait la rouvrir pour voir le QR (2026-10-03). Le type d'appareil n'est plus
-  // demandé : le bridge le lit au scan (auth.kind_from_ua).
-  const addDevice = (person, guest, days) => act(async () => {
-    await post('/api/auth/devices', guest ? { guest, days } : { person }).catch(() => {});
-  });
-  // « + Add a device for le mainteneur » : rien à choisir — on crée l'invitation tout de suite, le QR s'affiche
-  const addFor = p => { setSheet({ kind: 'add', person: p }); if (!pending) addDevice(p.id, null, null); };
-  const makePair = async () => { const r = await post('/api/auth/pair-code', {}).catch(() => null); if (r && r.code) setPair(r); };
   const syncNow = () => act(async () => { await post('/api/band/sync', {}).catch(() => {}); reloadBand(); });
 
-  // L'ÉTOILE ADMIN : pour tout appareil SANS échéance. Un invité « no end » compris : un golem sans golem.fm n'a que des
-  // invités, et personne n'y était promouvable (2026-12-31). Retirer la DERNIÈRE se confirme : plus aucun appareil ne pourrait
-  // la rendre, il faudrait revenir devant le golem.
-  const admins = devices.filter(d => d.admin && !d.expired).length;
-  const starOf = d => d.expires && !d.admin ? '' : html`<button class=${cls('dv-fl ro-inert', d.admin && 'on')}
-      title=${d.admin ? 'admin — tap to remove the right' : 'make this device an admin'}
-      onClick=${() => (!d.admin || admins > 1 || armed('s:' + d.id)) && act(() => post('/api/auth/promote', { id: d.id, admin: !d.admin }))}>${
-        arm === 's:' + d.id ? 'last admin, sure?' : d.admin ? '★' : '☆'}</button>`;
   const devRow = d => html`<div class=${cls('dv-dev', d.expired && 'exp')} key=${d.id}>
     <span class="k">${KIND_ICO[d.kind] || '📱'}</span>
     <div class="dn"><b>${isGuest(d.person) ? d.person_name || 'Guest' : (d.model || d.kind || d.name)}${d.role && !d.person ? ' · ' + d.role : ''}</b>
@@ -119,7 +100,6 @@ export function DevicesPanel() {
     ${d.kind === 'Phone' && !d.screen ? html`<button class=${cls('dv-fl ro-inert', d.conductor && 'on')}
       title=${d.conductor ? 'conductor — loads, starts and stops the songs; tap to remove' : 'make this phone the conductor'}
       onClick=${() => act(() => post('/api/auth/conductor', { id: d.id, conductor: !d.conductor }))}>🎼</button>` : ''}
-    ${starOf(d)}
     <button class="dv-fl danger" title="revoke this device only" onClick=${() => armed('d:' + d.id) && drop(d.id)}>${arm === 'd:' + d.id ? 'sure?' : '🗑'}</button>
   </div>`;
 
@@ -138,14 +118,14 @@ export function DevicesPanel() {
         <span class="dv-ins">${slots.length ? slots.join(' · ') : 'no input'}</span>
       </div>
       ${mine.length ? mine.map(devRow) : denied ? '' : html`<p class="dv-none">No device yet.</p>`}
-      <button class="dv-add" disabled=${denied} onClick=${() => addFor(p)}>＋ Add a device for ${p.name || p.id}</button>
+      <button class="dv-add" disabled=${denied} onClick=${() => setSheet({ kind: 'connect', first: { person: p.id } })}>＋ Add a device for ${p.name || p.id}</button>
     </div>`;
   };
 
   const guestCard = () => html`<div class="dv-col">
     <h4>Guests <small>no golem.fm account · access ends on its own</small></h4>
     ${guests.length ? guests.map(devRow) : html`<p class="dv-none">No guest.</p>`}
-    <button class="dv-add" disabled=${denied} onClick=${() => setSheet({ kind: 'guest' })}>＋ Guest for a day, a week or a month</button>
+    <button class="dv-add" disabled=${denied} onClick=${() => setSheet({ kind: 'connect', first: { guest: true } })}>＋ Guest for a day, a week or a month</button>
     ${loose.length ? html`<h4 class="sp">Not assigned <small>connected without a name</small></h4>
       ${loose.map(d => html`<div class="dv-dev" key=${d.id}>
         <span class="k">${KIND_ICO[d.kind] || '📱'}</span>
@@ -155,22 +135,18 @@ export function DevicesPanel() {
           <option value="">Who?</option>
           ${everyone.map(pp => html`<option value=${pp.id}>${pp.name}</option>`)}
         </select>` : ''}
-        ${starOf(d)}
-        <button class="dv-fl danger" onClick=${() => armed('d:' + d.id) && drop(d.id)}>${arm === 'd:' + d.id ? 'sure?' : '🗑'}</button></div>`)}
+            <button class="dv-fl danger" onClick=${() => armed('d:' + d.id) && drop(d.id)}>${arm === 'd:' + d.id ? 'sure?' : '🗑'}</button></div>`)}
       ${everyone.length ? html`<p class="dv-none">Pick a name and the device moves to that card, token kept.</p>` : ''}` : ''}
   </div>`;
 
   const screenCard = () => html`<div class="dv-col">
-    <h4>Rack screens <small>no person · admin</small></h4>
-    ${screens.length ? screens.map(devRow) : html`<p class="dv-none">A tablet can serve as the rack's display: give it the pairing code.</p>`}
+    <h4>Rack screens <small>no person</small></h4>
+    ${screens.length ? screens.map(devRow) : html`<p class="dv-none">A tablet can serve as the rack's display.</p>`}
     <div class="dv-row">
-      <button class="chip edit-only" title="a six-digit code — the device that types it becomes an admin"
-        onClick=${makePair}>▣ Pairing code</button>
+      <button class="chip edit-only" disabled=${denied} onClick=${() => setSheet({ kind: 'connect' })}>＋ Connect a screen</button>
       <button class=${cls('chip', wifi && 'on')} title="the QR of the rack's own Wi-Fi, for a room without network"
         onClick=${() => setWifi(!wifi)}>Wi-Fi QR</button>
     </div>
-    ${pair ? html`<div class="dv-pair"><b>${pair.code}</b><span>Open <code>${location.host}/app/pair.html</code> on the device · one use, 10 min · it becomes an admin</span>
-      <button class="dv-fl" onClick=${() => setPair(null)}>✕</button></div>` : ''}
     ${wifi ? html`<img class="dv-wifi" src="/api/network/qr" alt="rack Wi-Fi QR"
       onError=${e => { e.target.replaceWith(Object.assign(document.createElement('span'), { className: 'dv-none', textContent: 'The rack has no Wi-Fi access point configured.' })); }} />` : ''}
     <div class="sp"></div>
@@ -182,12 +158,9 @@ export function DevicesPanel() {
   const sheetView = () => {
     if (!sheet) return '';
     const close = () => setSheet(null);
-    if (sheet.kind === 'add' || sheet.kind === 'guest') return html`<${AddSheet} sheet=${sheet} pending=${pending} fm=${bands.length > 0}
-      onClose=${close} onCancel=${() => drop(pending.id)} onAdd=${addDevice} busy=${busy} />`;
-    if (sheet.kind === 'how') return html`<${HowSheet} pair=${pair} onCode=${makePair} onClose=${close} onRights=${() => setSheet({ kind: 'rights' })}
-      onGuest=${() => setSheet({ kind: 'guest' })} />`;
-    if (sheet.kind === 'rights') return html`<${RightsSheet} onClose=${close} />`;
-    if (sheet.kind === 'invite') return html`<${InviteSheet} space=${shown} onClose=${close} onGuest=${() => setSheet({ kind: 'guest' })} />`;
+    if (sheet.kind === 'connect') return html`<${ConnectSheet} people=${everyone} first=${sheet.first} onClose=${() => { close(); reload(); }}
+      onChanged=${reload} />`;
+    if (sheet.kind === 'invite') return html`<${InviteSheet} space=${shown} onClose=${close} onGuest=${() => setSheet({ kind: 'connect', first: { guest: true } })} />`;
     return html`<${SyncSheet} band=${band} bands=${bands} onClose=${close} onSync=${syncNow} busy=${busy} />`;
   };
 
@@ -198,16 +171,15 @@ export function DevicesPanel() {
         ${b.name}<em>${(b.people || []).length}</em></button>`)}
       <button class=${cls('dv-space', cur === GUESTS && 'on')} onClick=${() => setSpace(GUESTS)}>
         Guests & screens<em>${guests.length + screens.length + loose.length}</em></button>
-      <button class="dv-sync" onClick=${() => setSheet({ kind: 'rights' })}>★ Who can do what</button>
       <span class="sp"></span>
       ${band && band.synced ? html`<button class="dv-sync" onClick=${() => setSheet({ kind: 'sync' })}
         title="what comes from golem.fm, and what goes back">✓ <b>Synced</b> ${_ago(Date.parse(band.synced) / 1000)}</button>` : ''}
       ${shown && shown.kind !== 'personal' ? html`<button class="chip accent" onClick=${() => setSheet({ kind: 'invite' })}>＋ Invite to ${shown.name}</button>` : ''}
-      ${denied ? '' : html`<button class="chip accent" onClick=${() => { setPair(null); setSheet({ kind: 'how' }); }}>＋ Connect a device</button>`}
+      ${denied ? '' : html`<button class="chip accent" onClick=${() => setSheet({ kind: 'connect' })}>＋ Connect a device</button>`}
     </div>
     ${err ? html`<p class="dv-none">⚠ can't load the device list.</p>` : ''}
-    ${denied ? html`<div class="dv-notes"><div class="dv-note warn"><span class="dv-note-k">⚠ This device is not an admin</span>
-      <span>It plays and edits sounds, but cannot see or add devices. On an admin device, open this page and tap ☆ next to this one, then come back.</span>
+    ${denied ? html`<div class="dv-notes"><div class="dv-note warn"><span class="dv-note-k">⚠ This device only plays</span>
+      <span>A guest with an end date cannot see or add devices. To give it full access, remove it on another device and connect it again.</span>
       <button class="dv-note-go" onClick=${reload}>↻ Check again</button></div></div>` : ''}
     ${/* DEUX BLOCS SUR UNE LIGNE (2026-10-03 : « ces 2 labels sont peu lisibles ») : ce qui manque
           (les entrées sans personne, chacune en pastille, et le geste qui le règle) et où vont les prises.
@@ -231,66 +203,6 @@ export function DevicesPanel() {
       : html`<p class="dv-none">No member in ${shown ? shown.name : 'this space'} yet.</p>`}
     ${sheetView()}
   </section>`;
-}
-
-// ── ajouter un appareil : la personne est déjà connue, il ne reste que « quel appareil » ─────────────
-function AddSheet({ sheet, pending, onClose, onCancel, onAdd, busy, fm }) {
-  const guest = sheet.kind === 'guest';
-  const [name, setName] = useState('');
-  const [days, setDays] = useState(7);
-  const who = guest ? (name.trim() || 'the guest') : (sheet.person.name || sheet.person.id);
-  const ready = !guest || name.trim().length > 0;
-  // le lien du QR, en clair : un PC sans caméra ne scanne pas, et le téléphone qui AFFICHE le QR non plus (2026-12-31)
-  const inv = pending ? pending.id : '';
-  const { data: link } = useAsync(() => inv ? fetch('/api/auth/qr?fmt=url&invite=' + encodeURIComponent(inv))
-    .then(r => r.ok ? r.json() : null).catch(() => null) : Promise.resolve(null), [inv]);
-  // un vrai lien (l'appui long du téléphone offre copier / partager), mais un appui COPIE au lieu d'ouvrir : ouvert ici,
-  // il remplacerait l'accès de CET appareil — l'admin, le plus souvent — par celui qu'on prépare pour un autre.
-  // Le presse-papiers du navigateur n'existe pas en http : repli par une zone de texte, comme page-pedalboard.js
-  const [copied, setCopied] = useState('');
-  const copyLink = async e => {
-    e.preventDefault();
-    let ok = false;
-    try { await navigator.clipboard.writeText(link.url); ok = true; } catch (_) { /* http : repli plus bas */ }
-    if (!ok) {
-      const t = document.createElement('textarea');
-      t.value = link.url; t.readOnly = true; t.style.cssText = 'position:fixed;top:0;opacity:0';
-      document.body.appendChild(t); t.select(); t.setSelectionRange(0, t.value.length);
-      try { ok = document.execCommand('copy'); } catch (_) { ok = false; }
-      t.remove();
-    }
-    setCopied(ok ? '✓ Link copied' : 'Hold the link to copy it');
-  };
-  return html`<div class="dv-sheet-wrap" onClick=${e => e.target.classList.contains('dv-sheet-wrap') && onClose()}>
-    <div class="dv-sheet">
-      <h3>${guest ? 'Add a guest' : 'Add a device for ' + who}<button class="dv-fl" onClick=${onClose}>✕</button></h3>
-      ${pending ? html`<div class="dv-qrbox">
-        <img class="dv-qr" src=${'/api/auth/qr?invite=' + pending.id} alt="device invite QR" onError=${e => { e.target.style.display = 'none'; }} />
-        <div class="dv-steps">
-          <p><i>1</i><span>${pending.person_name || who} scans this with the phone camera.<br /><small>One device · 15 min</small></span></p>
-          <p><i>2</i><span>The app opens already authorized, on that person's lines.</span></p>
-          ${link && link.url ? html`<p class="dv-alt"><b>Can't scan?</b> Open this link on the device to add — not on this one:<br />
-            <a class="dv-link" href=${safeHref(link.url)} onClick=${copyLink}>${link.url}</a><br />
-            <button class="chip" onClick=${copyLink}>${copied || 'Copy the link'}</button></p>` : ''}
-          ${/* golem.fm/connect ne trouve qu'un golem APPAIRÉ (son roster vient de golem.fm) : sinon, rien à promettre */''}
-          ${fm ? html`<p class="dv-alt"><b>Internet on the rack?</b> No QR needed: open <b>golem.fm/connect</b> on the phone, logged in.</p>` : ''}
-          <button class="chip" onClick=${onCancel}>✕ Cancel this invite</button>
-        </div>
-      </div>` : html`<div class="dv-form">
-        ${guest ? html`<label class="dv-lbl">Name<input id="dv-guest" class="dv-field" maxlength="24" autofocus
-          placeholder="Guest's first name" value=${name} onInput=${e => setName(e.target.value)} /></label>` : ''}
-        ${guest ? html`<span class="dv-lbl">Access</span>
-          <div class="dv-chips">${GUEST_DAYS.map(([d, label]) => html`<button class=${cls('dv-chip', days === d && 'on')}
-            onClick=${() => setDays(d)}>${label}</button>`)}</div>
-          <p class="dv-alt">A guest lives on this rack only: ${guest && name.trim() ? name.trim() + ' plays' : 'they play'} with the band,
-            ${guest && name.trim() ? 'gets' : 'get'} their lines and their takes. ${days ? 'The access ends on its own unless someone extends it.' : 'The access lasts until you remove the device.'}</p>` : ''}
-        <div class="dv-acts">
-          <button class="chip accent" disabled=${!ready || !!busy}
-            onClick=${() => onAdd(guest ? null : sheet.person.id, guest ? name.trim() : null, guest ? days : null)}>
-            ${guest ? 'Add ' + who : 'Show the QR'}</button>
-        </div>
-      </div>`}
-    </div></div>`;
 }
 
 // ── inviter dans le groupe : le rack MONTRE l'invitation de golem.fm, il ne crée pas de membre ───────
@@ -343,54 +255,5 @@ function SyncSheet({ band, bands, onClose, onSync, busy }) {
         <small class="dv-none">${band && band.synced ? 'Last sync ' + _ago(Date.parse(band.synced) / 1000) : 'never synced'} · the box is in Settings ▸ Connect ▸ golem.fm</small>
         <button class="chip" disabled=${!!busy} onClick=${onSync}>↻ Sync now</button>
       </div>
-    </div></div>`;
-}
-
-// ── connecter un appareil, quel qu'il soit : téléphone, tablette, ordinateur (docs/devices-people.md §2 bis) ─────────────
-const HOW = {
-  Phone: ['The phone opens the Companion: your lines, the songs, the pedalboard.'],
-  Tablet: ['The tablet shows golem full screen, like this page.'],
-  Computer: ['The computer shows golem full screen in its browser.',
-    'golem installed on that computer? Open "Connect to another golem" there (Linux: right-click the golem icon; Windows: Start menu; macOS: Applications) and choose this golem: it opens in the golem desktop window.'],
-};
-function HowSheet({ pair, onCode, onClose, onRights, onGuest }) {
-  const [kind, setKind] = useState('Phone');
-  const { data: open } = useAsync(() => fetch('/api/network/open-url').then(r => r.ok ? r.json() : null).catch(() => null), []);
-  const base = ((open && open.url) || location.origin + '/app/').replace(/\/app\/?$/, '');
-  const dev = kind.toLowerCase();
-  return html`<div class="dv-sheet-wrap" onClick=${e => e.target.classList.contains('dv-sheet-wrap') && onClose()}>
-    <div class="dv-sheet">
-      <h3>Connect a device<button class="dv-fl" onClick=${onClose}>✕</button></h3>
-      <div class="dv-chips">${Object.keys(HOW).map(k => html`<button class=${cls('dv-chip', kind === k && 'on')} onClick=${() => setKind(k)}>${KIND_ICO[k]} ${k}</button>`)}</div>
-      <div class="dv-steps">
-        <p><i>1</i><span>Put the ${dev} on the same network as this golem.</span></p>
-        <p><i>2</i><span>In its browser, open <b class="dv-link">${base}/app/pair.html</b></span></p>
-        <p><i>3</i><span>Type this code: ${pair ? html`<b class="dv-code">${pair.code}</b> <small>one device · 10 min</small>`
-          : html`<button class="chip accent" onClick=${onCode}>Show a code</button>`}<br />
-          <small>A device connected with a code is an <b>admin</b> ★.</small></span></p>
-        ${HOW[kind].map(t => html`<p class="dv-alt">${t}</p>`)}
-        <p class="dv-alt"><b>For someone who only plays?</b> Do not use the code: add a guest, or tap "Add a device" on their card. They scan a QR and are not admin.</p>
-      </div>
-      <div class="dv-acts"><button class="chip" onClick=${onRights}>★ What an admin can do</button><button class="chip" onClick=${onGuest}>＋ Add a guest</button></div>
-    </div></div>`;
-}
-
-// ── qui peut quoi : les listes de bridge/auth.py (ADMIN_*, CONDUCTOR_PATHS), en clair ────────────────────────────────────
-function RightsSheet({ onClose }) {
-  const col = (title, sub, rows) => html`<div class="dv-col"><h4>${title}</h4><p class="dv-none">${sub}</p>
-    <ul class="dv-can">${rows.map(r => html`<li>${r}</li>`)}</ul></div>`;
-  return html`<div class="dv-sheet-wrap" onClick=${e => e.target.classList.contains('dv-sheet-wrap') && onClose()}>
-    <div class="dv-sheet wide">
-      <h3>Who can do what<button class="dv-fl" onClick=${onClose}>✕</button></h3>
-      <div class="dv-cols2">
-        ${col('Every connected device', 'Plays and makes sounds.', ['Play: presets, scenes, songs, mixer', 'Create and edit presets, patches and setlists',
-          'Record takes and listen to them', 'Restart or shut down a dedicated golem',
-          'On a phone, changing songs, scenes and takes needs 🎼 conductor', 'A guest cannot delete anything'])}
-        ${col('★ Admin', 'All of that, plus the golem itself.', ['Add and remove devices, give ★ and 🎼', 'Sound card, inputs, audio buffer, audio engine',
-          'Pedalboard: choose it, program its chip', 'Modes, Wi-Fi, golem.fm and TONE3000 accounts',
-          'Updates, backups, repairs', 'Stop golem, start it with the computer, lock it down'])}
-      </div>
-      <p class="dv-alt"><b>Who is admin?</b> The first device you connect. Then any device you give the star to: tap ☆ next to it on this page, tap ★ to take it back.
-        The computer golem runs on is always admin. A guest with an end date never is.</p>
     </div></div>`;
 }

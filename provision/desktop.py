@@ -1616,7 +1616,7 @@ def server_message(port):
     if not any(d.get("admin") for d in get("/api/auth/devices").get("devices") or []):
         code = get("/api/auth/pair-code", b"{}").get("code")
         if code:
-            msg += f"\n\nFirst tablet: open {url.rstrip('/').removesuffix('/app')}/app/pair.html and type {code} (10 min, once)."
+            msg += f"\n\nFirst tablet: open {url.rstrip('/').removesuffix('/app')} and type {code} (one device, 15 min)."
     return msg + "\n\nStop golem from your main tablet (System ▸ Dashboard) or with the 'Stop golem' shortcut."
 
 

@@ -26,7 +26,7 @@ def db(tmp_path, monkeypatch):
 
 
 def _an_admin_exists():
-    """Le premier appareil connecté est admin (2026-12-31) : ces tests parlent des SUIVANTS."""
+    """Le premier appareil connecté conduit, même un téléphone : ces tests parlent des SUIVANTS."""
     auth._load()["devices"].append({"id": "adm", "name": "Rack screen", "kind": "Tablet", "screen": True, "admin": True,
                                     "token": "adm-token", "created": 1, "last_seen": 1})
 
@@ -147,7 +147,7 @@ def test_les_droits_du_groupe_donnent_le_conductor(db, tmp_path):
     assert phone("lea").get("conductor") in (None, False)
     # une tablette n'est pas contrainte par le conductor : on ne lui en donne pas
     inv = auth.create_invite(None, "Tablet", person="alex")
-    assert auth.device_of(Req(auth.claim(auth.invite_token(inv["id"]))["token"])).get("conductor") is None
+    assert auth.device_of(Req(auth.claim(auth.invite_token(inv["id"]))["token"])).get("conductor") is False
     # retiré à la main : une re-attribution de personne ne le redonne pas
     d = phone("alex")
     auth.set_conductor(d["id"], False)
@@ -169,7 +169,7 @@ def test_un_invite_recoit_une_duree_d_acces(db):
     assert next(d for d in auth.list_devices()["devices"] if d["id"] == row["id"])["guest_days"] == 30
     assert auth.create_invite(None, "Phone", guest="Zoé", days=3)["ttl"] == auth.GUEST_TTL   # hors table
     # un invité n'est jamais conductor, quels que soient les droits lus ailleurs
-    assert auth.device_of(Req(tok)).get("conductor") is None
+    assert auth.device_of(Req(tok)).get("conductor") is False
 
 
 def test_un_invite_sans_fin_reste(db):
@@ -212,16 +212,17 @@ def test_un_telephone_ne_lance_le_groupe_que_s_il_est_conductor(db):
     assert auth.allowed_http(HttpReq("POST", "/api/recall", host="127.0.0.1")) is True
 
 
-def test_le_pedalier_et_le_moteur_ne_se_reecrivent_que_par_un_admin(db):
+def test_le_pedalier_et_le_moteur_ne_se_reecrivent_pas_par_un_invite_de_passage(db):
     """2026-10-03 : /api/fcb/flash était protégé, mais ce n'était plus qu'un ALIAS de /api/pedalboard/load —
     tout appareil appairé pouvait reflasher le pédalier, couper ses prises ou changer de moteur REAPER."""
     _an_admin_exists()
-    t = auth.create_invite("Guitar", "Tablet")
-    tok = auth.claim(auth.invite_token(t["id"]))["token"]
+    tok = auth.claim(auth.invite_token(auth.create_invite(None, "Tablet", guest="Max", days=1)["id"]))["token"]
+    stays = auth.claim(auth.invite_token(auth.create_invite(None, "Tablet", person="alex")["id"]))["token"]
     for path in ("/api/pedalboard/load", "/api/fcb/flash", "/api/pedalboard/hold", "/api/pedalboard/flashed",
                  "/api/pedalboard/select", "/api/pedalboard/learn/save",
                  "/api/system/reaper-switch", "/api/system/reaper-license"):
         assert auth.allowed_http(HttpReq("POST", path, tok)) is False, path
+        assert auth.allowed_http(HttpReq("POST", path, stays)) is True, path
         assert auth.allowed_http(HttpReq("POST", path, host="127.0.0.1")) is True, path   # l'écran du rack, oui
     assert auth.allowed_http(HttpReq("POST", "/api/pedalboard/goto", tok)) is True    # changer de banque : jouer
 
@@ -250,24 +251,62 @@ def _by_qr(guest="Max", days=0, ua=IPHONE):
     return auth.device_of(Req(auth.claim(auth.invite_token(inv["id"]), ua=ua)["token"]))
 
 
-def test_le_premier_appareil_connecte_est_admin_pas_les_suivants(db):
-    first, second = _by_qr("Max"), _by_qr("Lea")
-    assert first["admin"] is True and not second["admin"]
-    assert auth.set_admin(second["id"], True)                     # l'étoile, dans Devices
-    assert sum(1 for d in auth.list_devices()["devices"] if d["admin"]) == 2
+def test_un_appareil_connecte_peut_tout_sauf_un_invite_de_passage(db):
+    """Décision du mainteneur, 2027-01-01 : « c'est un outil pour jouer ». Plus d'étoile à donner."""
+    assert not _by_qr("Max", days=7)["admin"] and not auth.admin_exists()      # le code s'affiche encore au démarrage
+    first, second = _by_qr("Lea"), _by_qr("Zoe", ua=PC)
+    assert first["admin"] and second["admin"] and auth.admin_exists()
+    auth._load()["devices"][-1]["admin"] = False                               # l'étoile retirée à la main, avant : gardé
+    assert auth.list_devices()["devices"][-1]["admin"] is False
 
 
-def test_un_invite_a_duree_limitee_n_est_jamais_admin_d_office(db):
-    assert not _by_qr("Max", days=7)["admin"]
-    assert _by_qr("Lea", days=0)["admin"] is True                 # le premier appareil qui RESTE
+def test_le_premier_telephone_conduit_les_autres_attendent_le_clef(db):
+    assert _by_qr("Lea")["conductor"] is True and _by_qr("Zoe")["conductor"] is False
+    shared = auth.claim_pair(auth.create_pair_code()["code"], ua=IPHONE)       # un téléphone partagé
+    assert auth.device_of(Req(shared["token"]))["conductor"] is True
 
 
-def test_un_admin_expire_ne_compte_plus(db):
-    dev = _by_qr("Max", days=1)
-    auth.set_admin(dev["id"], True)
-    assert auth.admin_exists()
-    db["t"] += 2 * 24 * 3600
-    assert not auth.admin_exists()
+def test_l_ancienne_etoile_d_un_telephone_se_retire_avec_le_clef(db):
+    did = _by_qr("Lea")["id"]
+    row = auth._load()["devices"][0]
+    row.update(admin=True, conductor=False)
+    assert auth.list_devices()["devices"][0]["conductor"] is True
+    auth.set_conductor(did, False)
+    got = auth.list_devices()["devices"][0]
+    assert got["conductor"] is False and got["admin"] is True
+
+
+@pytest.mark.parametrize("who", [{}, {"person": "alex"}, {"guest": "Max", "days": 7}])
+def test_le_qr_et_le_code_d_un_ticket_donnent_le_meme_acces(db, who):
+    """docs/pairing.md : un seul ticket, deux formes. Avant, le code donnait tout et le QR presque rien."""
+    _an_admin_exists()
+    got = []
+    for by_code in (False, True):
+        t = auth.create_invite(None, "Phone", **who)
+        r = auth.claim_pair(t["code"], ua=IPHONE) if by_code else auth.claim(auth.invite_token(t["id"]), ua=IPHONE)
+        d = auth.device_of(Req(r["token"]))
+        assert d["id"] == t["id"]                                              # la feuille reconnaît l'arrivée à cet id
+        got.append({k: v for k, v in d.items() if k != "id"})
+        assert auth.claim_pair(t["code"]) is None and auth.invite_token(t["id"]) is None     # une fois, sous une forme ou l'autre
+    assert got[0] == got[1]
+
+
+def test_changer_pour_qui_garde_le_qr_et_le_code(db):
+    a = auth.create_pair_code()
+    assert auth.create_pair_code() == a                                        # tous les écrans montrent le même
+    tok = auth.invite_token(a["id"])
+    b = auth.create_invite(None, None, person="alex", iid=a["id"])
+    assert (b["id"], b["code"], b["expires"]) == (a["id"], a["code"], a["expires"]) and auth.invite_token(a["id"]) == tok
+    assert len(auth.list_devices()["invites"]) == 1
+    assert auth.device_of(Req(auth.claim_pair(a["code"], ua=IPHONE)["token"]))["person"] == "alex"
+
+
+def test_dix_codes_faux_tuent_les_codes_pas_les_qr(db):
+    t = auth.create_invite(None, "Phone", person="alex")
+    for _ in range(auth.PAIR_TRIES):
+        auth.claim_pair("999999" if t["code"] != "999999" else "111111")
+    assert auth.claim_pair(t["code"]) is None and auth.list_devices()["invites"][0]["code"] is None
+    assert auth.claim(auth.invite_token(t["id"]))
 
 
 def test_le_code_connecte_un_telephone_ou_un_pc_sous_son_vrai_type(db):

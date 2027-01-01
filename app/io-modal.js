@@ -119,7 +119,7 @@ function ExportView({ ov, family, onMade }) {
       <span class="grow"></span>
       <label class=${cls('iox-tog', !vaultOk && 'dis')} title=${vaultOk ? 'golem.fm keeps a copy, visible only to you'
           : sel.includes('songs') ? 'a backup with songs stays on this rack — golem.fm never keeps a cover’s audio'
-          : ov.vault && !ov.vault.online ? 'pair with golem.fm (Settings ▸ Connect ▸ golem.fm) to keep copies there'
+          : ov.vault && !ov.vault.online ? 'link this golem (Settings ▸ Connect ▸ golem.fm) to keep copies there'
           : 'golem.fm keeps full backups, and presets, banks, amps, cabs or pedals alone — not this selection yet'}>
         <input type="checkbox" checked=${vault && vaultOk} disabled=${!vaultOk} onChange=${e => setVault(e.target.checked)} />
         Also keep a copy on golem.fm</label>
@@ -299,7 +299,7 @@ function VaultView({ ov, tick, onChanged, onRestore }) {
     <div class="iox-vh"><b>☁ golem.fm vault</b>
       ${online ? html`<span class="m">${plural(((rem || {}).backups || []).length, 'backup')} · ${mb(rem.bytes || 0)}${v.max_bytes ? ' of ' + mb(v.max_bytes) : ''}</span>
         ${v.max_bytes ? html`<span class="iox-meter"><i style=${'width:' + Math.min(100, Math.round(100 * (rem.bytes || 0) / v.max_bytes)) + '%'}></i></span>` : ''}`
-        : html`<span class="m">not reachable — pair with golem.fm in Settings ▸ Connect ▸ golem.fm</span>`}
+        : html`<span class="m">not reachable — link this golem in Settings ▸ Connect ▸ golem.fm</span>`}
       <span class="grow"></span>
       ${online ? html`<label class="iox-tog"><input type="checkbox" checked=${auto} onChange=${toggleAuto} />Send every new backup automatically</label>` : ''}</div>
     ${warn ? html`<div class="iox-warn"><span>⚠</span><span><b>${lastFull == null ? 'No full backup yet.' : 'Your last full backup is ' + lastFull + ' days old.'}</b>

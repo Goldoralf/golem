@@ -35,29 +35,25 @@ person, person_name, expires, screen, via, guest_days}`.
 | kinds | `Phone`, `Tablet`, `Computer` (`KINDS`); guessed from the user agent at scan | `kind_from_ua` |
 | display | a phone's screen: `phone` (the Companion, default) or `tablet` (the full app, sideways, scaled — §4 ter); chosen on the invitation (`display`) or from the phone (`POST /api/auth/display`), or carried by a golem.fm/connect ticket. A screen choice, never a right: rights follow the kind | `set_display`, `DISPLAYS` |
 | roles | `Guitar`, `Bass`, `Voice`, `Keys`, `Drums`, `Pads`, `Keys + Pads` (`ROLES`) — only chooses the view for a device **without** a person (a drummer without pads, a sound engineer) | |
-| invitation | `{person | guest, kind, role?}` — one-shot QR, dies after 15 min (`INVITE_TTL`). `person` = a roster id (refused if not in the band); `guest` = a first name typed locally → `person: "guest:<slug>"` | `create_invite`, `claim` |
+| ticket | `{person \| guest \| nobody}` — a QR **and** a six-digit code for the same access, 15 min, one device ([pairing.md](pairing.md)). `person` = a roster id (refused if not in the band); `guest` = a first name typed locally → `person: "guest:<slug>"` | `create_invite`, `claim`, `claim_pair` |
 | guest | device expires after 1, 7 or 30 days (`GUEST_DAYS`, default 1 day), extendable | `guest_ttl`, `extend` |
 | set the person later | from the device's row, without rescanning | `POST /api/auth/devices/{did}/person`, `set_person` |
 | left the band | a device whose person is no longer in the synced roster is flagged `left_band`; revoked by a tap, never silently (the roster can be incomplete) | `list_devices` |
-| stale token | `whoami.token` = `none` \| `ok` \| `unknown` (a presented token the rack no longer knows) → the app opens `app/unpaired.html` ("This device is no longer paired…", "I have a pairing code") instead of a frozen desktop view | `token_state` |
-| conductor | a phone may load, start and stop songs, backing and takes, change the foot list and toggle the pedalboard's stomps only with `conductor` (or admin): `CONDUCTOR_PATHS` = `/api/recall` (a scene too), `/api/arrangement`, `/api/perf/start`, `/api/perf/stop`, `/api/backing`, `/api/stomp`, plus `/api/backing/*` (not `meta`) and `/api/setlists/<id>/activate` (`_conductor_path`). Tablets and computers keep their rights. A phone whose person is `owner`/`admin` of the space is conductor by default **at creation** (`_grant_conductor`); a manual choice is never overwritten | `set_conductor`, `POST /api/auth/conductor` |
-| admin | **the first device connected** when no admin exists — by code, QR or golem.fm, never a guest with an end date (decided 2026-12-31) — then the star in Devices, for any device without an end date | `set_admin`, `POST /api/auth/promote` |
+| stale token | `whoami.token` = `none` \| `ok` \| `unknown` (a presented token the rack no longer knows) → the app opens `app/pair.html?lost=1` ("Connect this device again") instead of a frozen desktop view | `token_state` |
+| conductor | a phone may load, start and stop songs, backing and takes, change the foot list and toggle the pedalboard's stomps only with `conductor`: `CONDUCTOR_PATHS` = `/api/recall` (a scene too), `/api/arrangement`, `/api/perf/start`, `/api/perf/stop`, `/api/backing`, `/api/stomp`, plus `/api/backing/*` (not `meta`) and `/api/setlists/<id>/activate` (`_conductor_path`). Tablets and computers keep their rights. A phone whose person is `owner`/`admin` of the space is conductor by default **at creation** (`_grant_conductor`); a manual choice is never overwritten | `set_conductor`, `POST /api/auth/conductor` |
+| full access | every connected device, except a guest with an end date, a person of an attached band only, or a device whose star was removed before 2027 ([pairing.md](pairing.md)) | `auth.full` |
 
 Routes (`bridge/routes_system.py`): `GET/POST /api/auth/devices`, `GET /api/auth/qr`,
 `POST /api/auth/claim`, `GET /api/auth/whoami` (open; a device sees only its own record),
-`POST /api/auth/promote`, `/conductor`, `/extend`, `/revoke`, `/pair-code`, `GET/POST /api/auth/pair`.
+`POST /api/auth/conductor`, `/extend`, `/revoke`, `/pair-code`, `GET/POST /api/auth/pair`.
 
-**First screen of a headless rack** (`create_pair_code` / `claim_pair`): a six-digit code, valid
-10 minutes (`PAIR_TTL`), single use, dies after 10 failed tries. Created locally (`golem pair`, or
-`POST /api/auth/pair-code` from local or an admin); the bridge also publishes one at start while no
-admin device exists (log and headless notification). Entered on `app/pair.html`; the device becomes
-an admin. Its kind is read from its browser (since 2026-12-31; it was always "Tablet"): a tablet is a "Rack screen"
-(no person), a phone opens the Companion, a computer the full app.
+**First screen of a headless rack**: the shared ticket's code comes from `golem pair`, and is published at start (log and
+headless notification) while no lasting device is connected. The device's kind is read from its browser: a tablet without a
+person is a "Rack screen", a phone opens the Companion, a computer the full app.
 
 ### 2 bis. Phone, tablet or computer (CODED 2026-12-31)
 
-Settings ▸ Connect ▸ Devices ▸ **＋ Connect a device** gives the steps for each kind, and **★ Who can do what** says
-what an admin can do that another device cannot.
+Settings ▸ Connect ▸ Devices ▸ **＋ Connect a device** shows the ticket, the same for the three kinds ([pairing.md](pairing.md)).
 
 A **computer that has golem installed** opens another golem of the network in the golem desktop window: `golem remote
 [ADDRESS]` (Linux: also the icon's right-click menu; Windows and macOS: the "Connect to another golem" shortcut, or `python -m
@@ -105,7 +101,7 @@ on its row before the tap; the rights come from `whoami.rights` (`auth.rights_of
 |---|---|---|
 | **Display** (`page=display`) | Phone display or Tablet display (§4 ter) | paired |
 | **This golem** (`page=connect`) | name (`golem_N`), mode, network, IP, `.local` name, the local URLs with Copy (`/api/connect/where`, `/api/system`) | paired |
-| **Pair a device** (`page=pair`) | Phone (a person of the roster, or a guest for 1 day) or Tablet → the invitation QR (`POST /api/auth/devices`, `/api/auth/qr`), 15 min, once | owner (§5 bis) |
+| **Connect a device** (`page=pair`) | who uses it, then the ticket: QR, address and code ([pairing.md](pairing.md)) | full access |
 | **golem.fm** (`page=golem.fm`) | paired or not; "Pair this golem": the device code and "Approve on golem.fm" opened in the same browser (already signed in there), a QR for another device; polls `/api/golemfm/pair/status` | owner; a conductor while the rack is not paired yet |
 | **Account** (`page=account`) | signed in or not, what this phone can do, "Sign in with golem.fm" / "Sign out" | paired |
 
@@ -166,21 +162,16 @@ person is not a selection made on the rack screen ([identity.md](identity.md) §
   than the one holding the phone's token (`golem.local`). `POST /api/auth/connect` therefore upgrades
   the device that presented its token, else the one remembered for that IP (`auth.pending_signin`, one
   return only), instead of creating a duplicate; the phone lands on `?tab=system&page=account`.
-- **Owner's gestures** (`OWNER_PATHS`: `GET/POST /api/auth/devices`, `GET /api/auth/qr`,
-  `POST /api/golemfm/pair`, `GET /api/golemfm/pair/status`): an admin device, or a signed-in device
-  whose person is `owner` or `admin` of the band (`auth.owner_ok`). Revoking, promoting, the conductor
-  switch stay admin gestures (the rack screen). While the rack is **not paired** with golem.fm, a
-  conductor may start the pairing (no existing link to hijack); re-linking a paired rack is an owner's
-  gesture. The pairing status follows the same rule as the pairing (audit 2026-11-04, H3).
+- **Connecting devices and linking the golem** (`OWNER_PATHS`) are open to any full device since 2027-01-01. The older rule still
+  lets a limited device do it when it is signed in as the band's `owner` or `admin` (`auth.owner_ok`).
 - **Sign out**: `POST /api/auth/signout` drops `fm_auth`; the phone stays paired (its lines, its
   pedals, its conductor right). Nothing is written to golem.fm.
 - **A shared rack** ([shared-rack.md](shared-rack.md) §5.5): while a band of the **other side** plays (an attached
   band, or the owner and the owner's bands), a phone whose person belongs only to that other side is read-only —
   every write is refused except `/api/auth/…` (`auth.other_band_ok`), and `rights` says `other_band: true` so the
-  Companion explains it. Admin devices, tablets and computers are unchanged; so is a rack with no attached band.
+  Companion explains it. Tablets, computers and phones starred before 2027 are unchanged; so is a rack with no attached band.
   Attaching and detaching a band (`/api/golemfm/attach…`) are admin gestures, like the rack's own pairing.
-- Playing never needs golem.fm: offline, a paired phone works as before; only the owner's gestures
-  wait for a sign-in, or are made on the rack screen or the tablet.
+- Playing never needs golem.fm: offline, a paired phone works as before; signing in only says who you are in the band.
 
 ## 5. Two screens do not edit the same draft silently
 

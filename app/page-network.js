@@ -149,7 +149,7 @@ function ConnectPanel() {
       : mac && net.firewall_open === false ? html`<div class="net-revert"><span>⚠ The macOS firewall blocks golem. Allow <b>Python</b> in System Settings ▸ Network ▸ Firewall ▸ Options.</span></div>`
       : win && net.firewall_open === false ? html`<div class="net-revert"><span>⚠ The Windows firewall keeps golem closed to the network. Opening it needs Windows’ permission, once.</span>
           <button class="chip on" disabled=${busy} onClick=${openFirewall}>Open to my network</button></div>`
-      : html`<div class="net-revert net-ok"><span>✓ On a phone or a tablet: <b>${(net.golem && net.golem.mdns) ? net.golem.url : ((net.reachable || [])[0] || '')}</b>${(net.golem && net.golem.mdns) && (net.reachable || [])[0] ? html` <em class="muted">(or ${net.reachable[0]})</em>` : ''} — then pair it in <a href="#/system/connect/devices">Devices</a>.</span></div>`}
+      : html`<div class="net-revert net-ok"><span>✓ On a phone or a tablet: <b>${(net.golem && net.golem.mdns) ? net.golem.url : ((net.reachable || [])[0] || '')}</b>${(net.golem && net.golem.mdns) && (net.reachable || [])[0] ? html` <em class="muted">(or ${net.reachable[0]})</em>` : ''} — connect it once from <a href="#/system/connect/devices">Devices</a>.</span></div>`}
     ${net.ap && net.ap.error ? html`<div class="net-revert"><span>✗ ${net.ap.error}</span></div>` : ''}
     ${err ? html`<div class="net-revert"><span>✗ ${err}</span>
       <button class="chip" onClick=${() => setErr(null)}>Dismiss</button></div>` : ''}

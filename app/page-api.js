@@ -67,12 +67,12 @@ export function ApiPage({ rig, sub, bare }) {
   useEffect(() => { if (tab === 'mst') pingMst(); return () => clearInterval(pairPollRef.current); }, [tab]);
   const startPair = async () => {
     const d = await post('/api/golemfm/pair', { device_name: 'golem rack' }).catch(e => ({ error: String(e) }));
-    if (d.error || !d.ok) { setSaved('✗ ' + (d.error || 'pair failed')); return; }
+    if (d.error || !d.ok) { setSaved('✗ ' + (d.error || 'link failed')); return; }
     setPair(d);
     pairPollRef.current = setInterval(async () => {
       const st = await fetch('/api/golemfm/pair/status').then(r => r.json()).catch(() => null);
       if (st && st.approved) { clearInterval(pairPollRef.current); setPair(null); pingMst(); }
-      else if (st && !st.active) { clearInterval(pairPollRef.current); setPair(null); setSaved('✗ pairing expired'); }
+      else if (st && !st.active) { clearInterval(pairPollRef.current); setPair(null); setSaved('✗ the code expired'); }
     }, 2000);
   };
   useEffect(() => {
@@ -164,15 +164,15 @@ export function ApiPage({ rig, sub, bare }) {
     ${/* DEUX COLONNES (mockups/settings-nav.html, écran 6) : l'appairage à gauche, les consentements à droite — en une
           colonne, la page débordait de 150 px à 1024×600 et poussait la barre de Connect hors de l'écran */''}
     ${tab === 'mst' ? html`<section class="card-panel mst-grid" data-doc="connect.golemfm"><div class="mst-l">
-      <p class="muted">golem.fm — songs, backing tracks, tabs and the assistant. Pair once: this golem gets its own device token, revocable from golem.fm.</p>
+      <p class="muted">golem.fm — songs, backing tracks, tabs and the assistant. Link it once: this golem gets its own device token, revocable from golem.fm.</p>
       <div class="t3k-auth">
         <span class=${cls('t3k-dot', mstStatus && mstStatus.authed && 'on')}></span>
         <span class="muted">${mstStatus == null ? 'checking…'
-          : !mstStatus.configured || !mstStatus.paired ? 'Not paired yet'
+          : !mstStatus.configured || !mstStatus.paired ? 'Not linked yet'
           : !mstStatus.reachable ? '✗ golem.fm is out of reach'
-          : mstStatus.authed ? 'Paired with golem.fm' : '✗ golem.fm refused this golem (revoked?) — pair it again'}</span>
+          : mstStatus.authed ? 'Linked to golem.fm' : '✗ golem.fm refused this golem (revoked?) — link it again'}</span>
         <button class="mini" onClick=${pingMst}>↻ Test</button>
-        <button class="mini edit-only" onClick=${startPair}>${mstStatus && mstStatus.authed ? '↻ Pair again' : '🔗 Pair'}</button>
+        <button class="mini edit-only" onClick=${startPair}>${mstStatus && mstStatus.authed ? '↻ Link again' : '🔗 Link this golem'}</button>
       </div>
       ${/* LE SERVEUR SE DIT, IL NE SE CHOISIT PLUS (2026-10-31) : l'adresse de GOLEM_SERVER_URL en texte, pour qu'un
             développeur voie où il est appairé */''}
@@ -196,7 +196,7 @@ export function ApiPage({ rig, sub, bare }) {
       ${/* golem.fm/connect NE SERT QU'UN GOLEM APPAIRÉ (audit 2026-10-31) : non appairé, l'adresse se dit en texte, au futur,
             et le QR du réseau local reste le chemin d'aujourd'hui */''}
       ${mstStatus && !mstStatus.paired ? html`<div class="diag-consent">
-        <p class="muted">Once paired, band members open <b>golem.fm/connect</b> on their phone or tablet and land on this golem.
+        <p class="muted">Once linked, band members open <b>golem.fm/connect</b> on their phone or tablet and land on this golem.
           Until then, a phone joins with the QR in Settings ▸ Connect ▸ Devices.
           ${where && where.urls && where.urls.length ? html` This golem: ${where.urls.map((u, i) => html`${i ? ' · ' : ''}<code>${u.replace('http://', '')}</code>`)}` : ''}</p>
       </div>` : html`<div class="diag-consent">

@@ -557,6 +557,17 @@ def tablet_qr():
     if S["dry"]:
         return _DRY_QR, "image/svg+xml"
     import urllib.request
+    info = TAB.get("info") or {}
+    if info.get("code") and not info.get("paired"):          # le même ticket que le code affiché : scanner connecte
+        try:
+            import io
+            import qrcode
+            import qrcode.image.svg
+            buf = io.BytesIO()
+            qrcode.make(f"{info['pair_url']}#c={info['code']}", image_factory=qrcode.image.svg.SvgPathImage, box_size=12).save(buf)
+            return buf.getvalue(), "image/svg+xml"
+        except Exception:                                    # qrcode absent de CE python : l'adresse seule, puis le code
+            pass
     try:
         with urllib.request.urlopen(BRIDGE + "/api/network/open-qr", timeout=8) as r:
             return r.read(), r.headers.get("Content-Type") or "image/png"

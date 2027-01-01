@@ -358,3 +358,25 @@ def test_chaque_panneau_mene_a_sa_checklist():
     assert set(snap.HOWTO.values()) <= anchors, set(snap.HOWTO.values()) - anchors
     page = snap.card(_ent("engine", "Golem Engine"))
     assert 'href="' + snap.DOC_URL + '#golem-engine"' in page
+
+
+def test_un_document_d_usine_change_depuis_le_lot_se_voit(tmp_path):
+    """2027-01-01 : une capture remplacée dans un patch ne touche ni le catalogue ni golem-fx — le panneau restait vert."""
+    import hashlib
+    root = tmp_path / "golem"
+    (root / "bridge").mkdir(parents=True)
+    (root / "bridge" / "factory_demos.py").write_text('TAG = "factory-demos-v10"\n')
+    for kind, name in (("patches", "a.json"), ("patches", "b.json"), ("grooves", "g.mid")):
+        (root / "library" / "factory" / kind).mkdir(parents=True, exist_ok=True)
+        (root / "library" / "factory" / kind / name).write_text(name)
+    (root / "library" / "factory" / "grooves" / "meta.json").write_text("{}")        # pas un document du lot
+    docs = [{"kind": f.split("/")[0], "file": "factory/" + f, "sha256": hashlib.sha256(f.split("/")[1].encode()).hexdigest()}
+            for f in ("patches/a.json", "patches/b.json", "grooves/g.mid")]
+    docs.append({"kind": "preset-exports", "file": "factory/preset-exports/p.json", "sha256": "0"})   # fabriqué au paquet
+    index = json.dumps({"catalog_version": 55, "golem_fx_version": "0.8.6", "documents": docs})
+    ctx = inv.Ctx(root=root, home=tmp_path, sh=lambda c, cwd=None: index if "download" in c else None, http=lambda u: None)
+    row = lambda: {r["label"]: r for r in inv.read_factory(ctx)["rows"]}["Documents"]
+    assert row()["status"] == "ok" and row()["value"] == "3 in the pack"
+    (root / "library" / "factory" / "patches" / "b.json").write_text("retouché")
+    (root / "library" / "factory" / "patches" / "c.json").write_text("nouveau")
+    assert row()["status"] == "bad" and row()["note"] == "b, c" and "golem.fm" in row()["fix"]

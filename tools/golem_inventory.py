@@ -19,6 +19,7 @@ UN RETARD VOULU s'écrit dans provision/pins-held.json : {"<clé>": {"pinned", "
 l'épingle et la dernière version publiée sont celles notées, la ligne est orange avec sa raison ; dès qu'une version plus
 récente sort, elle redevient rouge — une raison ne vaut que pour la version qu'elle a regardée.
 """
+import hashlib
 import json
 import os
 import re
@@ -349,6 +350,13 @@ def read_reaper(ctx):
     return entity("reaper", "REAPER", "second audio engine · Cockos · commercial", rows)
 
 
+def _sha(p):
+    try:
+        return hashlib.sha256(p.read_bytes()).hexdigest()
+    except OSError:
+        return None
+
+
 # ── le contenu d'usine ──────────────────────────────────────────────────────────────────────────────────────────────
 def read_factory(ctx):
     tags = releases(ctx)
@@ -379,6 +387,17 @@ def read_factory(ctx):
                                           "hour, nobody playing), publish it, send the tag to golem.fm"))
     else:
         rows.append(row("Rendered with", None))
+    # LES DOCUMENTS DU LOT SONT-ILS CEUX DU DÉPÔT (2027-01-01) : une capture remplacée dans un patch ne touche ni le
+    # catalogue ni golem-fx, tout restait vert alors que golem.fm servait l'ancien patch et l'ancienne démo.
+    docs = {d.get("file"): d.get("sha256") for d in (idx or {}).get("documents") or [] if d.get("kind") != "preset-exports"}
+    if docs:
+        here = {"factory/" + p.relative_to(ctx.root / "library" / "factory").as_posix()
+                for k in {str(f).split("/")[1] for f in docs} for p in (ctx.root / "library" / "factory" / k).glob("*")
+                if p.suffix in (".json", ".mid", ".golem", ".syx") and p.name != "meta.json"}
+        old = sorted(f for f in here | set(docs) if _sha(ctx.root / "library" / f) != docs.get(f))
+        rows.append(row("Documents", f"{len(docs)} in the pack" + (f" · {len(old)} differ here" if old else ""), "bad" if old else "ok",
+                        note=", ".join(Path(f).stem for f in old[:4]) + (" …" if len(old) > 4 else ""),
+                        fix="" if not old else "render what is stale, publish a new factory release, move TAG, send the tag to golem.fm"))
     return entity("factory", "Factory content", "patches, presets, setlists, renders · shared with golem.fm", rows)
 
 

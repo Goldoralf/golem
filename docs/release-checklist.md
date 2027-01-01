@@ -72,7 +72,8 @@ which also lands in the notes), and `tools/release.sh` refuses to sign until eve
 
 The index of the pinned factory release (`golem-factory-demos.json` of `factory-demos-vN`) carries the `rack_commit`,
 `catalog_version` and `golem_fx_version` it was rendered with. The check: they equal the catalogue version of the
-repository and the pinned golem-fx; otherwise the blocks added since have no demo and a new release is rendered on the
+repository and the pinned golem-fx, **and the documents of the pack are those of `library/factory/`** (snapshot, row
+"Documents", 2027-01-01); otherwise the blocks added since have no demo and a new release is rendered on the
 rack (`tools/pack-factory-demos.py`, about an hour, nobody playing), published, and its tag sent to golem.fm, which
 serves the same release. Found on 2026-11-27: v4 was rendered with golem-fx 0.6 and catalogue 51 while golem pinned
 0.8.1 and 52.

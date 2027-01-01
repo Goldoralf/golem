@@ -69,6 +69,8 @@ SENSITIVE_GET_PREFIX = ("/api/backup/", "/api/loop", "/api/take/", "/api/backing
                         # Settings ▸ Health (docs/health.md) : le preset joué, la setlist et ses presets — `/api/health`
                         # tout court (le pouls du lanceur, avant appairage) reste public : la barre oblique compte
                         "/api/health/",
+                        # les autres golems du réseau (docs/golems-around.md) : au palier admin, lecture comprise
+                        "/api/golems",
                         # Le modèle complet contient les captures privées de plugins.
                         "/api/vst-host/capture/parametric", "/api/vst-host/capture/module", "/api/lane/capture",
                         # audit 2026-11-04 (H3) : le statut d'appairage golem.fm porte le code et l'URL d'approbation
@@ -150,6 +152,8 @@ ADMIN_PREFIX = ("/api/network/", "/api/auth/devices", "/api/backup", "/api/cards
                 # audit 2026-11-04 (H3) : l'appairage golem.fm — le code et l'URL d'approbation étaient lisibles par
                 # tout le LAN, et un membre pouvait lier le rack à son propre compte. Comme /api/integrations.
                 "/api/golemfm/pair",
+                # les autres golems du réseau (docs/golems-around.md) : les ouvrir donne les droits que CE golem a là-bas
+                "/api/golems",
                 # rattacher un groupe au rack, en détacher un (docs/shared-rack.md §2) : un geste de l'écran local
                 "/api/golemfm/attach",
                 # audit 2026-11-04 (M1) : parcourir les dossiers et les volumes du rack, comme /api/separation/browse
@@ -424,7 +428,7 @@ def claim(invite_tok, ua="", ip=""):
             if i.get("guest"):
                 _set_guest_ttl(dev, i.get("ttl", GUEST_TTL))
             _grant_conductor(dev)
-            db["devices"].append(dev)
+            db["devices"].append(_first_is_admin(dev))
             _save()
             return {"token": dev["token"], "name": dev["name"]}
     return None
@@ -502,7 +506,17 @@ def extend(did, hours=24, days=None):
 # créé en local (`golem pair`) ou publié au démarrage tant qu'aucun admin n'existe, valable 10 min,
 # usage unique : le premier appareil qui le saisit devient « Rack screen » (tablette, sans personne, admin).
 def admin_exists():
-    return any(d.get("admin") for d in _load()["devices"])
+    now = _now()
+    return any(d.get("admin") and not (d.get("expires") and d["expires"] <= now) for d in _load()["devices"])
+
+
+def _first_is_admin(dev):
+    """LE PREMIER APPAREIL CONNECTÉ EST ADMIN (décision du mainteneur, 2026-12-31), qu'il arrive par le code, un QR ou
+    golem.fm : sinon personne ne pouvait en ajouter un autre sans revenir devant le golem. Tant qu'un admin existe,
+    les suivants reçoivent l'étoile dans Devices. Jamais un invité à durée limitée : son accès s'éteint tout seul."""
+    if not dev.get("expires") and not admin_exists():
+        dev["admin"] = True
+    return dev
 
 
 def create_pair_code():
@@ -521,8 +535,8 @@ def pair_code_pending():
     return {"expires": p["created"] + PAIR_TTL} if p else None
 
 
-def claim_pair(code, ua="", ip=""):
-    """Échange le code contre un token d'appareil ADMIN « Rack screen ». None si le code est faux ou mort."""
+def claim_pair(code, ua="", ip="", name=None):
+    """Échange le code contre un token d'appareil ADMIN. `name` : un AUTRE GOLEM qui se connecte dit le sien (golems.pair). None si le code est faux ou mort."""
     db = _load()
     _purge(db)
     p = db.get("pair")
@@ -535,12 +549,17 @@ def claim_pair(code, ua="", ip=""):
         _save()
         return None
     db.pop("pair", None)
-    dev = {"id": secrets.token_urlsafe(6), "name": "Rack screen", "role": None, "kind": "Tablet", "screen": True,
-           "admin": True, "model": _model_from_ua(ua), "mac": _mac_of(ip), "ip": ip,
+    # le TYPE se lit, comme au scan : un téléphone passé par le code ouvrait l'app tablette, un PC s'appelait « Tablet »
+    # (2026-12-31). Une tablette est l'écran du golem ; un téléphone ou un ordinateur est l'appareil de quelqu'un.
+    kind = kind_from_ua(ua) or "Tablet"
+    tablet = kind == "Tablet"
+    name = re.sub(r"[^\w .-]", "", str(name or ""))[:40].strip()
+    dev = {"id": secrets.token_urlsafe(6), "name": "Rack screen" if tablet else name or kind, "role": None, "kind": kind,
+           "screen": tablet, "admin": True, "model": (not tablet and name) or _model_from_ua(ua), "mac": _mac_of(ip), "ip": ip,
            "token": secrets.token_urlsafe(32), "created": _now(), "last_seen": _now()}
     db["devices"].append(dev)
     _save()
-    return {"token": dev["token"], "name": dev["name"]}
+    return {"token": dev["token"], "name": dev["name"], "kind": kind}
 
 
 # ── LE CONDUCTOR (docs/devices-people.md, lot F — décision 2026-09-15) ────────────────────────
@@ -735,7 +754,8 @@ def _device_by_token(tok):
 # Ce qu'un appareil distant NON APPAIRÉ peut lire (audit 2026-11-04, M4) : de quoi charger l'app et apprendre qu'il doit
 # s'appairer (app/lib.js redirige alors vers unpaired.html), le pouls du lanceur, le catalogue des blocs (aucune donnée
 # du groupe), et le retour de connexion TONE3000, où atterrit un téléphone qui peut ne pas être appairé.
-PUBLIC_GET = ("/api/auth/whoami", "/api/health", "/api/app-build", "/api/effects", "/api/t3k/auth/callback")
+# …et qui est ce golem (/api/hello : un nom et un identifiant, docs/golems-around.md) : ses voisins le listent avant de se connecter.
+PUBLIC_GET = ("/api/auth/whoami", "/api/health", "/api/hello", "/api/app-build", "/api/effects", "/api/t3k/auth/callback")
 
 OPEN_EXCHANGES = ("/api/auth/claim", "/api/auth/pair", "/api/auth/connect", "/api/auth/handoff/claim")
 HANDOFF_TTL = 60
@@ -767,7 +787,7 @@ def connect_device(person=None, kind="Phone", screen=False, client=None, ua="", 
     if d is None:
         d = next((x for x in db["devices"] if client and x.get("client") == client), None)
     if d is None:
-        d = {"id": secrets.token_urlsafe(6), "token": secrets.token_urlsafe(32), "created": _now()}
+        d = _first_is_admin({"id": secrets.token_urlsafe(6), "token": secrets.token_urlsafe(32), "created": _now()})
         db["devices"].append(d)
     d.update(kind=kind, via="golem.fm", ip=ip, last_seen=_now(),
              model=_model_from_ua(ua) or d.get("model") or "", mac=_mac_of(ip) or d.get("mac") or "")

@@ -25,6 +25,12 @@ def db(tmp_path, monkeypatch):
     return clock
 
 
+def _an_admin_exists():
+    """Le premier appareil connecté est admin (2026-12-31) : ces tests parlent des SUIVANTS."""
+    auth._load()["devices"].append({"id": "adm", "name": "Rack screen", "kind": "Tablet", "screen": True, "admin": True,
+                                    "token": "adm-token", "created": 1, "last_seen": 1})
+
+
 class Req:
     def __init__(self, tok=""):
         self.headers = {"x-golem-token": tok} if tok else {}
@@ -184,6 +190,7 @@ def test_un_invite_sans_fin_reste(db):
 
 
 def test_un_telephone_ne_lance_le_groupe_que_s_il_est_conductor(db):
+    _an_admin_exists()
     inv = auth.create_invite(None, "Phone", person="alex")
     tok = auth.claim(auth.invite_token(inv["id"]))["token"]
     for path in ("/api/recall", "/api/arrangement", "/api/perf/start", "/api/backing"):
@@ -208,6 +215,7 @@ def test_un_telephone_ne_lance_le_groupe_que_s_il_est_conductor(db):
 def test_le_pedalier_et_le_moteur_ne_se_reecrivent_que_par_un_admin(db):
     """2026-10-03 : /api/fcb/flash était protégé, mais ce n'était plus qu'un ALIAS de /api/pedalboard/load —
     tout appareil appairé pouvait reflasher le pédalier, couper ses prises ou changer de moteur REAPER."""
+    _an_admin_exists()
     t = auth.create_invite("Guitar", "Tablet")
     tok = auth.claim(auth.invite_token(t["id"]))["token"]
     for path in ("/api/pedalboard/load", "/api/fcb/flash", "/api/pedalboard/hold", "/api/pedalboard/flashed",
@@ -231,3 +239,39 @@ def test_un_telephone_choisit_son_affichage_sans_changer_ses_droits(db):
     assert auth.set_display(dev["id"], "desktop") is False
     plain = auth.claim(auth.invite_token(auth.create_invite(None, "Phone", person="alex")["id"]), ua=ua)["token"]
     assert auth.device_of(Req(plain))["display"] == "phone"                      # par défaut : le Companion
+
+
+PC = "Mozilla/5.0 (X11; Linux x86_64) Chrome/129.0 Safari/537.36"
+IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Mobile/15E148 Safari/604.1"
+
+
+def _by_qr(guest="Max", days=0, ua=IPHONE):
+    inv = auth.create_invite(None, "Phone", guest=guest, days=days)
+    return auth.device_of(Req(auth.claim(auth.invite_token(inv["id"]), ua=ua)["token"]))
+
+
+def test_le_premier_appareil_connecte_est_admin_pas_les_suivants(db):
+    first, second = _by_qr("Max"), _by_qr("Lea")
+    assert first["admin"] is True and not second["admin"]
+    assert auth.set_admin(second["id"], True)                     # l'étoile, dans Devices
+    assert sum(1 for d in auth.list_devices()["devices"] if d["admin"]) == 2
+
+
+def test_un_invite_a_duree_limitee_n_est_jamais_admin_d_office(db):
+    assert not _by_qr("Max", days=7)["admin"]
+    assert _by_qr("Lea", days=0)["admin"] is True                 # le premier appareil qui RESTE
+
+
+def test_un_admin_expire_ne_compte_plus(db):
+    dev = _by_qr("Max", days=1)
+    auth.set_admin(dev["id"], True)
+    assert auth.admin_exists()
+    db["t"] += 2 * 24 * 3600
+    assert not auth.admin_exists()
+
+
+def test_le_code_connecte_un_telephone_ou_un_pc_sous_son_vrai_type(db):
+    for ua, kind in ((IPHONE, "Phone"), (PC, "Computer")):
+        got = auth.claim_pair(auth.create_pair_code()["code"], ua=ua)
+        dev = auth.device_of(Req(got["token"]))
+        assert (got["kind"], dev["kind"], dev["name"], dev["screen"], dev["admin"]) == (kind, kind, kind, False, True)

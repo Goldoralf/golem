@@ -15,10 +15,15 @@ const freeLicense = l => l ? 'free · ' + l.replace(/-or-later$/i, '').toUpperCa
 const mb = n => n >= 1024 ? (n / 1024).toFixed(1) + ' GB' : Math.round(n) + ' MB';
 
 const SCREENS = [
-  ['before', 'Before you start'], ['play', 'Instrument'], ['checks', 'Checks'], ['accounts', 'Accounts'], ['engine', 'Audio engine'], ['reaper', 'Reaper'], ['where', 'Folder'], ['size', 'Size'],
+  ['before', 'Before you start'], ['use', 'This computer'], ['play', 'Instrument'], ['checks', 'Checks'], ['accounts', 'Accounts'], ['engine', 'Audio engine'], ['reaper', 'Reaper'], ['where', 'Folder'], ['size', 'Size'],
   ['install', 'Install'], ['connect', 'Connect'], ['done', 'Done'],
 ];
-// UNE installation, DEUX usages (docs/installer.md §4, FIXÉ 2026-10-16) : on ne choisit plus rien ici.
+// CET ORDINATEUR (docs/installer.md §4, 2026-12-31) : le premier rack dédié a été installé sans qu'aucun écran ne dise
+// que c'en était un. Linux seul (U.dedicated) : ailleurs golem ne part qu'à l'ouverture de session.
+const USE = [
+  [false, 'My computer', 'golem opens in a window when you start it. The computer stays yours for everything else.'],
+  [true, 'A dedicated golem', 'A rack, or a computer that only runs golem. golem starts by itself when it is switched on, with no screen and no sign-in: a tablet or a phone on your Wi-Fi is the screen. You restart it and shut it down from there.'],
+];
 // L'INSTRUMENT (2026-10-27, bridge/first_run.py) : l'entrée 1 de la carte (guitare, basse, voix), la banque d'usine au
 // pied, et pour la guitare cette banque ouverte sur sa première entrée. Claviers et batterie arrivent en USB-MIDI : l'entrée 1
 // reste guitare. Tout se change ensuite dans l'app.
@@ -30,7 +35,7 @@ const PLAY = [
   ['voice', 'Voice', 'Input 1 is your microphone. The Factory Voice sounds are on the foot.'],
 ];
 // golem s'ouvre dans une fenêtre (golem) ou sans fenêtre (golem Server, une tablette est l'écran) — les deux sont
-// posés. Démarrer avec l'ordinateur et verrouiller la machine sont des réglages de l'app (System ▸ Dashboard).
+// posés. Démarrer avec l'ordinateur se change dans l'app (System ▸ Dashboard) ; verrouiller la machine ne se fait que là.
 
 const FM_PITCH = 'Backing tracks, tabs, song sharing, your captures, and a vault that backs up your presets — from your golem.fm account.';
 const T3K_PITCH = 'Amp, pedal and cab captures. The factory sounds come from here too, through your own TONE3000 account.';
@@ -505,7 +510,7 @@ function App() {
   // déclaré AVANT canNext qui l'appelle (TDZ : l'écran Taille restait vide)
   const total = (sz, packs) => Object.values(sz.fixed).reduce((a, b) => a + b, 0) + (packs || []).reduce((a, p) => a + (sz.packs[p] || 0), 0);
   const canNext = {
-    before: true,
+    before: true, use: true,
     play: !!st.instrument,
     checks: checks && !blocking,
     accounts: true,                                        // aucun compte n'est obligatoire (décision 5)
@@ -518,6 +523,7 @@ function App() {
   }[cur];
   const go = async n => {
     if (n > i) {
+      if (cur === 'use') { await api('/api/config', { dedicated: !!st.dedicated }); await refresh(); }
       if (cur === 'play') { await api('/api/config', { instrument: st.instrument }); await refresh(); }
       if (cur === 'engine') { await api('/api/config', { engine: st.engine }); await refresh(); }
       if (cur === 'where') {
@@ -533,7 +539,7 @@ function App() {
     // l'écran REAPER n'existe que si REAPER est coché : sinon on le saute, dans les deux sens
     // … et l'écran des comptes seulement là où l'installation sait garder ce qu'on y fait (U.early_accounts)
     const skip = k => SCREENS[k] && ((SCREENS[k][0] === 'reaper' && st.engine !== 'reaper')
-      || (SCREENS[k][0] === 'accounts' && !U.early_accounts));
+      || (SCREENS[k][0] === 'accounts' && !U.early_accounts) || (SCREENS[k][0] === 'use' && !U.dedicated));
     if (skip(n)) n += n > i ? 1 : -1;
     setI(Math.max(0, Math.min(SCREENS.length - 1, n)));
   };
@@ -578,11 +584,15 @@ function App() {
     const r = await api('/api/tablet', {}).catch(e => ({ phase: 'error', error: String(e) }));
     setTab(r);
     clearInterval(tabPoll.current);
-    if (r.phase === 'starting') tabPoll.current = setInterval(async () => {
+    // un golem dédié : on suit aussi l'appairage, l'écran Done dit quand la tablette est là
+    const wait = d => d.phase === 'starting' || (st.dedicated && d.phase === 'ready' && !(d.info && d.info.paired));
+    if (wait(r)) tabPoll.current = setInterval(async () => {
       const d = await api('/api/tablet').catch(() => null); if (!d) return;
-      setTab(d); if (d.phase !== 'starting') clearInterval(tabPoll.current);
+      setTab(d); if (!wait(d)) clearInterval(tabPoll.current);
     }, 1500);
   };
+  // golem dédié : l'adresse et le code s'affichent d'eux-mêmes sur l'écran Done — après le redémarrage, plus d'écran ici
+  useEffect(() => { if (cur === 'done' && st && st.dedicated && !tab) tabletStart(); }, [cur, !!st]);
   const [starting2, setStarting2] = useState(false);   // « Open golem » : golem démarre, l'installateur attend
   const finish = async () => {
     setFinishErr(''); setStarting2(true);
@@ -633,9 +643,17 @@ function App() {
   };
   const keyChip = id => (conn && conn[id] && conn[id].set) ? html`<span class="chip okchip">✓ set ${conn[id].hint}</span>` : html`<span class="chip">not set</span>`;
 
+  const dedPaired = !!(tab && tab.info && tab.info.paired);
   const missing = ((st.install && st.install.phases) || []).flatMap(p => p.warns || []);
   const Screen = {
     before: () => html`<${Before} est=${st.install && st.install.total_est} uac=${uac} U=${U} />`,
+    use: () => html`
+      <h1>What is this computer? <small>you can change it later in System ▸ Dashboard</small></h1>
+      ${USE.map(([ded, name, what]) => html`<button class=${cls('pick', !!st.dedicated === ded && 'on')}
+          onClick=${() => setSt({ ...st, dedicated: ded })}>
+        <div class="row"><span class="radio"></span><b>${name}</b></div>
+        <span class="muted">${what}</span>
+      </button>`)}`,
     play: () => html`
       <h1>What do you play? <small>golem sets itself up for it — you can change everything later in golem</small></h1>
       ${PLAY.map(([id, name, what]) => html`<button class=${cls('pick', st.instrument === id && 'on')}
@@ -734,7 +752,8 @@ function App() {
       <div class="card"><b>Two ways to use it — both are installed</b>
         <div class="uses"><div><b>golem</b><span>opens in a window on this computer.</span></div>
           <div><b>golem Server</b><span>no window: a tablet or a phone on your Wi-Fi is the screen. Switch anytime, the sound does not stop.</span></div></div>
-        <p class="muted small">A computer that is only golem? Once it runs, <b>System ▸ Dashboard</b> can start it with this computer.</p></div>`,
+        <p class="muted small">${st.dedicated ? html`This computer is a <b>dedicated golem</b>: golem Server starts by itself when you switch it on.`
+          : html`A computer that is only golem? ${U.dedicated ? html`Go back to <b>This computer</b>, or once` : 'Once'} it runs, <b>System ▸ Dashboard</b> can start it with this computer.`}</p></div>`,
     size: () => html`
       <h1>What it takes on disk</h1>
       ${!size ? html`<p class="muted">measuring…</p>` : html`<div class="card"><div class="size">
@@ -760,7 +779,7 @@ function App() {
       ${/* l'autorisation du système (UAC sous Windows, la fenêtre d'administrateur de macOS) : ses phrases
             viennent du module de plateforme (U.permission), l'écran n'en invente aucune */''}
       ${!uac && !st.sudo_ok ? html`<h1>Install <small>${st.dir}</small></h1><div class="card"><p>Installing packages and the real-time audio setup needs administrator rights. Your password is used for this install only — it is <b>never written anywhere</b> and forgotten when this window closes.</p>
-        <p class="muted">Afterwards golem never asks again, and never runs as root: the install writes three narrow rules that let it run <b>three root-owned scripts and nothing else</b> without a password — the CPU governor (the ⚡ boost on the dashboard), Wi-Fi switching (the rescue access point on stage), and turning this computer off or restarting it (only offered if golem starts with it). Each is limited to a handful of verbs; you can read them in <code>/etc/sudoers.d/golem-perf</code>, <code>golem-net</code> and <code>golem-power</code>.</p>
+        <p class="muted">Afterwards golem never asks again, and never runs as root: the install writes three narrow rules that let it run <b>three root-owned scripts and nothing else</b> without a password — the CPU governor (the ⚡ boost on the dashboard), Wi-Fi switching (the rescue access point on stage), and turning this computer off or restarting it (${st.dedicated ? 'from your tablet or phone' : 'only offered if golem starts with it'}). Each is limited to a handful of verbs; you can read them in <code>/etc/sudoers.d/golem-perf</code>, <code>golem-net</code> and <code>golem-power</code>.</p>
         <div class="field"><label>Your password</label><input type="password" value=${pw} onInput=${e => setPw(e.target.value)} onKeyDown=${e => e.key === 'Enter' && checkPw()} autofocus />
           <button class="btn primary" disabled=${!pw || busy} onClick=${checkPw}>${busy ? '⏳' : 'Check'}</button></div>
         ${pwErr ? html`<p class="bad">✗ ${pwErr}</p>` : ''}</div>`
@@ -799,7 +818,21 @@ function App() {
       </div>`
       : html`<h1>Connect <small>golem.fm and TONE3000 — both optional</small></h1><${ConnectLive} open=${open} />`,
     done: () => html`
-      <h1>golem is installed 🎸</h1>
+      ${st.dedicated ? html`<h1>Your dedicated golem is installed 🎸</h1>
+      <div class="card"><b>1. Connect your tablet or phone now</b>
+        <p class="muted">It is this golem's screen. Do it before the restart: afterwards, golem shows nothing on this computer.</p></div>
+      ${tab ? html`<${TabletCard} tab=${tab} />` : ''}
+      ${tab && tab.phase === 'error' ? html`<div class="row"><button class="btn" onClick=${tabletStart}>↻ Try again</button></div>` : ''}
+      <div class="card"><b>2. ${P.restart ? 'Restart this computer' : 'It is ready'}</b>
+        <p class="muted">${P.restart ? 'golem needs real-time audio rights that only apply after a restart. It then comes back by itself, about a minute later: you can unplug the screen, the keyboard and the mouse.'
+          : 'From now on golem starts by itself when you switch this computer on: you can unplug the screen, the keyboard and the mouse.'}</p></div>
+      <div class="row done-acts">
+        ${P.restart ? html`<button class=${cls('btn', dedPaired && 'primary')} disabled=${restarting} onClick=${restartNow}>${restarting ? '⏳ Restarting…' : 'Restart now'}</button>` : ''}
+        <span class=${cls('small', dedPaired ? 'ok' : 'muted')}>${dedPaired ? '✓ A main device is connected.' : 'No device is connected yet.'}</span>
+        <span class="grow"></span>
+        <button class="btn ghost" disabled=${restarting} onClick=${() => api('/api/quit', {})}>Close the installer</button></div>
+      ${finishErr ? html`<p class="bad">✗ ${finishErr}</p>` : ''}`
+      : html`<h1>golem is installed 🎸</h1>
       ${/* DEUX SORTIES (docs/installer.md §4) : la fenêtre sur cet ordinateur, ou golem Server et une tablette */''}
       ${P.restart ? html`<div class="card warncard"><b class="warn">Restart your computer to finish</b>
         <p class="muted">golem needs real-time audio rights that only apply after a restart. Without it, the sound can crackle.</p></div>` : ''}
@@ -815,7 +848,7 @@ function App() {
         ${!U.finish || tab ? html`<button class="btn ghost" onClick=${() => api('/api/quit', {})}>Close the installer</button>` : ''}</div>
       ${finishErr ? html`<p class="bad">✗ ${finishErr}</p>` : ''}
       ${starting2 ? html`<p class="muted">golem is starting — the first start takes up to a minute. This window closes by itself when golem opens.</p>` : ''}
-      ${tab ? html`<${TabletCard} tab=${tab} />` : ''}
+      ${tab ? html`<${TabletCard} tab=${tab} />` : ''}`}
       ${/* ce que l'installation a laissé en ⚠ : redit ici (2026-10-23 — l'écran Done ne le rappelait pas) */''}
       ${missing.length ? html`<div class="card warncard"><b class="warn">${missing.length === 1 ? '1 thing' : missing.length + ' things'} will not play yet</b>
         <ul class="next muted">${missing.map(w => { const [h, ...r] = w.text.split(' — ');
@@ -823,7 +856,7 @@ function App() {
       <div class="done"><div class="card"><div class="kv">
           <span>Folder</span><b>${st.dir}</b>
           <span>Launchers</span><b>${U.launcher_done || ''}</b>
-          <span>Starts</span><b>when you open golem or golem Server — System ▸ Dashboard can start it with this computer</b>
+          <span>Starts</span><b>${st.dedicated ? 'by itself, when this computer is switched on' : 'when you open golem or golem Server — System ▸ Dashboard can start it with this computer'}</b>
           <span>App</span><b>http://localhost:8770/app/</b></div>
           ${U.first_run ? html`<p class="muted">${U.first_run}</p>` : ''}</div>
         <div class="card"><b>Three things to do next</b><ol class="next muted">
@@ -843,7 +876,7 @@ function App() {
   return html`<div class="shell">
     <div class="top"><span class="lg">/golem_</span><span class="sub">installer</span>${st.dry ? html`<span class="dry">DRY RUN — nothing is installed</span>` : ''}</div>
     <div class="main">
-      <div class="rail">${SCREENS.map(([id, label], k) => html`<div class=${cls('st', k === i && 'cur', k < i && 'ok')}><i>${k < i ? '✓' : k + 1}</i><b>${label}</b></div>`)}
+      <div class="rail">${SCREENS.map((s, k) => [...s, k]).filter(([id]) => id !== 'use' || U.dedicated).map(([id, label, k], n) => html`<div class=${cls('st', k === i && 'cur', k < i && 'ok')}><i>${k < i ? '✓' : n + 1}</i><b>${label}</b></div>`)}
         <div class="foot">golem is free software (GPL-3). Reaper is not — it is yours to license.</div></div>
       <div class="body">
         <div class="content">${Screen}</div>

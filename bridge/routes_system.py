@@ -2447,7 +2447,7 @@ async def auth_pair(request: Request):
     except Exception:
         body = {}
     got = auth_mod.claim_pair(body.get("code"), ua=request.headers.get("user-agent", ""),
-                              ip=request.client.host if request.client else "")
+                              ip=request.client.host if request.client else "", name=body.get("name"))
     if not got:
         return JSONResponse({"error": "wrong or expired code — run `golem pair` on the rack for a new one"}, status_code=410)
     return got

@@ -29,7 +29,7 @@ from . import drums as drums_mod
 from . import standards as standards_mod
 from . import arrangement as arrangement_mod
 from . import machine as machine_mod
-from . import routes_content, routes_dev, routes_system, routes_t3k, routes_backing, routes_network, routes_modes, routes_inputmap, routes_patches, routes_blocks, routes_kit_import, routes_standards, routes_diag, routes_connect, routes_desktop_audio, routes_separation, routes_health, routes_cpu, routes_latency
+from . import routes_content, routes_dev, routes_system, routes_t3k, routes_backing, routes_network, routes_modes, routes_inputmap, routes_patches, routes_blocks, routes_kit_import, routes_standards, routes_diag, routes_connect, routes_desktop_audio, routes_separation, routes_health, routes_cpu, routes_latency, routes_golems
 from . import mcp
 from . import recall as recall_mod   # le moteur de recall (extrait d'ici — audit 2026-08-12 P2)
 from .state import state
@@ -103,6 +103,7 @@ async def _auth_guard(request, call_next):
 app.include_router(routes_content.router)
 app.include_router(routes_dev.router)
 app.include_router(routes_system.router)
+app.include_router(routes_golems.router)
 app.include_router(routes_latency.router)
 app.include_router(routes_desktop_audio.router)
 app.include_router(routes_t3k.router)
@@ -3125,9 +3126,15 @@ def stop_if_window_closed():
     les processus de la fenêtre ont VRAIMENT disparu (_window_alive)."""
     if getattr(state, "stopping", False) or not machine_mod.close_stops_golem():
         return False
+    # LA FENÊTRE PARTIE VOIR UN AUTRE GOLEM (Settings ▸ Connect ▸ Golems) : son WebSocket est coupé, son processus vit.
+    # golem continue ; et si elle se ferme LÀ-BAS, sa croix arrête golem comme d'habitude — sans cette attente, le son
+    # de ce PC restait allumé sans rien à l'écran.
     if _window_alive():
         get("ui").info("fenêtre golem toujours là (WebSocket coupé) : golem continue")
-        return False
+        while _window_alive():
+            time.sleep(5)
+            if getattr(state, "stopping", False) or not machine_mod.close_stops_golem():
+                return False                             # revenue, ou golem déjà arrêté
     get("ui").info("fenêtre golem fermée par sa croix : arrêt de golem (REAPER, puis le bridge)")
     asyncio.run(routes_dev.ui_quit({"stop": True}))
     return True

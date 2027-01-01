@@ -89,7 +89,13 @@ to find the looped input and set its gain, then the measurement, then the table.
 about a minute — refused during a take — and **always restarts it**: Done, Cancel, an error, leaving the screen, or five
 minutes without a gesture. While it runs, the monitor neither restarts the engine nor reopens the card (Health says
 "measuring the latency"). The measurement itself is `bridge/roundtrip.py`, shared with `tools/check-roundtrip.py`; it
-opens the card at the channel count it imposes (2 on a Volt, 18 on an XR18).
+opens the card at the channel count it imposes (2 on a Volt, 18 on an XR18). It opens S32_LE, or S24_3LE for a
+card that takes nothing else (the XR18).
+
+**XR18 on the dedicated rack (2027-01-01, MAIN L to input 3, output 17, realtime priority, engine stopped)**: the card alone
+costs about 6 ms, whatever the buffer. 32x3 7.6 ms, 48x3 9.0, 96x2 10.0, 64x3 10.5, 128x2 11.4, 96x3 12.5, 128x3 14.0, 256x2
+17.2, 256x3 22.2. 32x2 and 64x2 broke up (xrun). Six seconds per setting, without golem's own load: a clean row is not proof
+that a preset plays without a crackle there.
 
 **What the screen shows now** (`monitors.latency_from_hw`): the playback buffer actually opened (`hw_params`) + the
 card's measured share, from `config/cards/<card>.json` `roundtrip` (local, written by the tool). "9.2 ms" = this exact

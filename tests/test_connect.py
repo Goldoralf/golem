@@ -118,6 +118,12 @@ class FakeFm:
         return 200, self.tickets.pop(t)
 
 
+def _an_admin_exists():
+    """Le premier appareil connecté est admin (2026-12-31) : ces tests parlent des SUIVANTS."""
+    auth._load()["devices"].append({"id": "adm", "name": "Rack screen", "kind": "Tablet", "screen": True, "admin": True,
+                                    "token": "adm-token", "created": 1, "last_seen": 1})
+
+
 class Req:
     def __init__(self, tok=""):
         self.headers = {"x-golem-token": tok} if tok else {}
@@ -130,6 +136,7 @@ def _ticket(fm, name, person=("alex", "Alex"), kind="Phone", client="c-phone", s
 
 
 def test_un_ticket_cree_l_appareil_de_la_personne_et_ne_sert_qu_une_fois(db, monkeypatch):
+    _an_admin_exists()
     fm = FakeFm(monkeypatch)
     _ticket(fm, "t1")
     st, got = connect.redeem("t1", ua="Mozilla/5.0 (Linux; Android 14; Pixel 8)", ip="192.168.0.30")
@@ -137,7 +144,7 @@ def test_un_ticket_cree_l_appareil_de_la_personne_et_ne_sert_qu_une_fois(db, mon
     assert got["local_url"] == "http://golem-rack.local:8770"
     dev = auth.device_of(Req(got["token"]))
     assert (dev["person"], dev["kind"], dev["admin"], dev["conductor"]) == ("alex", "Phone", None, None)
-    assert next(d for d in auth.list_devices()["devices"])["via"] == "golem.fm"
+    assert next(d for d in auth.list_devices()["devices"] if d["id"] != "adm")["via"] == "golem.fm"
     st, again = connect.redeem("t1")
     assert st == 410 and "expired or was already used" in again["error"]
     assert "sync" not in fm.calls                                         # le mainteneur était déjà dans le groupe
@@ -212,6 +219,7 @@ class HttpReq:
 
 
 def test_les_portes_des_routes_connect(db, monkeypatch):
+    _an_admin_exists()
     fm = FakeFm(monkeypatch)
     _ticket(fm, "t")
     tok = connect.redeem("t")[1]["token"]
@@ -265,6 +273,7 @@ def test_un_telephone_appaire_par_qr_se_connecte_sans_doublon(db, monkeypatch):
 
 
 def test_les_gestes_d_owner_suivent_la_connexion_golem_fm(db, monkeypatch):
+    _an_admin_exists()
     fm = FakeFm(monkeypatch)
     _rights_ticket(fm, "own", "owner")
     _rights_ticket(fm, "mem", "member", client="c-member")
@@ -291,6 +300,7 @@ def test_les_gestes_d_owner_suivent_la_connexion_golem_fm(db, monkeypatch):
 def test_appairer_un_rack_neuf_a_golem_fm_depuis_un_telephone_conductor(db, monkeypatch):
     """Rack pas encore appairé : un conductor lance l'appairage (personne ne détourne un lien qui n'existe pas).
     Rack déjà appairé : re-lier reste un geste d'owner."""
+    _an_admin_exists()
     FakeFm(monkeypatch, paired=False)
     inv = auth.create_invite(None, "Phone", person="alex")
     tok = auth.claim(auth.invite_token(inv["id"]))["token"]

@@ -41,7 +41,7 @@ person, person_name, expires, screen, via, guest_days}`.
 | left the band | a device whose person is no longer in the synced roster is flagged `left_band`; revoked by a tap, never silently (the roster can be incomplete) | `list_devices` |
 | stale token | `whoami.token` = `none` \| `ok` \| `unknown` (a presented token the rack no longer knows) → the app opens `app/unpaired.html` ("This device is no longer paired…", "I have a pairing code") instead of a frozen desktop view | `token_state` |
 | conductor | a phone may load, start and stop songs, backing and takes, change the foot list and toggle the pedalboard's stomps only with `conductor` (or admin): `CONDUCTOR_PATHS` = `/api/recall` (a scene too), `/api/arrangement`, `/api/perf/start`, `/api/perf/stop`, `/api/backing`, `/api/stomp`, plus `/api/backing/*` (not `meta`) and `/api/setlists/<id>/activate` (`_conductor_path`). Tablets and computers keep their rights. A phone whose person is `owner`/`admin` of the space is conductor by default **at creation** (`_grant_conductor`); a manual choice is never overwritten | `set_conductor`, `POST /api/auth/conductor` |
-| admin | explicit gesture on the rack | `set_admin`, `POST /api/auth/promote` |
+| admin | **the first device connected** when no admin exists — by code, QR or golem.fm, never a guest with an end date (decided 2026-12-31) — then the star in Devices, for any device without an end date | `set_admin`, `POST /api/auth/promote` |
 
 Routes (`bridge/routes_system.py`): `GET/POST /api/auth/devices`, `GET /api/auth/qr`,
 `POST /api/auth/claim`, `GET /api/auth/whoami` (open; a device sees only its own record),
@@ -51,7 +51,21 @@ Routes (`bridge/routes_system.py`): `GET/POST /api/auth/devices`, `GET /api/auth
 10 minutes (`PAIR_TTL`), single use, dies after 10 failed tries. Created locally (`golem pair`, or
 `POST /api/auth/pair-code` from local or an admin); the bridge also publishes one at start while no
 admin device exists (log and headless notification). Entered on `app/pair.html`; the device becomes
-"Rack screen": Tablet, no person, admin.
+an admin. Its kind is read from its browser (since 2026-12-31; it was always "Tablet"): a tablet is a "Rack screen"
+(no person), a phone opens the Companion, a computer the full app.
+
+### 2 bis. Phone, tablet or computer (CODED 2026-12-31)
+
+Settings ▸ Connect ▸ Devices ▸ **＋ Connect a device** gives the steps for each kind, and **★ Who can do what** says
+what an admin can do that another device cannot.
+
+A **computer that has golem installed** opens another golem of the network in the golem desktop window: `golem remote
+[ADDRESS]` (Linux: also the icon's right-click menu; Windows and macOS: the "Connect to another golem" shortcut, or `python -m
+provision.desktop remote [ADDRESS]`). Without an address, it shows the golems of the network
+([golems-around.md](golems-around.md)). Nothing starts on that computer. The window has its own browser profile, so stopping the
+computer's own golem does not close it, and it loads `device.html?shell=remote`: no window memory written on the other
+golem, no "Continue on a tablet". The device pairs like any other. A computer **without** golem uses its browser; the
+first time, the app suggests installing golem (`app/get-golem.js`, once per browser and address).
 
 ## 3. "My lines"
 

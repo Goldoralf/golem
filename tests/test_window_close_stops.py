@@ -100,8 +100,21 @@ def test_la_fenetre_partie_arrete_golem_par_le_chemin_du_bouton_stop(app, monkey
 def test_un_websocket_coupe_sans_que_la_fenetre_parte_n_arrete_rien(app, monkeypatch):
     A, D, calls = app
     monkeypatch.setattr(D, "app_window_pids", lambda: [4242])
+    monkeypatch.setattr(A.time, "sleep", lambda s: None)
+    wanted = iter([True, True, False])                           # la page se reconnecte au deuxième regard
+    monkeypatch.setattr(A.machine_mod, "close_stops_golem", lambda now=None: next(wanted))
     assert A.stop_if_window_closed() is False
     assert calls == [] and A.state.stopping is False
+
+
+def test_la_fenetre_fermee_sur_un_autre_golem_arrete_celui_d_ici(app, monkeypatch):
+    """Partie voir un autre golem (Settings ▸ Connect ▸ Golems), la fenêtre vit sans WebSocket : golem continue, puis
+    s'arrête quand elle se ferme là-bas."""
+    A, D, calls = app
+    monkeypatch.setattr(A.time, "sleep", lambda s: None)
+    pids = iter([[1], [1], [1], []])
+    monkeypatch.setattr(D, "app_window_pids", lambda: next(pids))
+    assert A.stop_if_window_closed() is True and calls == [True]
 
 
 def test_deja_en_train_de_s_arreter(app, monkeypatch):

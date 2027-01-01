@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""L'installateur n'a plus de case « boîte dédiée » ; son écran Done offre « Open golem » et « Continue on a tablet »
-(docs/installer.md §4, FIXÉ 2026-10-16). En --dry tout est simulé : aucune requête vers :8770, rien n'est lancé."""
+"""« What is this computer? » (Linux, 2026-12-31) et l'écran Done : « Open golem » et « Continue on a tablet »
+(docs/installer.md §4). En --dry tout est simulé : aucune requête vers :8770, rien n'est lancé."""
 import importlib.util
 import os
 import subprocess
@@ -38,16 +38,71 @@ def no_http(monkeypatch):
     monkeypatch.setattr(subprocess, "Popen", no_proc)
 
 
-def test_plus_de_case_boite_dediee():
-    js = _src("installer", "ui", "installer.js")
-    assert "Dedicated machine" not in js and "autostart" not in js and 'type="checkbox" checked=${!!st.autostart}' not in js
-    assert "['where', 'Folder']" in js
-    m = _server()
-    assert "autostart" not in m.S
-    for name in ("platform_linux.py", "platform_windows.py", "platform_macos.py"):
+def _linux():
+    sys.path.insert(0, os.path.join(ROOT, "installer"))
+    try:
+        spec = importlib.util.spec_from_file_location("pl_use", os.path.join(ROOT, "installer", "platform_linux.py"))
+        P = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(P)
+    finally:
+        sys.path.remove(os.path.join(ROOT, "installer"))
+    return P
+
+
+def test_la_question_n_existe_que_sous_linux_et_ne_verrouille_rien():
+    assert _linux().ui()["dedicated"] is True
+    for name in ("platform_windows.py", "platform_macos.py"):
         src = _src("installer", name)
-        assert "install-autostart" not in src and "harden.sh" not in src and '"autostart", "on"' not in src, name
-    assert "-autostart" not in _src("installer", "dry_step.py")
+        assert '"dedicated"' not in src and "install-autostart" not in src, name
+    for name in ("platform_linux.py", "platform_windows.py", "platform_macos.py"):
+        assert "harden.sh" not in _src("installer", name), name
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="Linux")
+def test_golem_dedie_pose_le_demarrage_et_my_computer_le_retire(tmp_path, monkeypatch):
+    P = _linux()
+    unit = tmp_path / "golem-server.service"
+    monkeypatch.setattr(P, "_autostart_unit", lambda: str(unit))
+    ran, logs, rc = [], [], [0]
+
+    class Ctx:
+        S = {"dry": False, "dedicated": False}
+        run = staticmethod(lambda cmd, step, cwd=None: ran.append(cmd) or rc[0])
+        log = staticmethod(lambda line, step=None: logs.append(line))
+    t = "/home/x/golem"
+    script = t + "/provision/autostart/install-autostart.sh"
+    P.step_use(Ctx, t)
+    assert ran == [] and P.is_dedicated() is False               # un PC : on ne touche à rien
+    Ctx.S["dedicated"] = True
+    P.step_use(Ctx, t)
+    assert ran == [[script]]
+    unit.write_text(f"ExecStart={t}/provision/golem server\n")
+    Ctx.S["dedicated"] = False
+    assert P.is_dedicated() and not P.is_dedicated("/home/x/autre")
+    P.step_use(Ctx, "/home/x/autre")                             # l'unité d'un AUTRE golem : laissée
+    assert len(ran) == 1
+    P.step_use(Ctx, t)
+    assert ran[-1] == [script, "--off"] and logs == []
+    rc[0], Ctx.S["dedicated"] = 3, True
+    P.step_use(Ctx, t)                                           # refusé : dit, l'installation continue
+    assert logs[0].startswith("@@warn |") and "System ▸ Dashboard" in logs[0]
+    Ctx.S["dry"], n = True, len(ran)
+    P.step_use(Ctx, t)
+    assert len(ran) == n
+
+
+def test_l_unite_posee_est_reconnue():
+    """is_dedicated lit l'unité que install-autostart.sh écrit : son ExecStart passe par <golem>/provision/."""
+    assert "@ROOT@/provision/" in _src("provision", "autostart", "units", "golem-server.service")
+
+
+def test_l_appairage_est_suivi_apres_l_adresse(monkeypatch):
+    m = _server()
+    seen = [False]
+    monkeypatch.setattr(m, "_tablet_info", lambda: {"url": "u", "code": "1", "paired": seen[0]})
+    assert m.tablet_start()["info"]["paired"] is False
+    seen[0] = True
+    assert m.tablet_state()["info"]["paired"] is True
 
 
 def test_les_deux_lanceurs_sont_toujours_poses():
@@ -59,12 +114,6 @@ def test_les_deux_lanceurs_sont_toujours_poses():
     for name in ("platform_windows.py", "platform_macos.py"):
         prof = _src("installer", name).split("def step_profile(ctx, target):", 1)[1].split("\ndef ", 1)[0]
         assert '"shortcuts"' in prof, name
-
-
-def test_config_ignore_autostart():
-    m = _server()
-    m.S["dry"] = True
-    assert "autostart" not in m.S
 
 
 def test_done_continue_on_a_tablet_en_dry(no_http):

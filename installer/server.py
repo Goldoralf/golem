@@ -87,7 +87,9 @@ def _default_packs():
 S = {
     "token": secrets.token_urlsafe(18),
     "src": None, "dry": False,
-    # une installation, deux usages (docs/installer.md §4) : plus de « boîte dédiée » ici — un réglage de l'app
+    # « What is this computer? » (Linux, docs/installer.md §4) : un golem dédié démarre tout seul. Réinstallé par-dessus
+    # un golem qui le fait déjà : c'est le choix proposé.
+    "dedicated": bool(getattr(P, "is_dedicated", bool)()),
     "dir": P.default_dir(), "packs": _default_packs(),
     "sudo_ok": False, "sudo_pw": None,
     "steps": [{"id": i, "label": l, "state": "pending", "rc": None} for i, l in STEPS],
@@ -508,6 +510,12 @@ def tablet_state():
         except Exception:
             if time.time() - (TAB["t0"] or time.time()) > TAB_WAIT_S:
                 TAB.update(phase="error", error="golem did not answer in time — open golem Server from its icon")
+    elif TAB["phase"] == "ready" and not (TAB["info"] or {}).get("paired"):
+        # l'écran Done d'un golem dédié attend CET appairage avant de proposer le redémarrage : relu, le code gardé
+        try:
+            TAB["info"] = _tablet_info()
+        except Exception:
+            pass                                     # golem occupé : l'état d'avant, relu au prochain passage
     out = {k: TAB[k] for k in ("phase", "error", "info")}
     out["dry"] = S["dry"]
     return out
@@ -761,7 +769,7 @@ def send_report(kind="install"):
         if S["report"]["state"] == "sending":
             return
         S["report"] = {"state": "sending", "code": None, "path": None, "error": None}
-        st = {k: S.get(k) for k in ("src", "dir", "steps", "running", "log_file", "packs", "engine", "instrument", "dry")}
+        st = {k: S.get(k) for k in ("src", "dir", "steps", "running", "log_file", "packs", "engine", "instrument", "dedicated", "dry")}
         st["log"] = list(S["log"])
         st["install"] = install_view()
         st["quiet"] = round(time.time() - CUR["last"]) if CUR["last"] else None
@@ -1027,11 +1035,13 @@ class H(BaseHTTPRequestHandler):
                     S["engine"] = b["engine"]
                 if b.get("instrument") in INSTRUMENTS:
                     S["instrument"] = b["instrument"]
+                if isinstance(b.get("dedicated"), bool) and hasattr(P, "step_use"):
+                    S["dedicated"] = b["dedicated"]
                 if isinstance(b.get("packs"), list):
                     S["packs"] = sorted({*(p for p in b["packs"] if p in sz["packs"] and p not in sz["packs_unavailable"]),
                                          *sz["required_packs"]})
             return self._send(200, {"ok": True, "dir": S["dir"], "packs": S["packs"],
-                                    "engine": S["engine"], "instrument": S["instrument"]})
+                                    "engine": S["engine"], "instrument": S["instrument"], "dedicated": S["dedicated"]})
         if u.path == "/api/report":
             # « Send this report to golem » (docs/diagnostics.md §7.1) : seulement après un échec, dans un fil (≤ 30 s)
             if not S["error"]:

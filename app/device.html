@@ -167,7 +167,9 @@ const screen = document.getElementById('screen');
 const frame = document.getElementById('app');
 // Le titre EST la marque ici : même grammaire que le wordmark (« /golem »), un mot par
 // coquille. Il apparaît dans la barre de fenêtre, seul, sans icône.
-document.title = isPhone ? '/phone' : '/desktop';
+// `golem remote` : la fenêtre d'un AUTRE golem du réseau — elle porte son nom
+const isRemote = params.get('shell') === 'remote';
+document.title = isPhone ? '/phone' : isRemote ? '/' + location.hostname.replace(/\.local$/, '') : '/desktop';
 dev.classList.toggle('phone', isPhone);
 dev.style.padding = D.bezel + 'px';
 screen.style.width = D.w + 'px';
@@ -290,7 +292,7 @@ frame.addEventListener('load', () => {
 // la coquille retrouve elle aussi sa taille (docs/ui-architecture.md). Son ZOOM, lui, était
 // déjà retenu : le réglage manuel ci-dessous vit dans localStorage, donc dans le profil de
 // navigateur dédié du lanceur, donc d'un lancement à l'autre.
-import('./shell-geom.js').then(m => m.trackShellGeometry()).catch(() => {});
+if (!isRemote) import('./shell-geom.js').then(m => m.trackShellGeometry()).catch(() => {});
 
 const KEY = 'golem.device.zoom.' + (isPhone ? 'phone' : 'panel');
 let manual = parseFloat(localStorage.getItem(KEY)) || 0;   // 0 = auto
@@ -394,7 +396,8 @@ async function halt() {
 window.golemTabletSheet = () => import('./tablet-sheet.js').then(m => m.openTabletSheet({ onClose: quit }));
 const tabletBtn = document.getElementById('tablet');     // absent de la coquille téléphone
 if (tabletBtn) tabletBtn.onclick = () => window.golemTabletSheet();
-if (isPhone) delete window.golemTabletSheet;
+// à distance, il n'y a pas de fenêtre à fermer SUR le golem : ce geste n'est pas proposé
+if (isPhone || isRemote) delete window.golemTabletSheet;
 
 function hint(html) {
   let el = document.getElementById('hint');

@@ -138,6 +138,7 @@ to contribute), [`../CLAUDE.md`](../CLAUDE.md) (the briefing for AI coding agent
 |---|---|---|
 | [ui-architecture.md](ui-architecture.md) | CODED | The five hubs, the top bar, the desktop window |
 | [modes.md](modes.md) | PARTLY CODED | Machine modes: services and inputs vetoed, UI shaped |
+| [golems-around.md](golems-around.md) | CODED | The other golems on the network: see, connect, open, restart |
 | [devices-people.md](devices-people.md) | CODED | Paired devices carry a person; the Companion on phones |
 | [identity.md](identity.md) | PARTLY CODED | Devices and people: the roster, attribution per input |
 | [shared-rack.md](shared-rack.md) | CODED | Several bands on one golem: a band attaches to the rack, what follows the band, what goes up where, security review |

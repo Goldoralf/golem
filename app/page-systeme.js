@@ -19,6 +19,7 @@ import { SeparationPage } from './page-separation.js';
 import { StoragePage } from './page-storage.js';
 import { FactoryPanel } from './page-factory.js';
 import { healthDot } from './health-model.mjs';
+import { GolemsPanel } from './golems-around.js';
 
 // une barre de sous-onglets ; un clic ÉCRIT l'URL (la source de vérité, comme les onglets du hub)
 function SubBar({ base, tabs, cur, badges, right }) {
@@ -74,7 +75,7 @@ function ContentPage({ sub }) {
 
 // CONNECT : comment ce golem parle au monde — le réseau, les appareils, les comptes liés (« API » était du vocabulaire
 // de développeur)
-const CONNECT = [['wifi', 'Wi-Fi'], ['devices', 'Devices'], ['golemfm', 'golem.fm'], ['tone3000', 'TONE3000']];
+const CONNECT = [['wifi', 'Wi-Fi'], ['devices', 'Devices'], ['golems', 'Golems'], ['golemfm', 'golem.fm'], ['tone3000', 'TONE3000']];
 function ConnectPage({ rig, sub }) {
   const cur = pick(CONNECT, sub);
   const sb = serviceBadges(withDemo((rig || {}).state));
@@ -82,6 +83,7 @@ function ConnectPage({ rig, sub }) {
     <${SubBar} base="connect" tabs=${CONNECT} cur=${cur} badges=${{ golemfm: sb.fm, tone3000: sb.t3k }} />
     ${cur === 'wifi' ? html`<${NetworkPage} sub="connect" bare=${true} />`
       : cur === 'devices' ? html`<${DevicesPanel} />`
+      : cur === 'golems' ? html`<${GolemsPanel} />`
       : html`<${ApiPage} rig=${rig} sub=${cur === 'golemfm' ? 'mst' : 't3k'} bare=${true} />`}
   </div>`;
 }

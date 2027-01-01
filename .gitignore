@@ -219,6 +219,7 @@ setlists/*.json
 reaper/Effects/dx7-cart.txt
 reaper/Effects/dx7-cart.txt.tmp
 config/auth-devices.json
+config/golems.json
 .venv-transcribe/
 
 # ── LA BIBLIOTHÈQUE N'EST PAS DANS LE DÉPÔT (2026-08-02) ────────────────────

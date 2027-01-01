@@ -54,7 +54,7 @@ RACK_PAGES = [
     "#/system/gear/sound", "#/system/gear/controllers", "#/system/gear/pedals", "#/system/gear/board", "#/system/gear/drums",
     "#/system/engines/audio", "#/system/engines/separation",
     "#/system/content/storage", "#/system/content/factory",
-    "#/system/connect/wifi", "#/system/connect/devices", "#/system/connect/golemfm", "#/system/connect/tone3000",
+    "#/system/connect/wifi", "#/system/connect/devices", "#/system/connect/golems", "#/system/connect/golemfm", "#/system/connect/tone3000",
     "#/system/about/golem", "#/system/about/engine", "#/system/about/libs",
     # la vérification de première installation (docs/health.md §2), en démo : pendant le geste 2, puis le bilan
     "/app/?boot=firstcheck#/live", "/app/?boot=firstcheck&at=input#/live", "/app/?boot=firstcheck&at=done#/live",

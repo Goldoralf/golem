@@ -2,21 +2,40 @@
 Type=Application
 Name=golem
 GenericName=Guitar rig
-Comment=Open golem in a window — or start it as a server and play from a tablet
+# ⚠ Changer SEULEMENT les actions ne suffit pas : GNOME garde l'ancien menu tant que nom, description, icône et Exec sont
+# les mêmes (constaté le 2026-12-31). Toute retouche des actions change donc aussi cette description.
+Comment=Open golem on this computer, play from a tablet or phone, or connect to another golem
+Comment[fr]=Ouvrir golem ici, jouer depuis une tablette ou un téléphone, ou se connecter à un autre golem
 # Exec est réécrit à l'installation (chemin absolu du dépôt) — cf. provision/install-desktop.sh
-# Libellés = UI, donc en anglais (CLAUDE.md règle 4). Deux usages, docs/installer.md §4.
+# Libellés en anglais, traduits en français (voir Actions). Deux usages, docs/installer.md §4.
 Exec=golem desktop
 Icon=golem
 Terminal=false
 Categories=AudioVideo;Audio;
 StartupNotify=true
 StartupWMClass=localhost__8770
-Actions=server;stop;
+# Deux cas (mainteneur, 2026-12-31) : golem tourne ICI (à l'écran, ou depuis une tablette ou un téléphone), ou AILLEURS.
+# TRADUIT, contrairement à l'app : le bureau ajoute ses propres lignes dans la langue du système, et un menu moitié
+# français moitié anglais ne se lit pas. `new-window` est le nom que GNOME attend : sans lui il ajoute « New Window ».
+# « Launch using Discrete Graphics Card » vient aussi de GNOME (deux cartes graphiques) : une app ne peut pas l'ôter.
+Actions=new-window;server;stop;remote;
+
+[Desktop Action new-window]
+Name=Open golem on this computer
+Name[fr]=Ouvrir golem sur cet ordinateur
+Exec=golem desktop
 
 [Desktop Action server]
-Name=golem server — no window, use a tablet
+Name=Play from a tablet or a phone
+Name[fr]=Jouer depuis une tablette ou un téléphone
 Exec=golem server
 
 [Desktop Action stop]
-Name=Stop golem
+Name=Stop golem on this computer
+Name[fr]=Arrêter golem sur cet ordinateur
 Exec=golem stop
+
+[Desktop Action remote]
+Name=Connect to another golem (a rack)
+Name[fr]=Se connecter à un autre golem (un rack)
+Exec=golem remote

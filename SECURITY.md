@@ -27,7 +27,7 @@ acknowledge the report, agree on a disclosure date with you, and credit you unle
 |---|---|---|
 | **The local screen** | The TCP peer is `127.0.0.1`, `::1` or `localhost` (`auth._is_local`). This covers the rack's own window (`golem desktop`), local tools (`tools/check-*`) and provisioning scripts. | **Admin.** Whoever touches the rack's screen controls the rig. |
 | **A paired device** | It presents a **device token** (see §2). | Depends on its tier (§3). |
-| **Anyone else on the LAN** | No token, or an unknown, revoked or expired one. | Nothing of the API except `PUBLIC_GET` (`/api/auth/whoami`, `/api/health`, `/api/app-build`, `/api/effects`, `/api/t3k/auth/callback`) and the pairing exchanges. The static app (`/app/`) and `/library/` stay readable. Everything else is refused with **403**. |
+| **Anyone else on the LAN** | No token, or an unknown, revoked or expired one. | Nothing of the API except `PUBLIC_GET` (`/api/auth/whoami`, `/api/health`, `/api/hello`: the name and public id of this golem, `/api/app-build`, `/api/effects`, `/api/t3k/auth/callback`) and the pairing exchanges. The static app (`/app/`) and `/library/` stay readable. Everything else is refused with **403**. |
 
 golem.fm, the optional cloud service, is **not** a client of the bridge: every rack ↔ cloud flow is
 outgoing (the rack pulls jobs and pushes status). The bridge exposes no route for the cloud. See
@@ -64,7 +64,7 @@ logged once and `GET` of the golem.fm status reports it in `error`.
   | Route | Secret | Result |
   |---|---|---|
   | `POST /api/auth/claim` | A one-time **invitation** token, encoded in the QR code that **Network ▸ Devices** shows (`GET /api/auth/qr`, URL `http://<rack>:8770/app/?auth=<invite>`). An invitation expires after 15 min (`INVITE_TTL`). | A **fresh** device token; the invitation is consumed, so a photographed QR code is useless after the scan (`auth.claim`). |
-  | `POST /api/auth/pair` | A six-digit **pairing code**, valid 10 min, single use, dropped after 10 wrong attempts (`PAIR_TTL`, `PAIR_TRIES`). Created by `golem pair` or `POST /api/auth/pair-code`, and published in the log at startup when the rack runs as `golem server` and no admin device exists. | An admin device named "Rack screen" (`auth.claim_pair`). This is how a rack without a screen gets its first tablet. |
+  | `POST /api/auth/pair` | A six-digit **pairing code**, valid 10 min, single use, dropped after 10 wrong attempts (`PAIR_TTL`, `PAIR_TRIES`). Created by `golem pair` or `POST /api/auth/pair-code`, and published in the log at startup when the rack runs as `golem server` and no admin device exists. | An admin device (`auth.claim_pair`): "Rack screen" for a tablet, else a phone or a computer. This is how a rack without a screen gets its first tablet. |
   | `POST /api/auth/connect` | A ticket issued by golem.fm (see [`docs/connect.md`](docs/connect.md)). | The person's device, created or found again by its `client` id (`auth.connect_device`). |
   | `POST /api/auth/handoff/claim` | A one-time code (60 s, in memory) created by an already-paired device with `POST /api/auth/handoff`. | The **same** device token, set under another origin (for example `http://<rack>.local:8770`) — `auth.claim_handoff`. |
 
@@ -79,7 +79,7 @@ logged once and `GET` of the golem.fm status reports it in `error`.
 
 | Tier | What makes it | Extra rights |
 |---|---|---|
-| **admin** | The local screen, or a device with `admin: true` (set by `POST /api/auth/promote`, or created by the pairing code or a golem.fm "screen" connect). A fresh rack has **no** admin device: system gestures are then only possible in front of the rack. | Everything, including the admin paths below. |
+| **admin** | The local screen, or a device with `admin: true` (set by `POST /api/auth/promote`, or created by the pairing code or a golem.fm "screen" connect). **The first device connected is admin** when no valid admin device exists, however it arrives, except a guest with an end date (`auth._first_is_admin`, 2026-12-31). Until then, system gestures are only possible in front of the rack. | Everything, including the admin paths below. |
 | **conductor** | A device of kind `Phone` with `conductor: true`. Set by `POST /api/auth/conductor`, or granted once at creation when the person is `owner` or `admin` of the band (`auth._grant_conductor`; never overwritten afterwards). | A phone may load, start or stop a song or a take only if it is conductor or admin. |
 | **member** | Any other paired device attached to a person of the band, or to a role only. | All non-admin writes and sensitive reads. A **phone** member cannot use the conductor paths. Tablets and computers are not restricted by the conductor rule. |
 | **guest** | A device with an `expires` date, or whose `person` starts with `guest:` (`auth.is_guest`). | Same as member, except that **any `DELETE` is refused** unless the device is also admin (a one-night guest does not delete the band's takes). |

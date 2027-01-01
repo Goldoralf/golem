@@ -4053,7 +4053,7 @@ html.tiles-still .lpad .lcy-it{animation:none}
 .dv-col{background:var(--panel2); border:1px solid var(--line); border-radius:10px; padding:10px 12px;
   display:flex; flex-direction:column; gap:7px; min-height:0; overflow-y:auto}
 .dv-col h4{margin:0; font-size:14px; display:flex; align-items:center; gap:8px}
-.dv-col h4.sp{margin-top:8px}
+.dv-col h4.sp{margin-top:8px; flex:none}
 .dv-col h4 small{color:var(--muted); font-weight:500; font-size:12px}
 .dv-col .sp{flex:1}
 .dv-row{display:flex; gap:6px; align-items:center; flex-wrap:wrap}
@@ -4065,7 +4065,7 @@ html.tiles-still .lpad .lcy-it{animation:none}
 
 /* feuilles : ajouter un appareil, inviter, la synchro */
 .dv-sheet-wrap{position:absolute; inset:0; background:rgba(6,8,11,.62); display:flex; align-items:flex-start;
-  justify-content:center; padding:18px; z-index:20; border-radius:12px}
+  justify-content:center; padding:18px; z-index:26; border-radius:12px}
 .dv-sheet{width:min(680px,100%); max-height:100%; overflow-y:auto; background:var(--panel); border:1px solid var(--line);
   border-radius:14px; padding:14px 16px; display:flex; flex-direction:column; gap:12px; box-shadow:0 24px 60px rgba(0,0,0,.6)}
 .dv-sheet.wide{width:min(760px,100%)}
@@ -4081,6 +4081,14 @@ html.tiles-still .lpad .lcy-it{animation:none}
 .dv-alt{display:block; font-size:12px; color:var(--muted); background:var(--panel2); border-radius:8px; padding:9px 11px; line-height:1.45}
 .dv-alt b{color:var(--text)}
 .dv-alt code{font-size:11px; word-break:break-all}
+.gg-wrap{position:fixed; inset:0; z-index:900; display:flex; align-items:center; justify-content:center; background:rgba(6,8,11,.72)}
+.gg-card{width:min(520px, calc(100vw - 32px)); background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:20px 22px;
+  display:flex; flex-direction:column; gap:12px; font-size:15px; line-height:1.45}
+.gg-card h2{margin:0; font-size:20px} .gg-card p{margin:0} .gg-card ol{margin:0; padding-left:20px; display:flex; flex-direction:column; gap:6px}
+.gg-url{font-family:ui-monospace,monospace}
+.gg-acts{display:flex; justify-content:flex-end; gap:8px; align-items:center} .gg-acts .chip{text-transform:none; text-decoration:none}
+.dv-code{font:800 24px ui-monospace,monospace; letter-spacing:.14em; color:#ffb020}
+.dv-can{margin:0; padding-left:18px; display:flex; flex-direction:column; gap:5px; font-size:13px; line-height:1.35}
 .dv-form{display:flex; flex-direction:column; gap:9px}
 .dv-lbl{font:700 10px ui-monospace,monospace; letter-spacing:.09em; text-transform:uppercase; color:var(--muted);
   display:flex; flex-direction:column; gap:6px}
@@ -9306,3 +9314,43 @@ button.mode-live{background:transparent; cursor:pointer}
   .dv-sheet-wrap{position:fixed; border-radius:0; overflow-y:auto; z-index:40}
   .dv-sheet{max-height:none}
 }
+
+/* — les autres golems du réseau (app/golems-around.js) — */
+.ga{display:grid; grid-template-columns:330px minmax(0,1fr); gap:12px; flex:1; min-height:0; width:100%}
+.ga-l{display:flex; flex-direction:column; gap:8px; min-height:0}
+.ga-list{display:flex; flex-direction:column; gap:8px; min-height:0; overflow-y:auto}
+.ga-i{display:flex; align-items:center; gap:12px; text-align:left; border:1px solid var(--line); border-radius:12px; background:var(--panel2);
+  color:var(--text); padding:10px 13px; cursor:pointer; font:inherit; min-height:62px; flex:none}
+.ga-i.on{border-color:var(--accent); background:color-mix(in srgb,var(--accent) 10%,var(--panel2))} .ga-i.off{opacity:.6}
+.ga-i span{min-width:0} .ga-i b, .ga-i small{display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.ga-i b{font-size:15px} .ga-i small{color:var(--muted); font-size:12px}
+.ga-i em{margin-left:auto; font:700 10px ui-monospace,monospace; color:var(--muted); white-space:nowrap}
+.ga-dot{width:10px; height:10px; border-radius:50%; background:#2ecc71; flex:none; box-sizing:border-box}
+.ga-dot.no{background:transparent; border:2px solid #ffb020} .ga-dot.dead{background:#4a5262}
+.ga-foot{margin-top:auto; display:flex; gap:8px; align-items:center} .ga-foot small{color:var(--muted); font-size:12px; margin-right:auto}
+.ga-d{border:1px solid var(--line); border-radius:14px; background:var(--panel); padding:16px 20px; display:flex; flex-direction:column; gap:13px;
+  min-height:0; min-width:0; overflow-y:auto}
+.ga-d h2{margin:0; font-size:22px} .ga-d .s{color:var(--muted); font-size:13px; margin-top:3px} .ga-d .s b{color:#2ecc71; font-weight:600}
+.ga-open{min-height:54px; border:0; border-radius:12px; background:#ff5a3c; color:#fff; font:700 17px system-ui,sans-serif; cursor:pointer; flex:none}
+.ga-open:disabled, .ga-a button:disabled, .ga-code button:disabled{opacity:.45; cursor:default}
+.ga-h{color:var(--muted); font-size:13px; margin:-5px 0 0} .ga-p{margin:0; font-size:15px; line-height:1.5} .ga-err{margin:0; color:#ff8a80; font-weight:600; font-size:14px}
+.ga-k{display:grid; grid-template-columns:110px minmax(0,1fr); gap:8px 12px; font-size:14px; border-top:1px solid var(--line); padding-top:13px}
+.ga-k span{color:var(--muted)}
+.ga-a{margin-top:auto; display:flex; gap:8px; align-items:center; border-top:1px solid var(--line); padding-top:13px; flex-wrap:wrap}
+.ga-a button, .ga-foot button, .ga-code button{min-height:42px; border-radius:10px; border:1px solid var(--line); background:var(--panel2);
+  color:var(--text); font:600 14px system-ui,sans-serif; padding:0 15px; cursor:pointer}
+.ga-a .q{margin-left:auto; background:none; border:0; color:var(--muted); text-decoration:underline; font-weight:500}
+.ga-code{display:flex; gap:10px} .ga-code input{width:210px; font:700 26px ui-monospace,monospace; letter-spacing:.25em; text-align:center;
+  padding:8px; border-radius:12px; border:2px solid var(--line); background:var(--bg); color:#fff; box-sizing:border-box}
+.ga-code input.ad{width:340px; font-size:18px; letter-spacing:0; text-align:left; padding:10px 14px}
+.ga-code button{background:#ff5a3c; border-color:#ff5a3c; color:#fff; padding:0 22px}
+.ga-d ol{margin:0; padding-left:20px; display:flex; flex-direction:column; gap:8px; font-size:15px}
+.ga-denied{margin:auto; text-align:center; padding:20px}
+.tb-home{display:flex; align-items:center; gap:5px; height:36px; max-width:124px; margin-right:8px; padding:0 10px; border-radius:10px; border:1px solid var(--accent);
+  background:color-mix(in srgb,var(--accent) 14%,transparent); color:var(--text); font:600 13px system-ui,sans-serif; cursor:pointer; flex:none}
+.bh-fix{position:fixed; left:14px; top:12px; z-index:2001}
+.tb-home span{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+/* à la PLACE du logo : à côté, il coupait les onglets de Settings. Mode verrouillé : le logo reste, c'est la sortie (appui long) */
+.tb-home:not(.keep) + .tb-brand{display:none}
+.tb-home.keep span{display:none}
+@media (max-width:600px){ .ga{grid-template-columns:1fr; overflow-y:auto} .ga-d{overflow:visible} }

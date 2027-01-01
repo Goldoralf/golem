@@ -124,6 +124,12 @@
           const d = await post('/api/auth/handoff/claim', { code: frag.get('h') });
           store(d.token);
           const o = frag.get('o') || '';
+          // ouvert depuis un AUTRE golem (app/golems-around.js) : où revenir, retenu pour cet onglet seulement
+          try {
+            const b = frag.get('b') || '', n = (frag.get('n') || '').slice(0, 40);
+            if (n && /^https?:\/\/[\w.\-:[\]]+\/app\/[\w.\-]*(\?[\w=&.\-]*)?$/.test(b)) sessionStorage.setItem('golem.home', JSON.stringify({ url: b, name: n }));
+            else sessionStorage.removeItem('golem.home');
+          } catch (_) { /* navigation privée : pas de bouton retour */ }
           if (/^\/app\/([\w.\-]+)?(\?[\w=&.\-]*)?$/.test(o)) d.open = o;   // un chemin de l'app, rien d'autre
           return done(d);
         }

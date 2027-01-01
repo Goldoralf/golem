@@ -17,6 +17,8 @@ import { SongsPage } from './page-songs.js';
 import { DesignerPage } from './page-designer.js';
 import { SystemePage } from './page-systeme.js';
 import { PowerOverlay } from './power.js';
+import { GetGolem } from './get-golem.js';
+import { BackHome } from './golems-around.js';
 import { watchErrors } from './ui-errors.mjs';             // les erreurs de l'app vers les rapports (docs/diagnostics.md §7.2)
 import { startAnimStepper, setDisplay } from './anim-stepper.mjs';     // docs/pitfalls/ui.md « An endless animation steals the audio thread »
 
@@ -377,7 +379,9 @@ function App() {
   };
   const bootDemo = (location.search.match(/[?&]boot=demo(?:&at=(\d+))?/) || null);   // DEV : l'écran sans redémarrer
   // le rack s'éteint ou redémarre (app/power.js) : rien d'autre à montrer, jusqu'au premier état du golem revenu
-  if (rig.state.ui && rig.state.ui.power) return html`<${PowerOverlay} st=${rig.state} wsUp=${rig.wsUp} />`;
+  // le retour reste possible : ouvert depuis un autre golem, on ne reste jamais coincé sur un écran sans barre
+  const wayBack = html`<div class="bh-fix"><${BackHome} /></div>`;
+  if (rig.state.ui && rig.state.ui.power) return html`<${PowerOverlay} st=${rig.state} wsUp=${rig.wsUp} />${wayBack}`;
   if (bootDemo) return html`<${LoadingPage} rig=${{ state: demoState(bootDemo[1]) }} linkLost=${false} onSkip=${() => {}} />`;
   // LA VÉRIFICATION DE PREMIÈRE INSTALLATION (docs/health.md §2) : une fois, à la fin du premier démarrage, à la place
   // de /live — jamais en mode verrouillé (on est sur scène), jamais après « Skip for now » (gardé par le bridge).
@@ -397,7 +401,7 @@ function App() {
   }
   if (base === 'live' && rig.state && (showBoot(rig.state, bootSkip) || !livePreloaded)) {
     return html`<${LoadingPage} rig=${rig} linkLost=${linkLost}
-      onSkip=${() => { const t0 = rig.state.boot.t0; try { sessionStorage.setItem('golemBootSkip', String(t0)); } catch (e) { /* privé */ } setBootSkip(t0); }} />`;
+      onSkip=${() => { const t0 = rig.state.boot.t0; try { sessionStorage.setItem('golemBootSkip', String(t0)); } catch (e) { /* privé */ } setBootSkip(t0); }} />${wayBack}`;
   }
   return html`
     <div class="shell" data-sect=${active}>
@@ -411,6 +415,7 @@ function App() {
       ${appStale && !linkLost ? html`<button class="app-stale" onClick=${() => location.reload()}
         title="the app files changed on the rack — this screen still runs the previous version">⟳ New version installed — tap to reload</button>` : ''}
       <header class="topbar">
+        <${BackHome} locked=${!!(mode.ui && mode.ui.locked)} />
         <div class="tb-brand" data-doc="topbar.brand" onClick=${() => go('live')} title=${mode.ui && mode.ui.locked ? 'Hold 2 s to exit ' + mode.name + ' mode' : 'golem'}
           onPointerDown=${exitDown} onContextMenu=${e => e.preventDefault()}>
           ${/* SUR /live, LE « _ » BAT LA MESURE (2026-10-15) : un clignotement par temps, au tempo en cours —
@@ -437,6 +442,7 @@ function App() {
         </div>
       </header>
       <main class="page"><${Page} rig=${rig} sub=${sub} /></main>
+      <${GetGolem} />
     </div>`;
 }
 

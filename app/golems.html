@@ -1,0 +1,14 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- « Connect to another golem », depuis l'icône du bureau : la liste de Settings ▸ Connect ▸ Golems, servie par
+     provision/golems_window.py — le golem de ce PC peut être éteint. -->
+<html lang="en"><head><meta charset="utf-8"><title>golem</title>
+<link rel="icon" href="icons/favicon-180.png"><link rel="stylesheet" href="style.css">
+<style>html,body{height:100%} body{margin:0; overflow:hidden} #w{height:100%; display:flex; flex-direction:column; box-sizing:border-box; padding:20px 24px}
+  .gw-h{display:flex; align-items:baseline; gap:16px; margin:0 0 8px} .gw-h .m{font:700 18px ui-monospace,monospace} .gw-h .m i{font-style:normal; color:#ff5a3c} .gw-h h1{margin:0; font-size:20px}</style>
+</head><body><div id="w"><div class="gw-h"><span class="m"><i>/</i>golem_</span><h1>Connect to another golem</h1></div><div id="app" style="flex:1;min-height:0;display:flex"></div></div>
+<script type="module">
+  import { html, render } from './lib.js';
+  import { GolemsPanel } from './golems-around.js';
+  render(html`<${GolemsPanel} alone=${true} />`, document.getElementById('app'));
+</script></body></html>

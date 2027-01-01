@@ -31,6 +31,7 @@ sed -e "s|^Exec=golem$|Exec=$BIN/golem|" \
     -e "s|^Exec=golem desktop$|Exec=$BIN/golem desktop|" \
     -e "s|^Exec=golem server$|Exec=$BIN/golem server|" \
     -e "s|^Exec=golem stop$|Exec=$BIN/golem stop|" \
+    -e "s|^Exec=golem remote$|Exec=$BIN/golem remote|" \
     "$HERE/provision/golem.desktop" > "$APPS/golem.desktop"
 chmod 644 "$APPS/golem.desktop"
 receipt_add "$ICONS/golem.png" file golem
@@ -41,7 +42,9 @@ cat > "$APPS/golem-uninstall.desktop" <<EOF
 [Desktop Entry]
 Type=Application
 Name=Uninstall golem
+Name[fr]=Désinstaller golem
 Comment=Back up your sounds and settings, then remove golem from this computer
+Comment[fr]=Sauvegarder tes sons et tes réglages, puis retirer golem de cet ordinateur
 Exec=$BIN/golem uninstall
 Icon=golem
 Terminal=false
@@ -51,9 +54,10 @@ chmod 644 "$APPS/golem-uninstall.desktop"
 receipt_add "$APPS/golem-uninstall.desktop" file golem
 # le profil de navigateur du lanceur (provision/golem : APPDIR) naît à la première fenêtre — noté dès maintenant
 receipt_add "${XDG_DATA_HOME:-$HOME/.local/share}/golem/browser" dir golem
+receipt_add "${XDG_DATA_HOME:-$HOME/.local/share}/golem/golem-remote" dir golem
 command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database "$APPS" 2>/dev/null || true
 command -v gtk-update-icon-cache   >/dev/null 2>&1 && gtk-update-icon-cache -f -t "$HOME/.local/share/icons/hicolor" 2>/dev/null || true
-echo "✓ lanceur installé : $APPS/golem.desktop (clic droit → « server » / « stop ») + « Uninstall golem »"
+echo "✓ lanceur installé : $APPS/golem.desktop (clic droit : ici, tablette ou téléphone, arrêt, un autre golem) + « Uninstall golem »"
 
 # ── Xvfb : ce qui permet à `golem desktop` de n'ouvrir QU'UNE fenêtre ────────────────────
 # Il est dans provision/packages.txt (donc posé par install.sh), mais ce script se lance aussi

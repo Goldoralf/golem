@@ -22,7 +22,7 @@ import time
 
 RATE = 48000
 STREAM_PLAYBACK, STREAM_CAPTURE = 0, 1
-ACCESS_RW_INTERLEAVED, FORMAT_S32_LE = 3, 10
+ACCESS_RW_INTERLEAVED, FORMAT_S32_LE, FORMAT_S24_3LE = 3, 10, 32
 CLICK_EVERY = RATE // 2
 SECONDS = 6
 DEFAULT_SIZES = "64x2,64x3,96x2,96x3,128x2,128x3,256x2,256x3"
@@ -59,7 +59,8 @@ def _chk(r, what):
 
 
 def _open(dev, stream, period, nper):
-    """(pcm, canaux) ouvert à 48 kHz, S32_LE, period × nper, au nombre de canaux minimum que la carte accepte."""
+    """(pcm, canaux, octets par échantillon) ouvert à 48 kHz, period × nper, au nombre de canaux minimum que la carte
+    accepte. S32_LE, sinon S24_3LE : « hw: » ne convertit rien, et un XR18 ne parle que 24 bits sur 3 octets."""
     A = _alsa()
     pcm, hw = C.c_void_p(), C.c_void_p()
     _chk(A.snd_pcm_open(C.byref(pcm), dev.encode(), stream, 0), "open")
@@ -70,7 +71,10 @@ def _open(dev, stream, period, nper):
         _chk(A.snd_pcm_hw_params_get_channels_min(hw, C.byref(nch)), "channels")
         nch = max(1, nch.value)
         _chk(A.snd_pcm_hw_params_set_access(pcm, hw, ACCESS_RW_INTERLEAVED), "access")
-        _chk(A.snd_pcm_hw_params_set_format(pcm, hw, FORMAT_S32_LE), "format S32_LE")
+        width = 4
+        if A.snd_pcm_hw_params_set_format(pcm, hw, FORMAT_S32_LE) < 0:
+            width = 3
+            _chk(A.snd_pcm_hw_params_set_format(pcm, hw, FORMAT_S24_3LE), "format S32_LE or S24_3LE")
         _chk(A.snd_pcm_hw_params_set_channels(pcm, hw, nch), f"{nch} channels")
         _chk(A.snd_pcm_hw_params_set_rate(pcm, hw, RATE, 0), f"rate {RATE}")
         _chk(A.snd_pcm_hw_params_set_period_size(pcm, hw, C.c_ulong(period), 0), f"period {period}")
@@ -81,7 +85,23 @@ def _open(dev, stream, period, nper):
         raise
     finally:
         A.snd_pcm_hw_params_free(hw)
-    return pcm, nch
+    return pcm, nch, width
+
+
+def _pack24(b):
+    """int32 -> 24 bits sur 3 octets (petit-boutiste) : l'octet de poids faible tombe."""
+    out = bytearray(len(b) // 4 * 3)
+    for k in range(3):
+        out[k::3] = b[k + 1::4]
+    return out
+
+
+def _unpack24(b):
+    """24 bits sur 3 octets -> int32."""
+    out = bytearray(len(b) // 3 * 4)
+    for k in range(3):
+        out[k + 1::4] = b[k::3]
+    return out
 
 
 def _burst():
@@ -104,26 +124,28 @@ def _duplex(dev, period, nper, play_fn, seconds):
     """Joue `play_fn(nch_out, n)` (bytearray int32 entrelacé, n trames) et enregistre en même temps, liés, au rythme
     d'un moteur. Rend (enregistrement bytearray int32 entrelacé, canaux d'entrée, None) ou (None, 0, « xrun … »)."""
     A = _alsa()
-    play, pch = _open(dev, STREAM_PLAYBACK, period, nper)
+    play, pch, pw = _open(dev, STREAM_PLAYBACK, period, nper)
     try:
-        cap, cch = _open(dev, STREAM_CAPTURE, period, nper)
+        cap, cch, cw = _open(dev, STREAM_CAPTURE, period, nper)
     except Exception:
         A.snd_pcm_close(play)
         raise
     try:
         n = (RATE * seconds // period) * period
         out = play_fn(pch, n)
-        rec = bytearray(4 * n * cch)
+        if pw == 3:
+            out = _pack24(out)
+        rec = bytearray(cw * n * cch)
         _chk(A.snd_pcm_link(cap, play), "link")
-        silence = bytearray(4 * period * pch)
+        silence = bytearray(pw * period * pch)
         for _ in range(nper):                                 # le tampon de lecture plein : le départ des deux flux
             _chk(A.snd_pcm_writei(play, _ptr(silence, 0), period), "prefill")
         for i in range(0, n, period):
-            if A.snd_pcm_readi(cap, _ptr(rec, 4 * i * cch), period) != period:
+            if A.snd_pcm_readi(cap, _ptr(rec, cw * i * cch), period) != period:
                 return None, 0, f"xrun (capture) at frame {i}"
-            if A.snd_pcm_writei(play, _ptr(out, 4 * i * pch), period) != period:
+            if A.snd_pcm_writei(play, _ptr(out, pw * i * pch), period) != period:
                 return None, 0, f"xrun (playback) at frame {i}"
-        return rec, cch, None
+        return (_unpack24(rec) if cw == 3 else rec), cch, None
     finally:
         A.snd_pcm_close(cap)
         A.snd_pcm_close(play)

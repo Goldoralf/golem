@@ -32,17 +32,17 @@
 <body>
   <main>
     <div class="mk"><span>/</span>golem_</div>
-    <h1>Make this tablet the rack's screen</h1>
-    <p id="state">Enter the six-digit code the rack shows with <code>golem pair</code>. It is valid 10 minutes, for one device.</p>
+    <h1>Connect this device to golem</h1>
+    <p id="state">Phone, tablet or computer: type the six-digit code golem shows. It works once, for 10 minutes. This device becomes an <b>admin</b>: it can add the others and change golem's settings.</p>
     <label for="code">Pairing code</label>
     <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="······" autofocus>
-    <button id="go" disabled>Pair this screen</button>
+    <button id="go" disabled>Connect this device</button>
     <div id="msg" class="msg"></div>
   </main>
   <script>
     const code = document.getElementById('code'), go = document.getElementById('go'), msg = document.getElementById('msg');
     fetch('/api/auth/pair').then(r => r.json()).then(d => {
-      if (!d.pending) document.getElementById('state').innerHTML = 'No code is waiting on the rack. On the rack, run <code>golem pair</code>, or on an admin screen open <b>Settings ▸ Connect ▸ Devices</b>.';
+      if (!d.pending) document.getElementById('state').innerHTML = 'No code is waiting. On an admin device, open <b>Settings ▸ Connect ▸ Devices ▸ Connect a device</b>. No admin device yet? Run <code>golem pair</code> on the golem itself.';
     }).catch(() => {});
     code.addEventListener('input', () => { code.value = code.value.replace(/\D/g, '').slice(0, 6); go.disabled = code.value.length !== 6; msg.textContent = ''; });
     const pair = async () => {
@@ -53,7 +53,7 @@
         if (!r.ok || !d.token) throw new Error(d.error || 'wrong or expired code');
         localStorage.setItem('golem_token', d.token);
         document.cookie = 'golem_token=' + d.token + '; path=/; SameSite=Lax; max-age=31536000';
-        msg.className = 'msg ok'; msg.textContent = '✓ This tablet is the rack screen.';
+        msg.className = 'msg ok'; msg.textContent = '✓ Connected. This device is an admin.';
         setTimeout(() => location.replace('/app/'), 700);
       } catch (e) { msg.className = 'msg err'; msg.textContent = e.message; go.disabled = code.value.length !== 6; }
     };

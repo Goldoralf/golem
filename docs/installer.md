@@ -332,8 +332,9 @@ The bridge serves the app on the network in **both** uses, so a tablet can join 
 any time. `GOLEM_BIND=127.0.0.1` closes it.
 
 > **Switching and the dedicated machine: FIXED 2026-10-16 — CODED 2026-10-16** (tested with a stubbed API and the
-> installer in `--dry`; not yet run on a real machine or VM — see "As coded" at the end of this section). The installer
-> no longer asks: both launchers (golem, golem server) are always installed, and everything below is done from the app.
+> installer in `--dry`; not yet run on a real machine or VM — see "As coded" at the end of this section). Both
+> launchers (golem, golem server) are always installed, and everything below can be done from the app. The installer asked
+> nothing about it until 2026-12-31 (see "The dedicated machine").
 
 **Switching, from the app, both ways**
 
@@ -356,7 +357,19 @@ any time. `GOLEM_BIND=127.0.0.1` closes it.
 - **Stopping without a window**: only an **admin** device (or the computer itself) can stop golem, from
   **Settings ▸ System ▸ Dashboard**, or `golem stop` / "Stop golem". Route `POST /api/ui/quit {stop: true}` (admin path).
 
-**The dedicated machine is a setting, not an install choice**
+**The dedicated machine: asked by the installer on Linux, and a setting of the app everywhere**
+
+> **CODED 2026-12-31 — replaces the decision of 2026-10-16** ("the installer no longer asks"). The first dedicated rack was
+> installed without any screen saying it was one: golem did not start by itself, and nothing told so.
+
+The Linux installer's second screen asks **"What is this computer?"**: **My computer** (default: golem opens in a window)
+or **A dedicated golem**. The second one runs `provision/autostart/install-autostart.sh` in the profile step — the same
+script as the switch below; a refusal is a warning, not a failed install — and changes the Done screen: the address, the QR
+code and the pairing code come up by themselves, **before** the restart, because nothing shows on that computer afterwards.
+"Lock down this machine" stays in the app: it touches the whole machine. Installing again over a golem that already starts
+by itself proposes "A dedicated golem"; choosing "My computer" there turns the automatic start off. Windows and macOS do
+not ask: golem only starts there once somebody has signed in.
+
 
 **Settings ▸ System ▸ Dashboard ▸ "Start golem with this computer"** (an on/off switch, admin): golem server starts on its own,
 without a window; a tablet or a phone is the screen. Same mechanism as before, now switched from the app (route
@@ -374,7 +387,7 @@ permanent CPU governor (`golem-perf.service`). It touches the whole machine and 
 asked at that moment and never kept (same askpass rule as the installer). Each change is recorded in the install
 receipt, so the uninstaller reverts it ([`uninstall.md`](uninstall.md)). Shown only on Linux.
 
-**The installer** loses its "dedicated machine" box (screen 4 becomes "Folder"); its Done screen offers **"Open
+**The installer**'s Done screen offers, on "My computer", **"Open
 golem"** (the window) and **"Continue on a tablet"** (golem server, then the address and pairing on that screen).
 
 **What the bridge knows.** The launcher sets `GOLEM_LAUNCH=desktop|server` at start; the bridge then follows the
@@ -424,8 +437,8 @@ window (above). It publishes a pairing code for a server with no admin device, a
   open on it. **Any paired device may do it**, not only an admin (decided 2026-12-31: someone alone at the golem must be
   able to do what they want on it). golem stops first, as with ⏻ Stop golem, then `/usr/local/sbin/golem-power`, a root
   command limited to `check|poweroff|reboot`, allowed by `provision/setup-power-sudo.sh`. Every Linux install
-  sets it up (`install.sh`), because that is when the password is available and nobody has to say then that the machine is
-  dedicated: that is decided later, by "Start golem with this computer" (a machine installed earlier runs the script
+  sets it up (`install.sh`), because that is when the password is available, and a machine can become
+  dedicated later, by "Start golem with this computer" (a machine installed earlier runs the script
   once; `golem autostart on` in a terminal calls it): a golem started at boot has no desktop session, and logind refuses it otherwise. A take being
   recorded is announced in the dialog. Every open screen says what is happening. Buttons: Settings ▸ System ▸
   Dashboard, bottom row, and the Companion ▸ System (`app/power.js`). The rack is started again with its own power button. No automatic desktop login:

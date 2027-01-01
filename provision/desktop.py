@@ -1010,6 +1010,46 @@ def open_window(port, shell="device", reset=False, fullscreen=False):
                             creationflags=NO_WINDOW)
 
 
+def remote_url(address, probe=None):
+    """L'adresse tapée -> la coquille de CET autre golem (`golem remote`, provision/golem). ValueError : pas une adresse ;
+    OSError : aucun golem n'y répond."""
+    import re
+    m = re.fullmatch(r"(?:https?://)?([A-Za-z0-9._-]+)(?::(\d+))?(?:/.*)?", str(address or "").strip())
+    if not m:
+        raise RuntimeError(f"Not an address: {address} (example: golem-rack.local)")
+    host, port = m.group(1), m.group(2) or "8770"
+
+    def answers(base):
+        try:
+            urllib.request.urlopen(base + "/api/health", timeout=5).close()
+            return True
+        except (OSError, ValueError):
+            return False
+    for h in (host,) if "." in host else (host + ".local", host):
+        if (probe or answers)(f"http://{h}:{port}"):
+            return f"http://{h}:{port}/app/device.html?shell=remote"
+    raise RuntimeError(f"No golem answers at {host}:{port}. Is it switched on, and on the same network as this computer?")
+
+
+def open_remote(address=None):
+    """La fenêtre de golem desktop sur UN AUTRE golem du réseau ; rien ne démarre ici. Profil à part : arrêter le golem
+    de ce PC ne ferme pas la fenêtre du rack (app_window_pids lit le profil)."""
+    from provision import golems_window as gw
+    srv, url = (None, remote_url(address)) if address else gw.serve()
+    browser = app_browser()
+    if browser is None:
+        webbrowser.open(url)
+    else:
+        profile = browser_profile().parent / "golem-remote"
+        profile.mkdir(parents=True, exist_ok=True)
+        _, w, h = SHELLS["device"]
+        subprocess.Popen(gw.browser_args(browser, url, profile, w, h), stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL, creationflags=NO_WINDOW)
+    if srv is not None:
+        gw.wait_idle(srv)                                # ce lanceur sert la liste le temps qu'on choisisse
+    return url
+
+
 ICON = ROOT / "app" / "icons" / "golem.ico"
 PHONE_ICON = ROOT / "app" / "icons" / "golem-phone.ico"
 
@@ -1077,6 +1117,8 @@ def install_shortcuts():
              ("Programs", "golem", run("start"), ICON, rig),
              ("Desktop", "golem server", run("server"), ICON, server),
              ("Programs", "golem server", run("server"), ICON, server),
+             # un AUTRE golem du réseau dans la fenêtre de golem desktop (open_remote) ; celui-ci n'est pas démarré
+             ("Programs", "Connect to another golem", run("remote"), ICON, "Open a golem on your network, a rack for example, in the golem window"),
              ("Programs", "Stop golem", run("stop"), ICON, "Stop golem: REAPER, the bridge and the golem windows")]
     # « Uninstall golem » (docs/uninstall.md §9.4) : le Python de BASE — celui du venv part avec lui
     uninst = uninstall_shortcut()
@@ -1119,6 +1161,7 @@ def install_shortcuts():
 # Pas de Terminal à côté de la fenêtre GoleM : la sortie va dans le journal du lanceur.
 MAC_APPS = (("golem", "start", "golem — your guitar rig"),
             ("golem server", "server", "golem server — no window: play from a tablet or a phone"),
+            ("Connect to another golem", "remote", "Open a golem on your network, a rack for example, in the golem window"),
             ("Stop golem", "stop", "Stop golem: REAPER, the bridge and the golem windows"))
 # les noms d'avant (2026-10-06) : la marque s'écrit golem, et « GoleM Phone » était du dev. Retirés avant
 # d'écrire les nouveaux — NTFS et APFS ignorent la casse : le nouveau nom n'écraserait pas l'ancien affichage.
@@ -1771,9 +1814,10 @@ def main():
     if sys.platform not in ("win32", "darwin"):
         raise SystemExit("This launcher is for Windows and macOS; on Linux use provision/golem.")
     parser = argparse.ArgumentParser(description="Set up, start or stop golem on Windows and macOS.")
-    parser.add_argument("command", choices=("setup", "start", "server", "stop", "restart", "shortcuts", "connect", "autostart"))
-    parser.add_argument("state", nargs="?", choices=("on", "off", "status"), default="status",
-                        help="autostart only: on | off | status")
+    parser.add_argument("command", choices=("setup", "start", "server", "stop", "restart", "shortcuts", "connect", "autostart",
+                                            "remote"))
+    parser.add_argument("state", nargs="?", default=None,
+                        help="autostart: on | off | status · remote: the address of another golem (golem-rack.local)")
     parser.add_argument("--shell", choices=tuple(SHELLS), default="device",
                         help="device: the tablet shell (default) · phone: the Companion · ui: a plain window")
     parser.add_argument("--reset", action="store_true", help="forget the window's remembered size and zoom")
@@ -1796,7 +1840,11 @@ def main():
         elif args.command == "server":
             start(window=False)
         elif args.command == "autostart":
-            _tell(autostart(args.state))
+            if args.state not in (None, "on", "off", "status"):
+                parser.error("autostart: on | off | status")
+            _tell(autostart(args.state or "status"))
+        elif args.command == "remote":
+            open_remote(args.state)
         elif args.command == "shortcuts":
             for path in install_shortcuts():
                 print(f"shortcut {path}")

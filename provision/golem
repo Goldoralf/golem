@@ -85,6 +85,9 @@ appdir() {
   fi
 }
 APPDIR="$(appdir)"
+# la fenêtre d'un AUTRE golem (`golem remote`) a son profil à elle : `golem stop` ferme les fenêtres de $APPDIR, et
+# arrêter le golem de ce PC ne doit pas fermer celle du rack. ⚠ pas un nom qui COMMENCE par $APPDIR (pkill -f).
+REMOTEDIR="$(dirname "$APPDIR")/golem-remote"
 
 # ── MÉMOIRE DE FENÊTRE (docs/ui-architecture.md) ────────────────────────────────────────────
 # La page rapporte sa géométrie au bridge (elle seule la connaît : en Wayland un client ne peut
@@ -215,6 +218,33 @@ desktop() { open_shell "" device "$((PANEL_W + 52 + 24))" "$((PANEL_H + 52 + 72)
 # 730 px pour un téléphone qui en fait 418 — le cadre paraîtrait perdu au milieu du vide.
 phone()  { open_shell "?d=phone" phone "$((390 + 28 + 130))" "$((844 + 28 + 96))"; }
 
+# ── UN AUTRE GOLEM, dans la fenêtre de golem desktop (docs/devices-people.md §2 bis) : ce PC n'est que l'écran, rien n'y
+# démarre. Sans adresse : la liste des golems du réseau (provision/golems_window.py), celle de Settings ▸ Connect ▸ Golems.
+remote() {   # $1 = adresse (golem-rack.local, 192.168.1.20, http://…:8770/app/) ou rien
+  local a="${1:-}" u b h w="$((PANEL_W + 52 + 24))" t="$((PANEL_H + 52 + 72))"
+  if [ -n "$a" ]; then
+    a="${a#*://}"; a="${a%%/*}"
+    [[ "$a" =~ ^[A-Za-z0-9._-]+(:[0-9]+)?$ ]] || { echo "✗ not an address: ${1}  (example: golem remote golem-rack.local)"; return 2; }
+    h="${a%%:*}"; b=8770; [ "$h" = "$a" ] || b="${a##*:}"
+    # « golem-rack » tout court : .local d'abord, le nom que golem annonce — la clé d'appairage vaut pour UNE adresse
+    u=""
+    for a in $([[ "$h" == *.* ]] || echo "$h.local") "$h"; do
+      curl -sf -o /dev/null --max-time 5 "http://$a:$b/api/health" && { u="http://$a:$b/app/device.html?shell=remote"; break; }
+    done
+    [ -n "$u" ] || { echo "✗ no golem answers at $h:$b — is it switched on, and on the same network as this computer?"; return 1; }
+    echo "→ $u"
+  else
+    b=$(browser) || { echo "✗ no Chrome or Chromium on this computer"; return 1; }
+    local py="$HERE/.venv/bin/python"; [ -x "$py" ] || py=python3
+    (cd "$HERE" && exec setsid "$py" -m provision.golems_window "$b" "$REMOTEDIR" "$w" "$t") >/dev/null 2>&1 &
+    return
+  fi
+  b=$(browser) || { xdg-open "$u" >/dev/null 2>&1 || echo "open $u in your browser"; return; }
+  mkdir -p "$REMOTEDIR"
+  ("$b" --app="$u" --user-data-dir="$REMOTEDIR" --window-size="$w,$t" \
+        --no-first-run --no-default-browser-check --disable-features=Translate,LocalNetworkAccessChecks >/dev/null 2>&1 &)
+}
+
 stop() {   # $1 = keepwin (restart) : la pile meurt, la fenêtre reste — elle se reconnecte
   echo "→ arrêt Reaper…"
   pkill -x reaper 2>/dev/null || true
@@ -286,10 +316,10 @@ done
 server() {
   LAUNCH=server start
   local ip; ip=$(hostname -I 2>/dev/null | awk '{print $1}')
-  local msg="golem is running. Open http://${ip:-<this machine>}:${PORT}/app/ on your tablet (Companion: /app/m.html)."
+  local msg="golem is running on this computer, without a window. On your tablet or phone, open http://${ip:-<this machine>}:${PORT}/app/"
   # un rack sans écran et sans appareil admin : le code d'appairage de la première tablette (docs/devices-people.md, lot C)
   local code; code=$(pair_code quiet)
-  [ -n "$code" ] && msg="$msg Pairing code for the first screen: $code (10 min) — http://${ip:-<this machine>}:${PORT}/app/pair.html"
+  [ -n "$code" ] && msg="golem is running on this computer, without a window. On your tablet or phone, open http://${ip:-<this machine>}:${PORT}/app/pair.html and type the code $code (10 min)"
   echo "$msg"
   command -v notify-send >/dev/null 2>&1 && notify-send -i golem "golem" "$msg" 2>/dev/null || true
 }
@@ -348,6 +378,7 @@ case "${1:-desktop}" in
   # `golem window` : SEULEMENT la fenêtre de `golem desktop`, sur un golem qui tourne déjà — le geste « Show on this
   # computer » de System ▸ Dashboard (bridge/machine.py show) ; la pile n'est ni relancée ni touchée
   window)  desktop ;;
+  remote)  remote "${2:-}" ;;             # la fenêtre d'un AUTRE golem du réseau ; celui-ci n'est pas démarré
   device)  start && desktop ;;            # ancien nom, toujours accepté
   -*)      start && desktop ;;            # `golem --fullscreen` : des options seules = desktop
   phone)   start && phone ;;
@@ -359,7 +390,7 @@ case "${1:-desktop}" in
   # Health et ses réparations en ligne de commande (docs/assistant.md §3) — le python3 du SYSTÈME, bibliothèque
   # standard seulement : il sert quand l'écran ou le venv sont cassés
   doctor)  shift; exec python3 "$HERE/tools/doctor.py" "$@" ;;
-  *) echo "usage: golem [desktop|server|window|stop|status|restart|pair|doctor [--list|--fix ACTION]|autostart on|off|status|uninstall [--dry-run|--dry]]   (sans argument : desktop)"
+  *) echo "usage: golem [desktop|server|window|remote [ADDRESS]|stop|status|restart|pair|doctor [--list|--fix ACTION]|autostart on|off|status|uninstall [--dry-run|--dry]]   (sans argument : desktop)"
      echo "       dev: golem phone|ui|start"
      echo "       desktop|phone|ui : + --reset (taille d'origine) · desktop|phone : + --fullscreen"
      echo "       desktop|phone|ui : + --dev (Reaper à l'écran ; masqué par défaut)"; exit 2 ;;

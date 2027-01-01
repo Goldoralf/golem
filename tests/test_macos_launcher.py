@@ -17,8 +17,8 @@ def test_three_apps_like_the_windows_shortcuts(tmp_path, monkeypatch):
     paths = desktop.mac_shortcuts(tmp_path)
     # deux usages (docs/installer.md §4) : la fenêtre et le server ; la coquille de téléphone est du dev
     # la marque s'écrit golem (2026-10-06) : les anciens noms sont retirés, pas laissés à côté
-    assert [Path(p).name for p in paths] == ["golem.app", "golem server.app", "Stop golem.app"]
-    assert sorted(p.name for p in tmp_path.iterdir()) == ["Stop golem.app", "golem server.app", "golem.app"]
+    assert [Path(p).name for p in paths] == ["golem.app", "golem server.app", "Connect to another golem.app", "Stop golem.app"]
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["Connect to another golem.app", "Stop golem.app", "golem server.app", "golem.app"]
     for (name, command, _), p in zip(desktop.MAC_APPS, paths):
         info = plistlib.loads((Path(p) / "Contents" / "Info.plist").read_bytes())
         assert info["CFBundleExecutable"] == "run" and info["CFBundleName"] == name

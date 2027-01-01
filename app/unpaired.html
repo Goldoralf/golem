@@ -32,14 +32,14 @@
     <div class="ic">🔗</div>
     <h1 id="h">This device is no longer paired with the rack</h1>
     <p id="why">The rack refused its key: it was revoked, a guest pass expired, or the rack was reset. Nothing on stage depends on this device.</p>
-    <ol>
+    <ol id="how">
       <li>On the rack, open <b>Settings ▸ Connect ▸ Devices</b></li>
       <li>Add a device for a band member, or <b>Add a guest</b> (a day, a week, a month or no end)</li>
       <li>Scan the QR with this device</li>
     </ol>
     <div class="acts">
-      <a class="primary" href="/app/">Try again</a>
-      <a href="/app/pair.html">I have a pairing code</a>
+      <a class="primary" id="again" href="/app/">Try again</a>
+      <a id="bycode" href="/app/pair.html">I have a pairing code</a>
     </div>
     <small>A rack without a screen shows its pairing code with <code>golem pair</code>.</small>
   </main>
@@ -47,9 +47,14 @@
     // ?new=1 : un appareil JAMAIS appairé à CETTE adresse (lib.js) — pas un jeton refusé. Une clé vaut pour
     // une adresse : appairé sur une IP, un téléphone ne l'est pas encore sur golem.local.
     if (new URLSearchParams(location.search).get('new') === '1') {
-      document.getElementById('h').textContent = 'Pair this device with golem';
-      document.getElementById('why').textContent = 'golem opens to the devices it knows, at this address (' + location.host +
-        '). Pair once here: the device stays paired at home and on stage, without internet.';
+      document.getElementById('h').textContent = 'Connect this device to golem';
+      document.getElementById('why').textContent = 'Phone, tablet or computer: connect it once at this address (' + location.host +
+        '), and it stays connected at home and on stage, without internet.';
+      document.getElementById('how').innerHTML = '<li><b>With a code</b>: golem shows six digits in Settings ▸ Connect ▸ Devices ▸ Connect a device. The device becomes an admin.</li>' +
+        '<li><b>With a QR</b>: an admin adds you on that same page, and you scan it. You play; the golem’s settings stay with the admins.</li>';
+      // le code d'abord : « Try again » ne change rien pour un appareil jamais connecté
+      document.getElementById('again').remove();
+      document.getElementById('bycode').className = 'primary';
     }
   </script>
 </body>

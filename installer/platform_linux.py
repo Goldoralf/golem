@@ -76,7 +76,8 @@ def phases(S):
         # les captures des sons d'usine : seulement si TONE3000 a été connecté sur les premières pages — elles ont
         # commencé pendant les sons, cette phase n'est que leur fin (sautée sinon)
         {"id": "captures", "step": "system", "label": "Amp captures (TONE3000)", "est": 20, "learn": False},
-        {"id": "profile", "step": "profile", "label": "Shortcuts: golem and golem Server", "est": 5},
+        {"id": "profile", "step": "profile", "label": "Starting on its own with this computer" if S.get("dedicated")
+         else "Shortcuts: golem and golem Server", "est": 5},
         {"id": "start", "step": "start", "label": "First start", "est": 30},
     ]
 
@@ -107,11 +108,12 @@ def ui():
     return {
         "os_label": "Linux",
         "checks_intro": "golem runs on Linux with a real-time audio setup (tested on " + TESTED_LABEL + "). Red lines with a ⛔ stop the install; orange ones only warn.",
+        "dedicated": True,          # l'écran « This computer » : un golem dédié démarre sans session (docs/installer.md §4)
         "early_accounts": True,     # l'écran « Accounts » des premières pages : ses jetons sont gardés (install-v2.md)
         "reaper_platform": "Linux x86_64",
         "reaper_install_note": "official tarball from reaper.fm, checksum verified, unpacked in ~/opt/REAPER — no admin rights needed",
         "reaper_update_note": "Settings ▸ Licenses ▸ Reaper can move the engine to the tested version.",
-        "launcher_done": "golem in your applications menu (right-click: golem server, Stop golem) — and the golem command",
+        "launcher_done": "golem in your applications menu (right-click: open it here, play from a tablet or phone, stop it, connect to another golem) — and the golem command",
         # un seul bouton de fin, comme Windows et macOS : lance `golem desktop` puis ferme l'installateur (finish)
         "finish": "Open golem",
         "next": [
@@ -530,8 +532,7 @@ def ensure_git_repo(ctx, target, src):
 
 def step_profile(ctx, target):
     """Les deux lanceurs (golem desktop / golem server), toujours posés (docs/installer.md §4, FIXÉ 2026-10-16).
-    Plus de « boîte dédiée » ici : démarrer avec l'ordinateur et verrouiller la machine sont des gestes de l'app
-    (System ▸ Dashboard), jamais un choix d'installation."""
+    Démarrer avec l'ordinateur : step_use, juste après. Verrouiller la machine reste un geste de l'app."""
     S = ctx.S
     # --dry N'ÉCRIT RIEN dans la cible (2026-11-19) : lancé depuis un clone, la cible est le dépôt du rack en
     # service — engine.json et first-run.json y étaient réécrits avant ce test
@@ -541,6 +542,37 @@ def step_profile(ctx, target):
     ctx.write_first_run(target)                  # écran « What do you play? » (bridge/first_run.py)
     ctx.early_token(target, os.path.join(target, ".venv", "bin", "python"))   # l'appairage golem.fm des premières pages
     return ctx.run([os.path.join(target, "provision", "install-desktop.sh")], "profile", cwd=target)
+
+
+# ── « What is this computer? » (docs/installer.md §4, 2026-12-31) ───────────────────────────────────────────────────
+def _autostart_unit():
+    return os.path.expanduser("~/.config/systemd/user/golem-server.service")
+
+
+def is_dedicated(target=None):
+    """Cet ordinateur démarre-t-il déjà golem tout seul ? `target` : seulement CE golem-là (une unité peut en viser un autre)."""
+    try:
+        with open(_autostart_unit(), encoding="utf-8") as f:
+            text = f.read()
+    except OSError:
+        return False
+    return target is None or os.path.abspath(target) + "/provision/" in text
+
+
+def step_use(ctx, target):
+    """Golem dédié : le démarrage automatique, par le script même de l'interrupteur de l'app. « My computer » sur un golem
+    qui démarrait tout seul : il est coupé. Un refus ne casse pas l'installation : dit, et réparable depuis l'app."""
+    want = bool(ctx.S.get("dedicated"))
+    if ctx.S["dry"]:
+        if want:
+            ctx.log("→ golem will start with this computer (dry)", "profile")
+        return
+    if not want and not is_dedicated(target):
+        return
+    cmd = [os.path.join(target, "provision", "autostart", "install-autostart.sh")] + ([] if want else ["--off"])
+    if ctx.run(cmd, "profile", cwd=target) != 0:
+        ctx.log("@@warn |" + ("golem will not start on its own yet — turn on System ▸ Dashboard ▸ Start golem with this computer"
+                             if want else "golem still starts with this computer — turn it off in System ▸ Dashboard"), "profile")
 
 
 # ── l'écran Done : « Continue on a tablet » (installer/server.py tablet_start) ───────────────────────────────────────
@@ -577,7 +609,10 @@ def run_step(sid, ctx):
             ensure_git_repo(ctx, target, src)       # git vient d'arriver avec les paquets : la mise à jour depuis About
         return rc
     if sid == "profile":
-        return step_profile(ctx, target)
+        rc = step_profile(ctx, target)
+        if rc == 0:
+            step_use(ctx, target)
+        return rc
     if sid == "start":
         if S["dry"]:
             return ctx.run(ctx.dry_cmd("start"), sid)

@@ -100,6 +100,14 @@ export function DevicesPanel() {
   const makePair = async () => { const r = await post('/api/auth/pair-code', {}).catch(() => null); if (r && r.code) setPair(r); };
   const syncNow = () => act(async () => { await post('/api/band/sync', {}).catch(() => {}); reloadBand(); });
 
+  // L'ÉTOILE ADMIN : pour tout appareil SANS échéance. Un invité « no end » compris : un golem sans golem.fm n'a que des
+  // invités, et personne n'y était promouvable (2026-12-31). Retirer la DERNIÈRE se confirme : plus aucun appareil ne pourrait
+  // la rendre, il faudrait revenir devant le golem.
+  const admins = devices.filter(d => d.admin && !d.expired).length;
+  const starOf = d => d.expires && !d.admin ? '' : html`<button class=${cls('dv-fl ro-inert', d.admin && 'on')}
+      title=${d.admin ? 'admin — tap to remove the right' : 'make this device an admin'}
+      onClick=${() => (!d.admin || admins > 1 || armed('s:' + d.id)) && act(() => post('/api/auth/promote', { id: d.id, admin: !d.admin }))}>${
+        arm === 's:' + d.id ? 'last admin, sure?' : d.admin ? '★' : '☆'}</button>`;
   const devRow = d => html`<div class=${cls('dv-dev', d.expired && 'exp')} key=${d.id}>
     <span class="k">${KIND_ICO[d.kind] || '📱'}</span>
     <div class="dn"><b>${isGuest(d.person) ? d.person_name || 'Guest' : (d.model || d.kind || d.name)}${d.role && !d.person ? ' · ' + d.role : ''}</b>
@@ -111,9 +119,7 @@ export function DevicesPanel() {
     ${d.kind === 'Phone' && !d.screen ? html`<button class=${cls('dv-fl ro-inert', d.conductor && 'on')}
       title=${d.conductor ? 'conductor — loads, starts and stops the songs; tap to remove' : 'make this phone the conductor'}
       onClick=${() => act(() => post('/api/auth/conductor', { id: d.id, conductor: !d.conductor }))}>🎼</button>` : ''}
-    ${isGuest(d.person) ? '' : html`<button class=${cls('dv-fl ro-inert', d.admin && 'on')}
-      title=${d.admin ? 'admin — update, flash, network; tap to demote' : 'promote to admin'}
-      onClick=${() => act(() => post('/api/auth/promote', { id: d.id, admin: !d.admin }))}>${d.admin ? '★' : '☆'}</button>`}
+    ${starOf(d)}
     <button class="dv-fl danger" title="revoke this device only" onClick=${() => armed('d:' + d.id) && drop(d.id)}>${arm === 'd:' + d.id ? 'sure?' : '🗑'}</button>
   </div>`;
 
@@ -140,29 +146,30 @@ export function DevicesPanel() {
     <h4>Guests <small>no golem.fm account · access ends on its own</small></h4>
     ${guests.length ? guests.map(devRow) : html`<p class="dv-none">No guest.</p>`}
     <button class="dv-add" disabled=${denied} onClick=${() => setSheet({ kind: 'guest' })}>＋ Guest for a day, a week or a month</button>
-    ${loose.length ? html`<h4 class="sp">Not assigned <small>paired before people existed</small></h4>
+    ${loose.length ? html`<h4 class="sp">Not assigned <small>connected without a name</small></h4>
       ${loose.map(d => html`<div class="dv-dev" key=${d.id}>
         <span class="k">${KIND_ICO[d.kind] || '📱'}</span>
         <div class="dn"><b>${d.model || d.kind}${d.role ? ' · ' + d.role : ''}</b><small>${[d.mac && d.mac.toUpperCase(), _ago(d.last_seen)].filter(Boolean).join(' · ')}</small></div>
-        <select id=${'dv-who-' + d.id} class="dv-who" title="who uses this device — no need to scan again"
+        ${everyone.length ? html`<select id=${'dv-who-' + d.id} class="dv-who" title="who uses this device — no need to scan again"
           onChange=${e => act(() => post('/api/auth/devices/' + d.id + '/person', e.target.value ? { person: e.target.value } : {}))}>
           <option value="">Who?</option>
           ${everyone.map(pp => html`<option value=${pp.id}>${pp.name}</option>`)}
-        </select>
+        </select>` : ''}
+        ${starOf(d)}
         <button class="dv-fl danger" onClick=${() => armed('d:' + d.id) && drop(d.id)}>${arm === 'd:' + d.id ? 'sure?' : '🗑'}</button></div>`)}
-      <p class="dv-none">Pick a name and the device moves to that card, token kept.</p>` : ''}
+      ${everyone.length ? html`<p class="dv-none">Pick a name and the device moves to that card, token kept.</p>` : ''}` : ''}
   </div>`;
 
   const screenCard = () => html`<div class="dv-col">
     <h4>Rack screens <small>no person · admin</small></h4>
     ${screens.length ? screens.map(devRow) : html`<p class="dv-none">A tablet can serve as the rack's display: give it the pairing code.</p>`}
     <div class="dv-row">
-      <button class="chip edit-only" title="a six-digit code for a tablet that will be the rack's screen — open /app/pair.html on it"
-        onClick=${makePair}>▣ Pairing code for a screen</button>
+      <button class="chip edit-only" title="a six-digit code — the device that types it becomes an admin"
+        onClick=${makePair}>▣ Pairing code</button>
       <button class=${cls('chip', wifi && 'on')} title="the QR of the rack's own Wi-Fi, for a room without network"
         onClick=${() => setWifi(!wifi)}>Wi-Fi QR</button>
     </div>
-    ${pair ? html`<div class="dv-pair"><b>${pair.code}</b><span>Open <code>${location.host}/app/pair.html</code> on the tablet · one use, 10 min</span>
+    ${pair ? html`<div class="dv-pair"><b>${pair.code}</b><span>Open <code>${location.host}/app/pair.html</code> on the device · one use, 10 min · it becomes an admin</span>
       <button class="dv-fl" onClick=${() => setPair(null)}>✕</button></div>` : ''}
     ${wifi ? html`<img class="dv-wifi" src="/api/network/qr" alt="rack Wi-Fi QR"
       onError=${e => { e.target.replaceWith(Object.assign(document.createElement('span'), { className: 'dv-none', textContent: 'The rack has no Wi-Fi access point configured.' })); }} />` : ''}
@@ -177,6 +184,9 @@ export function DevicesPanel() {
     const close = () => setSheet(null);
     if (sheet.kind === 'add' || sheet.kind === 'guest') return html`<${AddSheet} sheet=${sheet} pending=${pending} fm=${bands.length > 0}
       onClose=${close} onCancel=${() => drop(pending.id)} onAdd=${addDevice} busy=${busy} />`;
+    if (sheet.kind === 'how') return html`<${HowSheet} pair=${pair} onCode=${makePair} onClose=${close} onRights=${() => setSheet({ kind: 'rights' })}
+      onGuest=${() => setSheet({ kind: 'guest' })} />`;
+    if (sheet.kind === 'rights') return html`<${RightsSheet} onClose=${close} />`;
     if (sheet.kind === 'invite') return html`<${InviteSheet} space=${shown} onClose=${close} onGuest=${() => setSheet({ kind: 'guest' })} />`;
     return html`<${SyncSheet} band=${band} bands=${bands} onClose=${close} onSync=${syncNow} busy=${busy} />`;
   };
@@ -188,14 +198,16 @@ export function DevicesPanel() {
         ${b.name}<em>${(b.people || []).length}</em></button>`)}
       <button class=${cls('dv-space', cur === GUESTS && 'on')} onClick=${() => setSpace(GUESTS)}>
         Guests & screens<em>${guests.length + screens.length + loose.length}</em></button>
+      <button class="dv-sync" onClick=${() => setSheet({ kind: 'rights' })}>★ Who can do what</button>
       <span class="sp"></span>
       ${band && band.synced ? html`<button class="dv-sync" onClick=${() => setSheet({ kind: 'sync' })}
         title="what comes from golem.fm, and what goes back">✓ <b>Synced</b> ${_ago(Date.parse(band.synced) / 1000)}</button>` : ''}
       ${shown && shown.kind !== 'personal' ? html`<button class="chip accent" onClick=${() => setSheet({ kind: 'invite' })}>＋ Invite to ${shown.name}</button>` : ''}
+      ${denied ? '' : html`<button class="chip accent" onClick=${() => { setPair(null); setSheet({ kind: 'how' }); }}>＋ Connect a device</button>`}
     </div>
     ${err ? html`<p class="dv-none">⚠ can't load the device list.</p>` : ''}
     ${denied ? html`<div class="dv-notes"><div class="dv-note warn"><span class="dv-note-k">⚠ This device is not an admin</span>
-      <span>It cannot see or add devices. On the main device, open this page and tap ☆ next to this one, then come back.</span>
+      <span>It plays and edits sounds, but cannot see or add devices. On an admin device, open this page and tap ☆ next to this one, then come back.</span>
       <button class="dv-note-go" onClick=${reload}>↻ Check again</button></div></div>` : ''}
     ${/* DEUX BLOCS SUR UNE LIGNE (2026-10-03 : « ces 2 labels sont peu lisibles ») : ce qui manque
           (les entrées sans personne, chacune en pastille, et le geste qui le règle) et où vont les prises.
@@ -331,5 +343,54 @@ function SyncSheet({ band, bands, onClose, onSync, busy }) {
         <small class="dv-none">${band && band.synced ? 'Last sync ' + _ago(Date.parse(band.synced) / 1000) : 'never synced'} · the box is in Settings ▸ Connect ▸ golem.fm</small>
         <button class="chip" disabled=${!!busy} onClick=${onSync}>↻ Sync now</button>
       </div>
+    </div></div>`;
+}
+
+// ── connecter un appareil, quel qu'il soit : téléphone, tablette, ordinateur (docs/devices-people.md §2 bis) ─────────────
+const HOW = {
+  Phone: ['The phone opens the Companion: your lines, the songs, the pedalboard.'],
+  Tablet: ['The tablet shows golem full screen, like this page.'],
+  Computer: ['The computer shows golem full screen in its browser.',
+    'golem installed on that computer? Open "Connect to another golem" there (Linux: right-click the golem icon; Windows: Start menu; macOS: Applications) and choose this golem: it opens in the golem desktop window.'],
+};
+function HowSheet({ pair, onCode, onClose, onRights, onGuest }) {
+  const [kind, setKind] = useState('Phone');
+  const { data: open } = useAsync(() => fetch('/api/network/open-url').then(r => r.ok ? r.json() : null).catch(() => null), []);
+  const base = ((open && open.url) || location.origin + '/app/').replace(/\/app\/?$/, '');
+  const dev = kind.toLowerCase();
+  return html`<div class="dv-sheet-wrap" onClick=${e => e.target.classList.contains('dv-sheet-wrap') && onClose()}>
+    <div class="dv-sheet">
+      <h3>Connect a device<button class="dv-fl" onClick=${onClose}>✕</button></h3>
+      <div class="dv-chips">${Object.keys(HOW).map(k => html`<button class=${cls('dv-chip', kind === k && 'on')} onClick=${() => setKind(k)}>${KIND_ICO[k]} ${k}</button>`)}</div>
+      <div class="dv-steps">
+        <p><i>1</i><span>Put the ${dev} on the same network as this golem.</span></p>
+        <p><i>2</i><span>In its browser, open <b class="dv-link">${base}/app/pair.html</b></span></p>
+        <p><i>3</i><span>Type this code: ${pair ? html`<b class="dv-code">${pair.code}</b> <small>one device · 10 min</small>`
+          : html`<button class="chip accent" onClick=${onCode}>Show a code</button>`}<br />
+          <small>A device connected with a code is an <b>admin</b> ★.</small></span></p>
+        ${HOW[kind].map(t => html`<p class="dv-alt">${t}</p>`)}
+        <p class="dv-alt"><b>For someone who only plays?</b> Do not use the code: add a guest, or tap "Add a device" on their card. They scan a QR and are not admin.</p>
+      </div>
+      <div class="dv-acts"><button class="chip" onClick=${onRights}>★ What an admin can do</button><button class="chip" onClick=${onGuest}>＋ Add a guest</button></div>
+    </div></div>`;
+}
+
+// ── qui peut quoi : les listes de bridge/auth.py (ADMIN_*, CONDUCTOR_PATHS), en clair ────────────────────────────────────
+function RightsSheet({ onClose }) {
+  const col = (title, sub, rows) => html`<div class="dv-col"><h4>${title}</h4><p class="dv-none">${sub}</p>
+    <ul class="dv-can">${rows.map(r => html`<li>${r}</li>`)}</ul></div>`;
+  return html`<div class="dv-sheet-wrap" onClick=${e => e.target.classList.contains('dv-sheet-wrap') && onClose()}>
+    <div class="dv-sheet wide">
+      <h3>Who can do what<button class="dv-fl" onClick=${onClose}>✕</button></h3>
+      <div class="dv-cols2">
+        ${col('Every connected device', 'Plays and makes sounds.', ['Play: presets, scenes, songs, mixer', 'Create and edit presets, patches and setlists',
+          'Record takes and listen to them', 'Restart or shut down a dedicated golem',
+          'On a phone, changing songs, scenes and takes needs 🎼 conductor', 'A guest cannot delete anything'])}
+        ${col('★ Admin', 'All of that, plus the golem itself.', ['Add and remove devices, give ★ and 🎼', 'Sound card, inputs, audio buffer, audio engine',
+          'Pedalboard: choose it, program its chip', 'Modes, Wi-Fi, golem.fm and TONE3000 accounts',
+          'Updates, backups, repairs', 'Stop golem, start it with the computer, lock it down'])}
+      </div>
+      <p class="dv-alt"><b>Who is admin?</b> The first device you connect. Then any device you give the star to: tap ☆ next to it on this page, tap ★ to take it back.
+        The computer golem runs on is always admin. A guest with an end date never is.</p>
     </div></div>`;
 }

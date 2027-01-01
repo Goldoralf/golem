@@ -144,7 +144,7 @@ SYS_CMDS = ("systemctl", "nmcli", "ufw", "loginctl", "gpasswd", "apt-get", "dpkg
 
 # les profils de navigateur DÉDIÉS d'un navigateur en snap (il ne peut écrire dans aucun dossier caché du home) :
 # la fenêtre golem (provision/golem appdir) et celle de l'installateur (installer/platform_linux.py _profile_dir)
-SNAP_PROFILES = ("~/snap/chromium/common/golem-browser", "~/snap/chromium/common/golem-installer",
+SNAP_PROFILES = ("~/snap/chromium/common/golem-browser", "~/snap/chromium/common/golem-remote", "~/snap/chromium/common/golem-installer",
                  "~/snap/firefox/common/golem-installer")
 
 # l'ensemble ATTENDU : un chemin supprimé correspond à l'un de ces motifs (composant par composant), ou est le

@@ -1409,6 +1409,36 @@ def smoke_problems(res, out_dir):
     return bad
 
 
+BENCH_CARD = "V276"                                # la carte du rack de référence (REFERENCE_RACK), sous son nom ALSA
+BENCH_CARD_NAMES = ("golem bench (virtual card)",)  # le nom que bridge/cards.py donne à une carte de banc
+
+
+@contextlib.contextmanager
+def bench_card(br):
+    """LA CARTE DU BANC, BRANCHÉE ET CHOISIE (2027-01-01). Depuis le 2026-12-31, un golem neuf dont aucune carte n'est
+    choisie propose celles de la machine : le banc, neuf lui aussi, montrait « No sound card » sur tous les exemples."""
+    with open(os.path.join(str(br.root), "config", "io.json"), "w", encoding="utf-8") as f:
+        json.dump({"device": "hw:" + BENCH_CARD, "samplerate": 48000, "outputs_count": 2}, f)
+    yield
+
+
+def name_bench_card(out_dir):
+    """Dans la coquille, la carte du banc porte le nom de celle du rack de référence, jamais « virtual card »."""
+    for d, _dirs, files in os.walk(out_dir):
+        for n in files:
+            if not n.endswith(".json"):
+                continue
+            p = os.path.join(d, n)
+            with open(p, encoding="utf-8") as f:
+                text = f.read()
+            done = text
+            for name in BENCH_CARD_NAMES:
+                done = done.replace(name, REFERENCE_RACK["card"])
+            if done != text:
+                with open(p, "w", encoding="utf-8") as f:
+                    f.write(done)
+
+
 def factory_snapshot(out_dir, rev="HEAD", settle_ms=1500, log=print, engine=True, demos=True, take=None,
                      take_title=None, separation=None, reference=REFERENCE_URL, take_drop=None,
                      bench_engine="golem-engine", only_examples=None, only_pages=None, smoke=False, overlay=None,
@@ -1430,7 +1460,8 @@ def factory_snapshot(out_dir, rev="HEAD", settle_ms=1500, log=print, engine=True
     engine_env["GOLEM_CARD_GUARD"] = "0"   # check-ui.Bridge le pose déjà ; ses moteurs aussi (2026-11-27, règle WirePlumber)
     os.environ.update(engine_env)
     br.extra_env.update(engine_env)       # APRÈS les réglages du banc (check-ui.Bridge) : son « pas de Golem Engine » l'écrasait
-    with br as base, ((GolemEngine if ge else Engine)(br, log) if engine else contextlib.nullcontext()):
+    br.extra_env["GOLEM_BENCH_CARD"] = BENCH_CARD     # il ne voit que sa carte : jamais celles du poste
+    with br as base, bench_card(br), ((GolemEngine if ge else Engine)(br, log) if engine else contextlib.nullcontext()):
         log("factory snapshot: disposable bridge on %s (worktree of %s, factory content only%s)"
             % (base, commit[:8], (", its own Golem Engine" if ge else ", its own REAPER") if engine else ", no engine"))
         if demos:
@@ -1542,6 +1573,7 @@ def factory_snapshot(out_dir, rev="HEAD", settle_ms=1500, log=print, engine=True
     }
     with open(os.path.join(out_dir, "SNAPSHOT.json"), "w", encoding="utf-8") as f:
         json.dump(manifest, f, ensure_ascii=False, indent=1)
+    name_bench_card(out_dir)
     res["examples"] = [e["name"] for e in examples]
     res["examples_failed"] = examples_failed
     return res

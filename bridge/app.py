@@ -29,7 +29,7 @@ from . import drums as drums_mod
 from . import standards as standards_mod
 from . import arrangement as arrangement_mod
 from . import machine as machine_mod
-from . import routes_content, routes_dev, routes_system, routes_t3k, routes_backing, routes_network, routes_modes, routes_inputmap, routes_patches, routes_blocks, routes_kit_import, routes_standards, routes_diag, routes_connect, routes_desktop_audio, routes_separation, routes_health, routes_cpu, routes_latency, routes_golems
+from . import routes_content, routes_dev, routes_system, routes_t3k, routes_backing, routes_network, routes_modes, routes_inputmap, routes_patches, routes_blocks, routes_kit_import, routes_standards, routes_diag, routes_connect, routes_desktop_audio, routes_separation, routes_health, routes_cpu, routes_latency, routes_golems, routes_rehearsal
 from . import mcp
 from . import recall as recall_mod   # le moteur de recall (extrait d'ici — audit 2026-08-12 P2)
 from .state import state
@@ -117,6 +117,7 @@ app.include_router(routes_card_setups.router)
 from . import routes_startup                     # l'accueil au démarrage (mockups/startup-home.html)
 app.include_router(routes_startup.router)
 app.include_router(routes_patches.router)
+app.include_router(routes_rehearsal.router)   # un patch par joueur, puis une chanson (docs/rehearsal.md)
 app.include_router(routes_blocks.router)     # état des blocs (docs/block-status.md)
 app.include_router(routes_kit_import.router) # « + Add » d'une batterie par le rack (docs/drums-kit.md §8)
 app.include_router(routes_standards.router)
@@ -2296,6 +2297,9 @@ async def lane_stomp(request: Request, body: dict):
     role = None if dev is None else dev.get("role")
     person = None if dev is None else dev.get("person")
     bid = str(body.get("block") or "")
+    if state.preset_id == store.REHEARSAL_ID:            # en répète, le stomp vit dans la session de SON joueur
+        from .routes_rehearsal import stomp_from_lane
+        return await stomp_from_lane(dev, bid, body.get("on"))
     cur = load_preset(state.preset_id) if state.preset_id else None
     why = lane_stomps.check_toggle(cur, bid, role, person=person, imap=_im.current() if person else None)
     if why:

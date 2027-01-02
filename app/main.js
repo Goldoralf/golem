@@ -5,6 +5,7 @@ import { Icon } from './icons.js';
 import { startAutoFullscreen, setFullscreenPref } from './fullscreen.mjs';   // le premier tap d'une tablette = plein écran
 import { trackShellGeometry } from './shell-geom.js';
 import { LivePage } from './page-live.js';
+import { RehearsalSession } from './rehearsal.js';   // un patch par joueur, puis une chanson (docs/rehearsal.md)
 import { LoadingPage } from './page-loading.js';
 import { FirstCheckPage } from './page-first-check.js';         // la vérification de première installation (docs/health.md §2)
 import { demoStatus as firstCheckDemo } from './first-check-model.mjs';
@@ -45,7 +46,7 @@ const NAV = [
   { id: 'settings', route: 'system', label: 'Settings' },
 ];
 // route active -> quelle icône est allumée (les sous-pages des hubs allument leur hub)
-const NAV_ACTIVE = { live: 'live', songs: 'songs', designer: 'designer',
+const NAV_ACTIVE = { live: 'live', rehearsal: 'live', songs: 'songs', designer: 'designer',
   library: 'library', amps: 'library', foot: 'library', banks: 'library', setlists: 'songs',
   system: 'settings', systeme: 'settings', api: 'settings' };
 
@@ -72,7 +73,7 @@ function rememberTab(route) {
 }
 
 // 'systeme' = alias legacy (anciens liens/bookmarks) -> même hub
-const PAGES = { live: LivePage, songs: SongsPage, designer: DesignerPage, library: LibraryPage,
+const PAGES = { live: LivePage, rehearsal: RehearsalSession, songs: SongsPage, designer: DesignerPage, library: LibraryPage,
   system: SystemePage, systeme: SystemePage };
 
 // Bandeau « bridge perdu » (Sprint 4.3) : visible seulement si le WS reste mort > 4 s —
@@ -326,7 +327,7 @@ function App() {
   const mode = ((rig && rig.state) || {}).mode || {};
   const pages = (mode.ui && mode.ui.pages) || null;      // null = tout visible
   const nav = pages ? NAV.filter(n => pages.includes(n.route)) : NAV;
-  const gate = pages && !pages.includes(base) && base !== 'live';   // route interdite -> Live
+  const gate = pages && !pages.includes(base) && base !== 'live' && !(base === 'rehearsal' && !(mode.ui && mode.ui.locked));   // route interdite -> Live
   const active = gate ? 'live' : (NAV_ACTIVE[base] || 'live');
   const Page = gate ? LivePage : (PAGES[base] || LivePage);
   useEffect(() => { if (!gate) rememberTab(route); }, [route, gate]);

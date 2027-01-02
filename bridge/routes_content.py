@@ -2070,7 +2070,7 @@ async def save_preset(preset: dict):
     if str(preset.get("id") or "").startswith("patch:"):   # un patch se sauve comme PATCH (docs/patches.md)
         return JSONResponse({"error": "this is a patch — it saves into the patch library, not as a song"}, status_code=400)
     pid = _safe_id(preset.get("id") or preset.get("name"))
-    if pid in ("sandbox-try", "nouveau-preset"):        # docs/patches.md §19 : aucun fichier sous l'id de l'essai
+    if pid in ("sandbox-try", "nouveau-preset", "rehearsal-live"):        # docs/patches.md §19 : aucun fichier sous l'id de l'essai
         return JSONResponse({"error": "the trial is not a preset — name it first"}, status_code=400)
     preset["id"] = pid
     # Rec = singleton : ses cases se règlent dans la feuille, qui passe par /api/sandbox_apply. Sauver un preset ne

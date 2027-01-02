@@ -129,6 +129,7 @@ nothing would play in this mode"); a second tap within three seconds applies it.
 | `ui.widgets` | widgets of the Live pages, `{page: {slot: widget \| null}}` | `widgets()`, [live-pages.md](live-pages.md) |
 | `click_mode` | `off` \| `preset` \| `manual` (§4.3) | `click_mode()` |
 | `perfrec_mode` | `manual` (REC button on /live) \| `auto` (records as soon as /live is open) | `app/page-live.js`, `app/live-stageboard.js` |
+| `sound` | `player` (default: each player their own patch) \| `preset` (one preset for the band; Gig). A rehearsal cannot enter a `preset` mode ([rehearsal.md](rehearsal.md) §3). Not editable yet | `players_lead()` |
 | `rec_scope` | `song` (default) \| `set` (§4.4) | `rec_scope()` |
 | `take_kind` | what a take recorded in this mode says about itself (§4.5) | `take_kind()` |
 | `perf_boost` | CPU governor `performance` while in this mode — and always while the Golem Engine runs, whatever the mode (2026-11-13) | `routes_system.wants_boost()` / `apply_perf_for_mode()` |

@@ -16,6 +16,15 @@ def _foot_heard():
         return None
 
 
+def _rehearsal_open():
+    """Une répète est-elle ouverte ET permise par le mode ? Le téléphone montre alors « mon patch » (docs/rehearsal.md)."""
+    try:
+        from . import modes, rehearsal
+        return rehearsal.read() is not None and modes.players_lead(state.mode)
+    except Exception:
+        return False
+
+
 def _display_brief():
     from . import display
     try:
@@ -155,6 +164,7 @@ class RigState:
         # — la tuile Live du slot devient la tuile du service, le FCB route vers lui.
         self.scene_claims = {}
         self.lane_toggles = {}
+        self.rehearsal_rev = 0           # la répète a changé (bridge/rehearsal.py) : les écrans relisent GET /api/rehearsal
         self.rig_loading = None          # {preset, since, by} pendant qu'un morceau se charge (lot F : « Start » attend)
         self.loaded_by = None            # qui a chargé le morceau courant
         self.rec_with_song = False       # la prise en cours suit le morceau (répète, « Record with the song »)
@@ -272,6 +282,8 @@ class RigState:
             "foot_heard": _foot_heard(),
             "scene_claims": self.scene_claims,
             "lane_toggles": self.lane_toggles,
+            "rehearsal_rev": self.rehearsal_rev,
+            "rehearsal_open": _rehearsal_open(),
             "rig_loading": self.rig_loading, "loaded_by": self.loaded_by,
             "rec_with_song": self.rec_with_song, "devices_online": self.devices_online,
             "sample_switches": self.sample_switches,

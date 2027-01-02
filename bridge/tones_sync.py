@@ -878,6 +878,8 @@ def publish_preset(pid):
     from . import factory
     if factory.fm_serves("presets", pid):           # golem.fm sert l'original d'un preset d'usine (docs/factory.md §3 bis)
         return {"ok": False, "error": "factory preset: golem.fm holds the original — copy it to publish yours"}
+    if pid == store.REHEARSAL_ID:                   # l'assemblage d'une répète (docs/rehearsal.md) : « Make it a song » d'abord
+        return {"ok": False, "error": "a rehearsal is not a preset: make it a song first"}
     if pid == store.KARAOKE_ID:                     # le preset volatil du karaoké (docs/karaoke.md) : jamais publié
         return {"ok": False, "error": "the karaoke is not a preset"}
     out, dep_blobs = preset_export.build_export(pid)

@@ -461,6 +461,9 @@ def _walk_blocks(node, out):
 def drumkit_kits(preset, bid, base_kit=None):
     """Les kits qu'un bloc Drum Kit `bid` utilise, toutes scènes confondues (base + overrides), triés."""
     kits = {base_kit} if base_kit else set()
+    # une répète n'a que les scènes du joueur au pédalier : les kits des AUTRES scènes du batteur sont annoncés à part
+    # (bridge/rehearsal.py) — sinon son changement de scène reconstruirait le rig de tout le monde
+    kits.update(((preset or {}).get("kits") or {}).get(bid) or [] if isinstance((preset or {}).get("kits"), dict) else [])
     for sc in (preset or {}).get("scenes") or []:
         k = ((sc.get("params") or {}).get(bid) or {}).get("kit")
         if k:

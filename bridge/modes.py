@@ -317,6 +317,20 @@ def card_of(mode):
     return c.strip() if isinstance(c, str) and c.strip() else None
 
 
+# ── sound : QUI DÉCIDE DU SON (docs/rehearsal.md §3) ─────────────────────────────────────────────
+# « player » : chaque joueur son patch, sa scène, ses stomps ; on joue sans preset. « preset » : un preset pour tout le
+# groupe, ses sections posent la scène de chacun.
+SOUND_FROM = ("player", "preset")
+
+
+def players_lead(mode=None):
+    """Les joueurs explorent-ils dans ce mode ? Une surcharge locale écrite avant ce champ ne le porte pas : c'est alors
+    la définition LIVRÉE du mode qui répond — sinon un Gig personnalisé deviendrait un mode ouvert."""
+    m = mode if mode is not None else current()
+    v = (m or {}).get("sound") or (factory_def((m or {}).get("id")) or {}).get("sound")
+    return (v if v in SOUND_FROM else "player") == "player"
+
+
 TAKE_KINDS = ("rehearsal", "gig", "show")
 
 

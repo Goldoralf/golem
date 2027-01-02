@@ -136,6 +136,11 @@ async def set_mode(body: dict):
                 {"error": "confirm required", "needs_confirm": True, "band": want,
                  "message": "The take in progress keeps its space — the next one changes."},
                 status_code=409)
+    from . import store as _store
+    if target and not modes_mod.players_lead(target) and state.preset_id == _store.REHEARSAL_ID:
+        # un mode où le PRESET décide ne peut pas jouer une répète (docs/rehearsal.md §3) : on dit quoi faire
+        return JSONResponse({"error": f"{target.get('name')} plays a preset: make this rehearsal a song first, or load one",
+                             "needs_song": True}, status_code=409)
     _prev_kind = modes_mod.take_kind(state.mode) if state.mode else None
     try:
         m = modes_mod.set_current(mid)

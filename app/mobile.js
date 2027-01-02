@@ -16,6 +16,7 @@ import { ICON, hydrateBlockMeta, shortBlockName } from './designer-model.js';
 import { PhoneCaptures } from './capture-module.js';
 import { useCpuMany, StageChip, StageCpuSheet } from './cpu-budget.js';   // docs/cpu-budget.md, lot 4
 import { ControlPage } from './mobile-control.js';
+import { useRehearsal, PlayerBoard, PatchPicker, whoOf } from './rehearsal-board.js';
 import { SystemPage } from './mobile-system.js';
 import { PowerOverlay } from './power.js';
 import { canFullscreen, toggleFullscreen, useFullscreen, startAutoFullscreen, setFullscreenPref } from './fullscreen.mjs';
@@ -270,6 +271,24 @@ function MinePage({ st, c, onTuner }) {
   </div>`;
 }
 
+// ── MON SON, EN RÉPÈTE (docs/rehearsal.md §4) : mon patch, mes scènes, mes stomps. Le golem refuse qu'on touche un autre. ──
+function MySound({ st, onTuner }) {
+  const R = useRehearsal(st);
+  const [sel, setSel] = useState(null);
+  const mine = ((R.v && R.v.players) || []).filter(p => p.mine);
+  const row = mine.find(p => p.key === sel) || mine[0];
+  if (!R.v) return html`<div class="rhm"><p>${R.err || 'Loading…'}</p></div>`;
+  if (!row) return html`<div class="rhm"><p>The golem does not know which instrument is yours. Set your name on your input in Settings ▸ Gear, on its screen.</p></div>`;
+  const p = b => R.act('player/' + row.key, b);
+  return html`<div class="rhm">
+    ${mine.length > 1 ? html`<div class="rhm-seg">${mine.slice(0, 4).map(x => html`<button class=${cls(x.key === row.key && 'on')} onClick=${() => setSel(x.key)}>${whoOf(x)}</button>`)}</div>` : ''}
+    <${PatchPicker} row=${row} busy=${R.busy} onPick=${id => p({ patch: id })} rows=${8} cols=${1} />
+    ${R.err ? html`<p class="rh-err" role="alert">${R.err}</p>` : ''}
+    ${row.patch ? html`<${PlayerBoard} row=${row} onScene=${s => p({ scene: s })} onStomp=${(b, on) => p({ stomp: b, on })} />` : ''}
+    ${row.patch && !row.midi && row.role !== 'voice' && row.role !== 'drums' ? html`<button class="c-btn wide" onClick=${onTuner}><b>♪ Tuner</b></button>` : ''}
+  </div>`;
+}
+
 // ── 4. LYRICS ─────────────────────────────────────────────────────────────────────────────────
 // Les paroles du morceau (backing/meta) ; si le texte porte des repères de partie (« [Chorus] »,
 // « Verse 2: »), la partie EN COURS est mise en avant, et la suivante annoncée. Sinon, le texte entier.
@@ -474,8 +493,9 @@ function Companion() {
   const noLines = !c.lanes.length && (c.mine && !c.person && !c.mine.lanes.length);
   const local = !!(c.who && c.who.local);
   const rights = local ? { control: true } : ((c.who && c.who.rights) || {});
-  const avail = MODES.filter(([id]) => id === 'mine' ? c.lanes.length : id === 'lyrics' ? c.hasVoice : id === 'beat' ? noLines : true);
-  const cur = avail.some(m => m[0] === mode) ? mode : (mode === 'mine' && !c.lanes.length ? 'control' : 'now');
+  const reh = st.rehearsal_open;                    // une répète est ouverte : « Mine » devient mon patch, mes scènes
+  const avail = MODES.filter(([id]) => id === 'mine' ? c.lanes.length || reh : id === 'lyrics' ? c.hasVoice : id === 'beat' ? noLines : true);
+  const cur = avail.some(m => m[0] === mode) ? mode : (mode === 'mine' && !c.lanes.length && !reh ? 'control' : 'now');
   const curM = MODES.find(m => m[0] === cur);
   const signIn = () => { setTab('system'); setPage('account'); };
   const land = useLandscape();
@@ -499,6 +519,7 @@ function Companion() {
       : tuner ? html`<${TunerSheet} st=${st} c=${c} onClose=${() => setTuner(false)} />`
       : cur === 'now' ? html`<${NowPage} st=${st} c=${c} />`
       : cur === 'control' ? html`<${ControlPage} st=${st} c=${c} rights=${rights} onTuner=${() => setTuner(true)} onSignIn=${local ? null : signIn} />`
+      : cur === 'mine' && reh ? html`<${MySound} st=${st} onTuner=${() => setTuner(true)} />`
       : cur === 'mine' ? html`<${MinePage} st=${st} c=${c} onTuner=${() => setTuner(true)} />`
       : cur === 'lyrics' ? html`<${LyricsPage} st=${st} c=${c} />`
       : cur === 'beat' ? html`<${BeatPage} st=${st} c=${c} />`

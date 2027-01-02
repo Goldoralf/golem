@@ -27,6 +27,7 @@
  },
  "perfrec_mode": "manual",
  "rec_scope": "set",
+ "sound": "preset",
  "click_mode": "preset",
  "take_kind": "gig",
  "foot_list": "factory",

@@ -677,6 +677,9 @@ def do_recall(pid, scene, line=None):
             _arr_ctl.load(effective_preset(p))   # plan prêt à jouer, transport à l'arrêt — l'arrangement de la LIGNE
         if scene is not None:
             state.scene_id = scene
+            if state.preset_id == store.REHEARSAL_ID:      # en répète, la scène du pied est celle de SON joueur seul
+                from . import rehearsal
+                rehearsal.on_scene(scene)
             # ⚠ NE PAS remettre l'état Whammy à zéro ici. C'était un reset SILENCIEUX (aucun MIDI) qui,
             # en plus de laisser la pédale physiquement enclenchée, OUBLIAIT le mode engagé — donc même
             # le bypass suivant n'avait plus de nom à envoyer. L'autorité, c'est _whammy_dt_glue, qui
@@ -819,7 +822,7 @@ def do_recall_slot(slot, source=None):
             # le morceau de la bank, puis appliquait la scène. Un PC DIFFÉRENT (UP/DOWN puis un switch) est,
             # lui, un vrai choix de morceau. Bank inconnue (rack qui démarre) : le dernier geste — l'écran —
             # garde la main, et la bank est apprise.
-            if is_trial_id(state.preset_id) and prev in (None, slot) and _fcb_slot_pid(slot) != state.preset_id:
+            if (is_trial_id(state.preset_id) or state.preset_id == store.REHEARSAL_ID) and prev in (None, slot) and _fcb_slot_pid(slot) != state.preset_id:
                 log_bank.info(f"PC{slot} de la bank du pied pendant l'essai {state.preset_id} — gardé (seule la scène suit)")
                 return True
         else:

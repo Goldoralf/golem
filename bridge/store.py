@@ -626,6 +626,21 @@ def _load_karaoke():
     return migrate_config(dict(p, id=KARAOKE_ID))
 
 
+# ── LA RÉPÈTE EST UN PRESET ASSEMBLÉ (docs/rehearsal.md) ────────────────────────────────────────
+# Un patch par joueur, l'état courant de chacun : bridge/rehearsal.py compose le preset à la lecture.
+REHEARSAL_ID = "rehearsal-live"          # réservé ; « rehearsal » tout court peut être le nom d'un vrai preset
+
+
+def _load_rehearsal():
+    try:
+        from . import rehearsal
+        p = rehearsal.live_preset()
+        return migrate_config(p) if p else None
+    except Exception as e:
+        log_presets.warning(f"répète illisible : {e}")
+        return None
+
+
 def _load_patch_preset(patch_id):
     """UN PATCH JOUÉ COMME UN PRESET (docs/patches.md §6). Si le Designer ÉDITE ce patch en ce
     moment, c'est son brouillon qui fait foi — comme pour l'essai : sinon un changement de scène au pied
@@ -655,6 +670,8 @@ def load_preset(pid):
         return _load_sandbox_try()           # l'essai d'un patch : un preset comme les autres
     if pid == KARAOKE_ID:
         return _load_karaoke()               # le karaoké de golem.fm : un preset volatil
+    if pid == REHEARSAL_ID:
+        return _load_rehearsal()             # un patch par joueur, assemblés
     if str(pid).startswith("patch:"):
         return _load_patch_preset(str(pid)[len("patch:"):])
     path = os.path.join(C.PRESETS_DIR, f"{_safe_id(pid)}.json")

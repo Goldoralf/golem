@@ -1,0 +1,72 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* La répète (docs/rehearsal.md) : l'écran du golem et le pédalier d'un joueur, partagé avec le téléphone. */
+.rh{height:100%;min-height:0;overflow:hidden;display:flex;flex-direction:column;gap:8px;padding:10px 12px;background:#0b0d10}
+.rh button,.rhp button,.rhb button,.rh input,.rhp input{font:inherit;color:inherit;border:1px solid var(--line);background:var(--panel2);border-radius:10px;min-height:44px;padding:0 14px}
+.rh button,.rhp button,.rhb button{cursor:pointer;font-weight:650}
+.rh button:disabled,.rhp button:disabled{opacity:.4;cursor:default}
+.rh button:focus-visible,.rhp button:focus-visible,.rhb button:focus-visible{outline:2px solid #fff;outline-offset:1px}
+.rh button.primary{background:var(--accent);border-color:var(--accent);color:#160a06;font-weight:750}
+.rh .sp{flex:1}
+.rh-empty{align-items:center;justify-content:center;text-align:center;gap:14px}
+.rh-empty h2{margin:0;font-size:26px}.rh-empty p{margin:0;color:var(--muted);max-width:480px}
+.rh-hd{display:flex;align-items:center;gap:10px;flex:none;height:44px}
+.rh-hd h1{margin:0;font-size:22px}.rh-hd em{font-style:normal;color:var(--muted);white-space:nowrap}
+.rh input.rh-title{width:300px;font-size:19px;font-weight:700}
+.rh-pg{display:flex;align-items:center;gap:8px;color:var(--muted);white-space:nowrap}.rh .rh-pg button{min-width:44px;padding:0}
+.rh-secs{flex:none;height:88px;display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.rh .rh-sec{text-align:left;background:var(--panel);display:flex;flex-direction:column;justify-content:center;gap:1px;min-width:0}
+.rh-sec b{font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}.rh-sec small{color:var(--muted);font-weight:500}
+.rh .rh-sec.on{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.rh .rh-sec.add{border-style:dashed;text-align:center;align-items:center}
+.rh-tool{flex:none;display:flex;align-items:center;gap:6px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:5px}
+.rh-tool b{min-width:66px;text-align:center}.rh-tool .nm{min-width:130px;text-align:left}.rh .rh-tool button{padding:0 12px}
+.rh-pls{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:minmax(0,92px);gap:8px;align-content:start}
+.rh-pls.many{grid-template-columns:1fr 1fr 1fr}
+.rh .rh-pl{display:flex;align-items:center;gap:12px;text-align:left;background:var(--panel);min-width:0;min-height:0}
+.rh-pl>i{flex:none;width:42px;height:42px;border-radius:8px;display:grid;place-items:center;font-style:normal;font-size:20px;font-weight:800;background:var(--c,#242b35);color:var(--ink,#fff)}
+.rh-pl>span{flex:1;min-width:0}.rh-pl .r{text-align:right}.rh-pl b,.rh-pl small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rh-pl small{color:var(--muted);font-weight:500}
+.rh .rh-pl.none{border-style:dashed}
+.rh-ft{flex:none;display:flex;align-items:center;gap:12px;min-height:22px;color:var(--muted);font-size:13px}.rh-ft>span:first-child{flex:1}
+.rh-err{color:#ff8a75;margin:0}.rh-ft .dash{color:#ffb84d}
+.rh-ov{position:fixed;inset:0;z-index:30;background:#000a;display:grid;place-items:center}
+.rh-card{width:min(900px,calc(100vw - 32px));max-height:calc(100vh - 24px);background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:10px;overflow:hidden}
+.rh-card p{margin:0}
+.rh-chd{display:flex;align-items:center;gap:12px}.rh-chd h2{margin:0;font-size:21px}.rh-chd em{flex:1;font-style:normal;color:var(--muted)}
+.rh-act{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.rh-note{color:var(--muted);padding:0 6px}.rh .rh-act .on{border-color:var(--accent);color:var(--accent)}
+.rh-names{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.rh-cellb.mute{opacity:.4}
+.rh-tb{display:grid;grid-template-columns:170px repeat(var(--n),minmax(0,1fr));gap:6px;flex:none}
+.rh-tb .h b,.rh-tb .h small,.rh-tb span b,.rh-tb span small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rh-tb small{color:var(--muted);font-size:12px;font-weight:500}.rh-tb .h{padding:0 4px;min-width:0}
+.rh-tb .p,.rh-tb .o,.rh .rh-tb .c{display:flex;align-items:center;gap:9px;height:54px;padding:0 9px;border-radius:10px;min-width:0;text-align:left}
+.rh-tb .p{background:var(--panel);border:1px solid var(--line)}.rh-tb .p em{font-style:normal;font-size:10px;font-weight:800;color:var(--muted)}
+.rh-tb span{min-width:0;flex:1}.rh-tb strong{font-size:20px}
+.rh .rh-tb .c{background:color-mix(in srgb,var(--c) 30%,#0b0d10);border-color:color-mix(in srgb,var(--c) 70%,#0b0d10)}.rh-tb .c small{color:#cdd4dd}
+.rh .rh-tb .c.mute{opacity:.5}.rh .rh-tb .c.check{border:2px dashed #ffb84d}
+.rh-tb.out{border-top:2px solid var(--accent);padding-top:8px}.rh-tb .o{border:1px solid var(--line);background:#10141a}.rh-tb .bad{color:#ff8a75}
+.rh>.rh-tb:not(.out){align-content:start;flex:1;min-height:0}
+/* le choix du patch */
+.rhp{display:flex;flex-direction:column;gap:8px;position:relative}
+.rhp-hd{display:flex;gap:8px}.rhp-hd button{min-width:52px;min-height:48px}.rhp-hd .nm{flex:1;min-width:0;display:flex;justify-content:space-between;align-items:center;font-size:17px;white-space:nowrap;overflow:hidden}.rhp-hd .nm.on{border-color:var(--accent)}
+.rhp-pop{display:flex;flex-direction:column;gap:8px}
+.rhp-s{display:flex;gap:8px}.rhp-s input{flex:1;min-width:0;font-weight:500}
+.rhp-l{display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));grid-auto-rows:46px;gap:6px;align-content:start;min-height:calc(var(--rows) * 52px - 6px)}
+.rhp-l button{text-align:left;min-width:0}.rhp-l b,.rhp-l small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rhp-l small{color:var(--muted);font-weight:500}.rhp-l .on{border-color:var(--ok,#2ecc71);color:var(--ok,#2ecc71)}
+.rhp-pg{display:flex;justify-content:center;align-items:center;gap:14px;color:var(--muted)}
+/* le pédalier d'un joueur */
+.rhb{display:flex;flex-direction:column;gap:8px}
+.rhb-row{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.rhb .rhb-st,.rhb .rhb-sc{position:relative;height:96px;padding:22px 6px 6px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:0;background:color-mix(in srgb,var(--c) 26%,#0b0d10);border:2px solid transparent;border-radius:10px;color:#dfe4ea}
+.rhb-st>i,.rhb-sc>i{position:absolute;left:8px;top:5px;font-style:normal;font-size:12px;font-weight:700;opacity:.8}
+.rhb .on.rhb-st,.rhb .on.rhb-sc{background:var(--c);border-color:#fff;color:var(--ink,#fff)}
+.rhb-st b,.rhb-sc b{font-size:13px;line-height:1.15;text-align:center;max-width:100%;padding-bottom:2px;overflow:hidden;text-overflow:ellipsis}.rhb-sc strong{font-size:26px;line-height:1}.rhb-st .g{font-size:20px}
+.rhb .none{background:none;border:1px dashed var(--line);color:var(--muted)}
+.rhb-more{display:flex;flex-wrap:wrap;gap:6px}.rhb .rhb-more button{min-height:38px;padding:0 12px;color:var(--muted);font-size:13px}.rhb .rhb-more .on{color:var(--ok,#2ecc71);border-color:color-mix(in srgb,var(--ok,#2ecc71) 60%,transparent)}
+.lp-explore{margin-left:auto;min-height:28px;border:1px solid var(--line);background:var(--panel2);color:inherit;border-radius:8px;padding:0 12px;cursor:pointer}
+.lp-said + .lp-explore{margin-left:12px}
+/* le téléphone */
+.rhm{flex:1;min-height:0;display:flex;flex-direction:column;gap:10px;padding:12px;overflow-y:auto}
+.rhm .rhb{flex:1}.rhm .rhb-row{flex:1;min-height:96px}.rhm .rhb .rhb-st,.rhm .rhb .rhb-sc{height:auto;min-height:88px;padding:22px 2px 6px}
+.rhm-seg{display:flex;gap:6px}.rhm-seg button{flex:1;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--muted);font:inherit}.rhm-seg .on{color:var(--txt);border-color:var(--accent)}
+.rhm p{margin:0;color:var(--muted)}.rhm .rh-err{color:#ff8a75}
+/* la liste prend la place du pédalier : on essaie un patch, puis Done le rend */
+.rhp.open ~ .rhb,.rhp.open ~ .rh-act,.rhp.open ~ .c-btn{display:none}

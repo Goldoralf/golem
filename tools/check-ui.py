@@ -42,7 +42,7 @@ PHONE = (390, 844)
 # Les pages du rack : un hub, ses onglets, ses sous-onglets (docs/ui-architecture.md §1). Une page qui n'existe
 # plus retombe sur l'atterrissage de son hub : la sonde le dit (« landed elsewhere ») sans échouer.
 RACK_PAGES = [
-    "#/live", "#/designer", "#/designer/config",
+    "#/live", "#/rehearsal", "#/designer", "#/designer/config",
     "#/songs", "#/songs/patches", "#/songs/presets", "#/songs/setlists",
     "#/library/tones/amps", "#/library/tones/pedals", "#/library/tones/cabs", "#/library/tones/outboard",
     "#/library/keys/synth", "#/library/keys/instruments",

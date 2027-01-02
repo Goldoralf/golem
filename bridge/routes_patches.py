@@ -281,7 +281,7 @@ async def api_make_song(pid: str, body: dict = None):
     name = str((body or {}).get("name") or doc.get("name") or doc["id"]).replace("⛓", "").strip() or doc["id"]
     base = _sid(name) or _sid(doc["id"])
     sid, n = base, 1
-    while sid in ("sandbox-try", "nouveau-preset") or os.path.exists(os.path.join(C.PRESETS_DIR, f"{sid}.json")):
+    while sid in ("sandbox-try", "nouveau-preset", "rehearsal-live") or os.path.exists(os.path.join(C.PRESETS_DIR, f"{sid}.json")):
         n += 1
         sid = f"{base}-{n}"
     pre.update(id=sid, name=name if n == 1 else f"{name} {n}")

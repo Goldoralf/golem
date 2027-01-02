@@ -16,6 +16,7 @@ import { ICON, NAME, SHORT, ARCH_NAME, hydrateBlockMeta, animClass, animPackOf, 
 import { ChartLive } from './live-chart.js';
 import { takePresets } from './live-preload.js';
 import { BankBar } from './live-bankbar.js';
+import { RehearsalSession } from './rehearsal.js';
 import { StagePage } from './live-pages.js';   // les pages Répète et Concert (docs/live-pages.md)
 import { useLiveTools, useViewOverride, modeViewKey, useLivePedals } from './live-tools.js';
 import { loadVisuals, visualsReady, pedalSvg } from './golem-visuals.js';
@@ -465,6 +466,9 @@ export function LivePage({ rig }) {
     : (arrRun && arrV !== 'Pedalboard') ? stand
     : modeView;
   if (view === 'chart') return html`<${ChartLive} rig=${rig} presets=${presets} />`;
+  // rien à dérouler (aucun morceau structuré chargé), ou une répète en cours : la page où l'on EXPLORE (docs/rehearsal.md)
+  if (view === 'rehearsal' && (st.preset_id === 'rehearsal-live' || !((st.arrangement || {}).parts || []).length))
+    return html`<${RehearsalSession} rig=${rig} />`;
   if (view === 'timeline' || view === 'rehearsal') return html`<${StagePage} rig=${rig} page=${view} />`;
   return html`<${PedalboardLive} rig=${rig} presets=${presets} />`;
 }

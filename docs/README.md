@@ -44,6 +44,7 @@ to contribute), [`../CLAUDE.md`](../CLAUDE.md) (the briefing for AI coding agent
 | [live-engine.md](live-engine.md) | CODED | Preset change rebuilds the rig; scene change switches state without rebuild |
 | [live-pages.md](live-pages.md) | CODED | The /live views (Pedalboard, Rehearsal, Concert) and their widgets |
 | [band-scenes.md](band-scenes.md) | CODED | Lane states, scenes that pick one state per lane |
+| [rehearsal.md](rehearsal.md) | PROPOSED | One patch per player, a song that appears while playing, "Make it a song" |
 | [arrangement.md](arrangement.md) | CODED (§14 PROPOSED) | The `arrangement` block: the song conductor and its cues |
 | [songs.md](songs.md) | CODED | The song as an object: identity, sheet, storage |
 | [patches.md](patches.md) | CODED | A patch: one musician's sound, played like a preset |

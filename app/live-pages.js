@@ -5,7 +5,7 @@
 //  · Concert (`timeline`) : lisible à deux mètres ; c'est le pied qui joue ; STOP se tient appuyé.
 // Les widgets vivent dans des EMPLACEMENTS FIXES (live-widgets-model.mjs) ; un widget sans données s'efface et rend sa
 // place à la page. Le moteur (bridge/arrangement.py) publie le plan (`parts`), la section, la mise en attente, la boucle.
-import { html, useState, useEffect, useRef, useAsync, post, cls, esc, setTopSlot, setTopAction, LATENCY_WHY, latencyLabel } from './lib.js';
+import { html, useState, useEffect, useRef, useAsync, post, cls, esc, setTopSlot, setTopAction, go, LATENCY_WHY, latencyLabel } from './lib.js';
 import { useLiveTools } from './live-tools.js';
 import { usePerfRec, Instruments, sceneColor, mmss } from './live-stageboard.js';
 import { widgetsOf, countInBars, setLate, fmtClock } from './live-widgets-model.mjs';
@@ -313,7 +313,8 @@ function RehearsalPage({ c0, tools }) {
   return html`<div class="lp lp-reh" data-doc="live.rehearsal">
     <div class="lp-song" data-doc="live.rehearsal.song"><b>${esc(S.title)}</b>
       <em>${st.tempo ? st.tempo + ' BPM · ' : ''}${n} sections · ${parts.reduce((a, p) => a + p.bars, 0)} bars</em>
-      ${said ? html`<span class="lp-said">${esc(said)}</span>` : ''}</div>
+      ${said ? html`<span class="lp-said">${esc(said)}</span>` : ''}
+      <button class="lp-explore" disabled=${running || counting} onClick=${() => go('rehearsal')} title="each player their own patch, then a new song">Explore sounds</button></div>
     <div class=${cls('lp-rail', !many && 'fit')} data-doc="live.sections" onPointerDown=${onDown} onPointerMove=${onMove}>
       ${many ? html`<button class="lp-arw" disabled=${off === 0} onClick=${() => page(-1)} aria-label="previous sections">‹</button>` : ''}
       <div class="lp-cards" style=${'--n:' + (many ? 5 : n)}>${parts.slice(many ? off : 0, many ? off + 5 : n).map((p, k) => card(p, (many ? off : 0) + k))}</div>

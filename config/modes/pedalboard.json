@@ -3,7 +3,11 @@
   "name": "Pedalboard",
   "icon": "🎸",
   "order": 1,
-  "desc": "One-instrument rig — the mode where nothing can go wrong",
+  "desc": "One instrument, nothing else running.",
+  "tagline": "One instrument",
+  "sound": "player",
+  "own_stomps": true,
+  "edit_structure": false,
   "services": {
     "voice": false,
     "keys": false,

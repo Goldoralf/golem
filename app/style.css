@@ -443,60 +443,9 @@ img.net-qr{background:#f3f4f6; border-radius:10px; padding:6px; box-sizing:borde
 .pk-tile.pk-free{border-style:dashed; opacity:.5; cursor:default; background:transparent}
 
 .mode-body{display:flex; flex-direction:column; min-height:0}
-.mode-detail{flex:1; min-height:0; display:flex; flex-direction:column; gap:9px; overflow:auto;
-  background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:12px 14px}
-.mode-dh{display:flex; align-items:center; gap:12px; flex-wrap:nowrap}
-.mode-dh .grow{flex:1}
-.mode-dh-txt{min-width:0; display:flex; flex-direction:column; gap:1px}
-.mode-dh-txt b{font-size:19px}
-/* action PRIMAIRE libellée : basculer démonte et remonte le rig — un ⏻ de 34 px sans mot était
-   le pire ratio danger/taille de l'app (il pouvait armer Gig, dont l'UI se verrouille). */
-.mode-switch{min-height:46px; padding:0 18px; border-radius:11px; font-size:15px; font-weight:700; flex:none}
-.mode-live{flex:none; min-height:46px; display:flex; align-items:center; padding:0 16px; border-radius:11px;
-  border:1px solid var(--accent); color:var(--accent); font-weight:700; font-size:14px}
-.mode-dh .mini{flex:none; min-width:44px; min-height:44px; font-size:15px}
-.mode-dh .mini.danger{color:var(--metal); border-color:color-mix(in srgb,var(--metal) 45%,var(--line))}
-
-.mode-ico{font-size:30px; line-height:1; flex:none}
-.mode-desc{font-size:12px; color:var(--muted); line-height:1.35}
-/* UNE colonne (2026-09-08) : huit rangées de 44 px, du plus fréquent au plus rare — la page
-   défile, et c'est accepté ici : un réglage de mode se fait posé, pas en jouant. */
-.mode-secs{display:flex; flex-direction:column; gap:5px}
-.mode-sec{display:flex; align-items:center; gap:10px; min-height:44px}
-.mode-sec-lb{flex:none; width:96px; font-weight:700; letter-spacing:.06em; color:var(--muted); white-space:nowrap;
-  text-transform:uppercase; font-size:9px}
-.mode-svcs{display:flex; flex-wrap:wrap; gap:8px; flex:1; min-width:0}
-/* 44 px : le plancher tactile. C'était 21 px avec 4 px de gouttière — un doigt de guitariste
-   touchait « Backing » en visant « Looper », et le faux tap DÉMONTAIT une entrée en silence. */
-.mode-svc{display:inline-flex; align-items:center; gap:6px; min-height:44px; padding:0 14px;
-  border-radius:11px; border:1px solid var(--line); background:var(--panel2);
-  color:var(--muted); font-size:13.5px; font-weight:600; opacity:1}
-.mode-svc.on{color:var(--funk); border-color:color-mix(in srgb,var(--funk) 45%,var(--line));
-  background:color-mix(in srgb,var(--funk) 10%,var(--panel2))}
-.mode-svc.tog{cursor:pointer}
-.mode-svc.tog:hover{border-color:var(--text); color:var(--text)}
-.mode-svc.tog.arm{border-color:#ffb020; color:#ffb020; background:rgba(255,176,32,.1)}   /* couper la dernière entrée : second tap (docs/modes.md §3.2) */
-.mode-svc.fix{color:var(--text); cursor:default}          /* instrument principal : toujours on */
-.mode-svc.absent{border-style:dotted}
-/* CHOIX EXCLUSIF (Live screen, Click, REC, Arrangement, Card) : un SEGMENTÉ, jamais des
-   pastilles. Les pastilles disent « N interrupteurs indépendants » (Inputs, Tools) et le
-   panneau employait la même forme pour les deux — d'où « les boutons on/off sont placés
-   aléatoirement » : ce n'était pas la place, c'était la FORME. Le segmenté du produit
-   (`.tb-seg`) monté au plancher tactile de ce panneau (44 px) et repeint aux couleurs du
-   mode (funk), pour que « choisi » se lise pareil dans les deux formes. */
-.mode-seg{flex:none; border-radius:11px}
-.mode-seg button{min-height:44px; padding:0 14px; font-size:13.5px; font-weight:600}
-.mode-seg button.on{background:color-mix(in srgb,var(--funk) 16%,var(--panel2)); color:var(--funk)}
-.mode-seg button:not(.on):hover{color:var(--text)}
 .mode-flag{font-size:9px; font-weight:800; letter-spacing:.8px; color:var(--warn, #e8a13c);
   text-transform:uppercase; font-style:normal; vertical-align:middle}
 .mode-err{color:#ff7a7a; font-size:12px; margin:0 0 10px}
-/* une LIGNE, pas trois : c'était 58 px de prose imprimée sur un écran d'appareil */
-.mode-foot{margin-top:auto; padding-top:6px; font-size:12px; line-height:1.4}
-.mode-link{display:block; margin-top:4px; color:var(--accent); text-decoration:none; font-size:12px}
-.mode-link:hover{text-decoration:underline}
-
-
 /* modale « New mode » */
 .detail-card.mode-add{max-width:520px}
 .mode-add-lb{display:block; font-size:9px; font-weight:700; letter-spacing:.06em; text-transform:uppercase;
@@ -8404,42 +8353,56 @@ button.linkish{white-space:nowrap}
 .sc-board2.sc-compact .sc-tag{height:15px}
 .sc-board2.sc-compact .sc-rl{padding:4px 6px}
 .sc-board2.sc-compact .sc-link{margin:0 -4px 12px}
-/* LA PAGE MODE (mockups/mode-page.html, C + E, 2026-10-20) : la liste des modes à gauche, la fiche à droite, en trois
-   temps ; ou tous les modes côte à côte. Le sélecteur de vue est dans la barre du haut. */
+/* LA PAGE MODE (mockups/mode-rules.html, 2027-01-02) : les modes à gauche ; à droite la question « qui décide du son »,
+   ce qu'un joueur peut faire, puis les réglages techniques en tuiles. 1024×600, sans défilement. */
 .mode-body{padding-top:12px}
-.mode-split{display:flex; gap:12px; flex:1; min-height:0}
-.mode-side{width:212px; flex:none; display:flex; flex-direction:column; gap:7px}
+.mode-split{display:flex; gap:14px; flex:1; min-height:0}
+.mode-side{width:204px; flex:none; display:flex; flex-direction:column; gap:7px; min-height:0}
 .ms-item{display:flex; gap:10px; align-items:center; text-align:left; border:1px solid var(--line); border-radius:11px; background:var(--panel);
-  padding:8px 11px; color:var(--text); cursor:pointer; position:relative; min-height:58px}
-.ms-item.ms-sel{border-color:#ff5a36; background:rgba(255,90,54,.07)}
-.ms-item.ms-live::after{content:""; position:absolute; top:9px; right:10px; width:7px; height:7px; border-radius:50%; background:#ff5a36}
-.ms-ico{font-size:20px; flex:none; display:inline-flex} .ms-ico svg{width:22px; height:22px}
-.ms-txt{display:flex; flex-direction:column; min-width:0} .ms-txt b{font-size:13.5px}
-.ms-txt small{color:var(--muted); font-size:11px; line-height:1.25; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden}
-.ms-hint{margin-top:auto; font-size:11px}
-.mode-split .mode-detail{flex:1; min-width:0}
-.mode-grp{font-size:10px; font-weight:800; letter-spacing:.12em; text-transform:uppercase; color:var(--sect, #b06cf0);
-  border-top:1px solid var(--line); padding-top:6px; margin-top:2px}
-.mode-grp:first-child{border-top:0; margin-top:0; padding-top:0}
-.ms-view{margin-top:auto; height:34px; border-radius:9px; border:1px solid var(--line); background:var(--panel2); color:var(--text);
-  font-weight:700; font-size:12.5px; cursor:pointer; white-space:nowrap; padding:0 12px}
-.ms-view + .ms-hint{margin-top:0}
-/* dans la disposition C, les rangées de la fiche passent à 36 px : la fiche tient sans défiler (9 rangées, 3 temps) */
-.mode-split .mode-sec{min-height:34px} .mode-split .mode-secs{gap:3px} .mode-split .mode-detail{gap:6px}
-.mode-split .mode-svc, .mode-split .mode-seg button{min-height:34px; height:34px; box-sizing:border-box}
-.mode-split .mode-desc{display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
-.mode-split .mode-dh-txt{min-width:0} .mode-split .mode-secs{gap:2px} .mode-split .mode-grp{padding-top:4px; margin-top:1px}
-button.mode-live{background:transparent; cursor:pointer}
-.mode-split .mode-link{display:inline; margin:0 0 0 8px; font-size:11px}
-.mode-split .mode-foot{font-size:11px; line-height:16px; margin:0; padding:2px 0 0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; flex:none}
+  padding:0 11px; color:var(--text); cursor:pointer; position:relative; height:64px; flex:none}
+.mode-side.many{gap:5px} .mode-side.many .ms-item{height:49px}
+.ms-item.ms-sel{border-color:var(--accent); background:color-mix(in srgb,var(--accent) 12%,var(--panel))}
+.ms-ico{flex:none; display:inline-flex} .ms-ico svg{width:22px; height:22px}
+.ms-txt{display:flex; flex-direction:column; min-width:0} .ms-txt b{font-size:15.5px}
+.ms-txt small{color:var(--muted); font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.ms-on{font-style:normal; font-size:11px; font-weight:750; color:var(--accent)} .ms-item .ms-on{position:absolute; right:10px; top:8px}
+.ms-view{margin-top:auto; min-height:44px; flex:none; border-radius:10px; border:1px solid var(--line); background:var(--panel2); color:var(--text);
+  font-weight:650; font-size:13.5px; cursor:pointer; white-space:nowrap; padding:0 16px}
+.md{flex:1; min-width:0; min-height:0; display:flex; flex-direction:column; gap:10px}
+.md button{font:inherit; color:inherit; cursor:pointer; border:1px solid var(--line); background:var(--panel2); border-radius:10px}
+.md button:focus-visible, .mode-side button:focus-visible{outline:2px solid #fff; outline-offset:2px}
+.md-hd{display:flex; align-items:center; gap:10px; min-height:52px; flex:none} .md-hd>div{flex:1; min-width:0}
+.md-hd h1{margin:0; font-size:24px; line-height:1.15} .md-hd p{margin:2px 0 0; color:var(--muted); font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.md-hd p.bad{color:#ffb020; white-space:normal} .md-hd button, .md-is{min-height:46px; padding:0 18px; font-weight:700; flex:none}
+.md button.primary{background:var(--accent); border-color:var(--accent); color:#160a06}
+.md-is{display:flex; align-items:center; border:1px solid var(--accent); border-radius:10px; color:var(--accent)}
+.md-bx{background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:12px; display:flex; flex-direction:column; gap:8px; flex:none}
+.md-q{font-weight:700; font-size:15px}
+.md-two{display:grid; grid-template-columns:1fr 1fr; gap:8px} .md .md-two button{text-align:left; padding:9px 14px; min-height:66px; border-radius:12px}
+.md-two b{font-size:17px; display:block} .md-two small{color:var(--muted); font-size:13px; line-height:1.3; display:block}
+.md .md-two .on, .md .md-opts .on{border-color:var(--funk); background:color-mix(in srgb,var(--funk) 12%,var(--panel2))} .md-two .on b, .md-opts .on b{color:var(--funk)}
+.md-rl{display:grid; grid-template-columns:1fr 1fr; gap:0 24px}
+.md-r, .md button.md-r{display:flex; align-items:center; gap:10px; min-height:44px; width:100%; border:0; border-top:1px solid var(--line); border-radius:0; background:none; text-align:left; padding:0 4px; font-size:14px}
+.md-r>span{flex:1; min-width:0} .md-r small{color:var(--muted); font-size:12.5px} .md-r .y{color:var(--funk)} .md-r .n{color:var(--muted)}
+.md-sw{width:46px; height:26px; border-radius:99px; background:#39424f; position:relative; flex:none}
+.md-sw::after{content:""; position:absolute; width:20px; height:20px; border-radius:50%; background:#fff; left:3px; top:3px}
+.md-sw.on{background:var(--funk)} .md-sw.on::after{left:23px}
+.md-gr{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; flex:1; min-height:0; grid-auto-rows:minmax(0,1fr)}
+.md .md-gr button{text-align:left; padding:0 14px; display:flex; flex-direction:column; justify-content:center; background:var(--panel); min-width:0; min-height:44px}
+.md-gr small{color:var(--muted); font-size:12px} .md-gr b{font-size:15px; line-height:1.3; max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis} .md-gr .warn b{color:#ffb020}
+.detail-card.md-pop{max-width:520px; padding:18px; display:flex; flex-direction:column; gap:9px}
+.md-pop h2{margin:0; font-size:19px} .md-sub{margin:0; color:var(--muted); font-size:13.5px}
+.md-pop>button{min-height:46px; font-weight:650 !important} .md-pop>button small{color:var(--muted); font-weight:500}
+.md-opts, .md-sws{display:flex; flex-direction:column; gap:7px} .md-opts.two, .md-sws.two{display:grid; grid-template-columns:1fr 1fr; gap:7px 18px}
+.md .md-opts button{min-height:48px; text-align:left; padding:5px 14px} .md-opts b{display:block; font-size:15px} .md-opts small{color:var(--muted); font-size:12.5px}
 .mode-cmp{flex:1; min-height:0; border:1px solid var(--line); border-radius:12px; background:var(--panel); padding:10px 14px; display:flex; flex-direction:column; gap:8px}
-.mode-cmp-h{display:flex; align-items:baseline; gap:12px} .mode-cmp-h b{font-size:15px} .mode-cmp-h .muted{margin-left:auto; font-size:11.5px}
 .mode-mx{border-collapse:collapse; width:100%; font-size:12.5px}
-.mode-mx th, .mode-mx td{border-bottom:1px solid #1b2028; padding:6px 8px; text-align:left; white-space:nowrap; cursor:pointer}
+.mode-mx th, .mode-mx td{border-bottom:1px solid #1b2028; height:29px; padding:0 8px; text-align:left; white-space:nowrap; cursor:pointer}
 .mode-mx th{font-weight:800; font-size:13px} .mode-mx th.mx-live{color:#ff5a36; box-shadow:inset 0 -2px 0 #ff5a36}
 .mx-ico{display:inline-flex; vertical-align:-3px; margin-right:5px; width:16px; height:16px} .mx-ico svg{width:16px; height:16px}
-.mode-mx td.mx-k{text-transform:uppercase; letter-spacing:.08em; font-weight:800; font-size:9.5px; color:var(--muted); cursor:default}
-.mode-mx td.mx-live{background:rgba(255,90,54,.05)} .mode-mx .mc-on{color:var(--funk); font-weight:700} .mode-mx .mc-no{color:#5b6472}
+.mode-mx td.mx-k{color:var(--muted); cursor:default}
+.mode-mx td.mx-live{background:rgba(255,90,54,.05)} .mode-mx .mc-on{color:var(--funk); font-weight:700} .mode-mx .mc-no{color:var(--muted)}
+.mode-cmp-f .ms-view{margin-top:0}
 .mode-cmp-f{margin-top:auto; display:flex; align-items:center; gap:10px}
 .mst-grid{display:grid; grid-template-columns:1.05fr .95fr; gap:18px; align-items:start}
 .mst-grid .mst-l, .mst-grid .mst-r{display:flex; flex-direction:column; gap:8px; min-width:0}

@@ -25,6 +25,13 @@ def _wav(path, seconds=1, rate=8000):
     return str(path)
 
 
+@pytest.fixture(autouse=True)
+def forget_ffmpeg():
+    """has_ffmpeg garde sa réponse 30 s : sans ceci, le « pas de ffmpeg » d'ici passait au fichier de tests suivant."""
+    yield
+    C._HAS_FFMPEG["at"] = -1e9
+
+
 @pytest.fixture
 def no_ffmpeg(monkeypatch):
     """Le résolveur rend un binaire qui n'existe pas, et has_ffmpeg dit non."""

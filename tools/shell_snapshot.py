@@ -1315,7 +1315,7 @@ def section_of(route):
     segs = [x for x in route.split("#/", 1)[-1].split("?")[0].split("/") if x] if "#/" in route else []
     if not segs:
         return "live"
-    hub = {"system": "settings", "systeme": "settings"}.get(segs[0], segs[0])
+    hub = {"system": "settings", "systeme": "settings", "rehearsal": "live"}.get(segs[0], segs[0])
     if hub in ("library", "settings") and len(segs) > 1:
         return hub + "/" + segs[1]
     return hub

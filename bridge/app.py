@@ -2301,6 +2301,8 @@ async def lane_stomp(request: Request, body: dict):
         from .routes_rehearsal import stomp_from_lane
         return await stomp_from_lane(dev, bid, body.get("on"))
     cur = load_preset(state.preset_id) if state.preset_id else None
+    if dev is not None and not modes_mod.players_lead(state.mode) and not modes_mod.rules(state.mode)["own_stomps"]:
+        return JSONResponse({"ok": False, "error": f"in {(state.mode or {}).get('name') or 'this mode'} the preset switches the pedals"}, status_code=403)
     why = lane_stomps.check_toggle(cur, bid, role, person=person, imap=_im.current() if person else None)
     if why:
         return JSONResponse({"ok": False, "error": why}, status_code=403)

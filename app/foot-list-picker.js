@@ -10,13 +10,6 @@ const PER = 15;                                   // 5 rangées × 3 colonnes de
 // la banque de sons d'usine du premier instrument posé sur la carte (guitare -> Factory Guitar)
 export const INSTRUMENT = '@instrument';
 
-export function FootListButton({ lists, value, onOpen }) {
-  const s = ((lists || {}).setlists || []).find(x => x.id === value);
-  return html`<button class=${cls('mode-svc', 'tog', 'on', 'fl-btn')} onClick=${onOpen}
-    title="the list put on the pedalboard when entering this mode — tap to choose">
-    ${value === INSTRUMENT ? '⛓ My instrument\'s bank' : s ? (s.kind === 'sounds' ? '⛓ ' : '▤ ') + (s.name || s.id) : value ? '⚠ ' + value + ' (missing)' : 'Keep'} ▾</button>`;
-}
-
 export function FootListPicker({ lists, value, modeName, onPick, onClose }) {
   // L'USINE MASQUÉE (Settings ▸ Content ▸ Factory) ne se propose plus — sauf la liste que ce mode désigne déjà : on voit ce qu'on a.
   // Masquer n'est pas supprimer : le mode qui la désigne continue de la mettre au pied (docs/factory.md).

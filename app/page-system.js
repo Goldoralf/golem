@@ -12,7 +12,7 @@ import { html, useAsync, useState, useEffect, useRef, post, del, cls, esc, go, s
 import { Icon, ModeIcon } from './icons.js';
 import { usePower } from './power.js';
 import { RecPanel } from './designer-sheets.js';
-import { FootListButton, FootListPicker } from './foot-list-picker.js';   // la liste au pied d'un mode (2026-10-15)
+import { FootListPicker, INSTRUMENT } from './foot-list-picker.js';   // la liste au pied d'un mode (2026-10-15)
 
 // faisabilité par taille de buffer (guitare live @48 kHz, Volt en USB)
 const BUF_HINT = {
@@ -58,21 +58,47 @@ const TOOL_SVCS = ['backing', 'standard', 'sample', 'drummachine', 'looper', 'co
 // dépend de la situation de jeu — un click qui fuit en façade sur scène, jamais.
 const CLICK_MODES = [
   ['off', 'Off', 'the metronome never starts in this mode'],
-  ['preset', 'Per preset', "the Click block of the loaded preset decides — active = it plays"],
+  ['preset', 'Per preset', "the Click block of the loaded preset decides"],
   ['manual', 'Manual', 'a plain on/off switch, independent from presets'],
 ];
 // vues de la page Live (mode.ui.live) — miroir de modes.LIVE_VIEWS côté bridge.
 // docs/live-pages.md (2026-10-15) : la Timeline devient deux pages ; l'id `timeline` reste celui du Concert
 const LIVE_VIEWS = [
-  ['pedalboard', 'Pedalboard', 'the FCB mirror — stomps, scenes, banks. What your feet can reach.'],
-  ['rehearsal', 'Rehearsal', 'pick a section of the song, start the band from it, loop it.'],
-  ['timeline', 'Concert', 'the music stand — readable from 2 m: the section, the bar, what comes next.'],
+  ['pedalboard', 'Pedalboard', 'stomps, scenes and banks, laid out as on the floor'],
+  ['rehearsal', 'Rehearsal', 'pick a section of the song, start the band from it, loop it'],
+  ['timeline', 'Concert', 'readable from 2 m: the section, the bar, what comes next'],
 ];
 
-// LA PAGE MODE (mockups/mode-page.html, propositions C + E retenues le 2026-10-20) : les modes en LISTE à gauche (le mode
-// se lit avant d'être choisi : nom, ce qu'il fait, le point du mode actif, 🔒) et la fiche à droite, en UNE colonne dans
-// l'ordre du 2026-09-08, rangée en trois temps — Who and where · On stage · Time and takes. Seconde vue : tous les modes
-// côte à côte (#/system/mode/compare), un réglage par ligne ; le sélecteur de vue est dans la barre du haut.
+// qui décide du son (mode.sound) — miroir de modes.SOUND_FROM
+const SOUND_FROM = [
+  ['player', 'Each player', 'Everyone explores on their own. Nobody changes someone else’s sound.'],
+  ['preset', 'The preset', 'One preset for the whole band. Each section sets everyone’s scene.'],
+];
+// CE QU'UN JOUEUR PEUT FAIRE, déduit du choix du dessus (docs/modes.md §4.7) : [libellé, oui/non, champ réglable, pourquoi].
+// Un seul interrupteur par cas : celui qui n'aurait aucun effet n'est pas proposé.
+const modeRules = m => { const free = m.sound !== 'preset'; return [
+  ['Choose their own patch and scene', free, '', free ? '' : 'set by section'],
+  ['Use their own stomps', free || m.own_stomps !== false, free ? '' : 'own_stomps', free ? '' : 'from their phone'],
+  ['Play without a preset', free, '', free ? '' : 'make a song first'],
+  ['Change the song structure', free && m.edit_structure !== false, free ? 'edit_structure' : '', free ? 'in a rehearsal' : 'in the Designer only'],
+]; };
+// une entrée de la carte joue-t-elle dans ce mode ? Le veto de son RÔLE, puis celui de l'entrée elle-même
+const nameOfSound = m => (SOUND_FROM.find(o => o[0] === m.sound) || SOUND_FROM[0])[1];
+const roleOn = (m, r) => { const on = k => (m.services || {})[k] !== false; return r === 'keys-pads' ? on('keys') || on('pads') : on(r); };
+const inputOn = (m, role, key) => roleOn(m, role) && !(m.inputs_off || []).includes(key);
+
+// une fenêtre de réglage : un titre, le contenu, Close (touche Échap ou tap à côté)
+function ModePop({ title, sub, onClose, children }) {
+  useEffect(() => { const k = e => e.key === 'Escape' && onClose(); addEventListener('keydown', k); return () => removeEventListener('keydown', k); }, [onClose]);
+  return html`<div class="detail" onClick=${e => e.target.classList.contains('detail') && onClose()}>
+    <div class="detail-card md-pop" role="dialog" aria-modal="true" aria-label=${title}>
+      <h2>${title}</h2>${sub ? html`<p class="md-sub">${sub}</p>` : ''}${children}
+      <button class="md-close" onClick=${onClose}>Close</button></div></div>`;
+}
+
+// LA PAGE MODE (mockups/mode-rules.html, validée le 2027-01-02) : les modes à gauche ; à droite UNE question — qui décide
+// du son — et ce qu'elle permet à un joueur, puis les neuf réglages techniques en tuiles (valeur lisible, un tap ouvre le
+// choix). Seconde vue : tous les modes côte à côte (#/system/mode/compare).
 export function ModePanel({ rig, desktop, platform, view }) {
   const { data, reload } = useAsync(() => fetch('/api/modes').then(r => r.json()), []);
   const { data: cards, reload: reloadCards } = useAsync(() => fetch('/api/cards').then(r => r.json()), []);
@@ -123,21 +149,8 @@ export function ModePanel({ rig, desktop, platform, view }) {
   const reset = m => api('/api/mode/reset', { id: m.id });
 
   const modes = (data && data.modes) || [];
-  // le patch de la carte ACTIVE (state WS) — la carte de mode affiche SES entrées
+  // le patch de la carte ACTIVE (state WS)
   const patchSt = (((rig && rig.state) || {}).inputmap) || {};
-  // ── section Inputs = dérivée du PATCH (couture Soundcard) : chaque instrument patché devient un
-  // chip du mode, avec son label/icône de la carte. Le 1er instrument mélodique (guitar/bass) est
-  // l'instrument PRINCIPAL, toujours monté (fixe) ; les autres entrées (2e guitare, basse, voix,
-  // line) + le contrôleur (keys/pads) sont des services togglables. Plus de liste codée en dur. ──
-  const audioIns = (patchSt.inputs || []).filter(x => x.role && !['none', 'other'].includes(x.role));
-  const primaryIn = audioIns.find(x => ['guitar', 'bass'].includes(x.role));
-  const midiCtl = patchSt.midi;                  // contrôleur MIDI USB (keys / pads / keys-pads)
-  // chips d'entrée audio SUPPLÉMENTAIRES (hors principal) : {key=role, icon=role, label}
-  const extraIns = audioIns.filter(x => x !== primaryIn).map(x => ({ key: x.role, icon: x.role, label: x.label || SVC_LABELS[x.role] || x.role }));
-  // chips du contrôleur MIDI : keys et/ou pads selon son rôle (keys-pads = les deux)
-  const midiIns = !midiCtl || midiCtl.role === 'none' ? []
-    : (midiCtl.role === 'keys-pads' ? ['keys', 'pads'] : [midiCtl.role]).map(k => ({ key: k, icon: k, label: SVC_LABELS[k] || k }));
-  const inChips = [...extraIns, ...midiIns];      // tous les services d'entrée togglables du mode
   // ── carte DÉCLARÉE par le mode : « Any » + toutes les cartes déjà rencontrées (registre
   // gear-registry) + celle qui est branchée. Déclarer une carte, c'est ce qui permet au rack
   // de RAPPELER le mode quand on adopte cette carte (docs/modes.md §4) — et ce qui allume le
@@ -146,7 +159,7 @@ export function ModePanel({ rig, desktop, platform, view }) {
   // ce sont des interfaces qu'on ne joue pas, elles n'ont rien à faire dans un choix de mode.
   const cardIds = [...new Set(((cards || {}).registry || []).filter(c => !c.ignored).map(c => 'hw:' + c.id)
     .concat(patchSt.card ? [patchSt.card] : []))];
-  const cardChoices = [{ id: '', label: 'Any' },
+  const cardChoices = [{ id: '', label: 'Any card' },
     ...cardIds.map(id => ({ id, label: id.replace(/^hw:/, '') }))];
   // ── ESPACE déclaré par le mode : « Home » enregistre pour l'espace perso, « Rehearsal » et
   // « Gig » pour le groupe. Le musicien ne tague plus rien, il choisit un mode. Même contrat
@@ -157,20 +170,9 @@ export function ModePanel({ rig, desktop, platform, view }) {
   // à rien » — n'existe pas ici, on choisit l'espace et c'est tout. Le désarmement, lui, existe
   // toujours : il était un RE-TAP sur la pastille active, que rien à l'écran n'annonçait ; il
   // s'appelle « None » depuis que la rangée est un segmenté (2026-09-20). Même geste, un nom.
-  const spaceChoices = [{ id: '', label: 'None' },
+  const spaceChoices = [{ id: '', label: 'Any space' },
     ...spaces.map(b => ({ id: b.id, label: (b.kind === 'personal' ? '👤 ' : '') + (b.name || b.id) }))];
   const spaceName = id => (spaces.find(b => b.id === id) || {}).name;
-  const svcChip = (m, it) => html`<span
-    class=${cls('mode-svc', 'tog', svcVal(m, it.key) && 'on')}
-    title=${it.label + (svcVal(m, it.key) ? ' — allowed, tap to turn off' : ' — off in this mode, tap to allow')}
-    onClick=${() => !busy && toggleSvc(m, it.key)}>
-    <${Icon} id=${it.icon} /> ${it.label}</span>`;
-  // chip d'un OUTIL logiciel (looper/backing/sample/rec) — pas d'entrée patch, juste le label
-  const toolChip = (m, k) => html`<span
-    class=${cls('mode-svc tog ro-inert', svcVal(m, k) && 'on')}
-    title=${SVC_LABELS[k] + (svcVal(m, k) ? ' — allowed, tap to turn off' : ' — off in this mode, tap to allow')}
-    onClick=${() => !busy && toggleSvc(m, k)}>${SVC_LABELS[k]}</span>`;
-
   // ── MAÎTRE / DÉTAIL (refonte 2026-07-29, rapport de l'agent UX) ───────────────────────────
   // La grille de 8 cartes de 362 px ne tenait pas dans l'écran (2,9 écrans à 800×480 : Gig et
   // Show sous la ligne de flottaison), et surtout elle rendait le geste RARE (éditer un chip)
@@ -202,15 +204,20 @@ export function ModePanel({ rig, desktop, platform, view }) {
   const inputChips = [...(((ioMap || {}).inputs || [])), ...(((ioMap || {}).usb || []).filter(u => u.bound))]
     .filter(e => e.role && e.role !== 'none' && e.nth != null)
     .map(e => ({ key: e.role + '#' + e.nth, label: e.name, icon: e.role, person: e.person_name }));
-  const inputOff = (m, k) => ((m && m.inputs_off) || []).includes(k);
   // COUPER LA DERNIÈRE ENTRÉE JOUÉE demande un second tap (docs/modes.md §3.2, 2026-10-24) : un testeur Windows avait
   // coupé « Guitar 1 », sa seule entrée, dans Pedalboard — chaque son guitare était refusé, sans qu'il le relie au mode
-  const toggleInput = (m, k) => { const off = new Set(m.inputs_off || []);
-    if (!off.has(k) && inArm !== k && inputChips.every(c => c.key === k || off.has(c.key))) {
+  const toggleInput = (m, it) => { const k = it.key, off = new Set(m.inputs_off || []), on = inputOn(m, it.icon, k);
+    if (on && inArm !== k && inputChips.every(c => c.key === k || !inputOn(m, c.icon, c.key))) {
       setInArm(k); setTimeout(() => setInArm(a => a === k ? null : a), 3000); return; }
     setInArm(null);
-    if (off.has(k)) off.delete(k); else off.add(k);
-    api('/api/mode/update', { id: m.id, inputs_off: [...off] }); };
+    if (on) off.add(k); else off.delete(k);
+    // rallumer une entrée dont le mode coupe TOUT le rôle : le rôle revient, les autres entrées du rôle restent coupées
+    const body = { id: m.id, inputs_off: [...off] };
+    if (!on && !roleOn(m, it.icon)) {
+      body.services = { ...(m.services || {}), ...Object.fromEntries((it.icon === 'keys-pads' ? ['keys', 'pads'] : [it.icon]).map(r => [r, true])) };
+      body.inputs_off = [...new Set([...off, ...inputChips.filter(c => c.icon === it.icon && c.key !== k).map(c => c.key)])];
+    }
+    api('/api/mode/update', body); };
   const ioSet = async body => { await post('/api/inputmap', { card: ioCard, kind: 'input', ...body })
     .catch(e => setErr((e && e.body && e.body.error) || String(e)));   // « nothing plugged on USB 3 » doit se LIRE
     loadIo(); };
@@ -235,143 +242,97 @@ export function ModePanel({ rig, desktop, platform, view }) {
     reloadRec();
   };
 
-  // ancre de doc (docs/user-docs.md §4) : mode.row.<rangée> — « Live screen » -> mode.row.live-screen
-  const sectionRow = (label, body) => html`<div class="mode-sec" data-doc=${'mode.row.' + label.toLowerCase().replace(/ /g, '-')}>
-    <span class="mode-sec-lb">${label}</span><div class="mode-svcs">${body}</div></div>`;
-
-  // ── DEUX SÉMANTIQUES, DEUX FORMES (2026-09-20 : « les boutons on/off sont placés
-  // aléatoirement sans logique ») ───────────────────────────────────────────────────────────────
-  // Ce panneau mélangeait deux choses derrière LA MÊME pastille verte : « UN choix parmi
-  // plusieurs » (Live screen, Click, REC, Arrangement, Card) et « N interrupteurs indépendants »
-  // (Inputs, Tools). L'œil ne pouvait pas les distinguer — et l'ordre s'y ajoutait : REC disait
-  // « Off · On » pendant qu'Arrangement disait « ON · OFF », en capitales.
-  //   choix exclusif  -> SEGMENTÉ (`.tb-seg`, la forme que le produit emploie déjà partout pour
-  //                      « un parmi N » : rôle de la Library, banks des presets) ;
-  //   interrupteurs   -> pastilles (inchangées) ;
-  //   ordre           -> le MOINS actif d'abord, toujours : Off · On, Off · Per preset · Manual ;
-  //   casse           -> « Off » / « On », jamais « OFF » / « ON ».
-  // Une ACTION (✎, ＋ card) ne rentre jamais dans le segment : elle n'est pas un des choix.
-  const segRow = (label, opts, cur, onPick, after) => sectionRow(label, html`
-    <div class="tb-seg mode-seg">
-      ${opts.map(([v, lb, ttl]) => html`<button class=${cls('ro-inert', v === cur && 'on')} title=${ttl}
-        onClick=${() => !busy && v !== cur && onPick(v)}>${lb}</button>`)}
-    </div>${after || ''}`);
+  // ── LES NEUF TUILES : la valeur se lit sans ouvrir ; un tap ouvre le choix dans une fenêtre ─────────────────────
+  const [pop, setPop] = useState(null);
+  const set = (k, v) => api('/api/mode/update', { id: cur2.id, [k]: v });
+  const footName = v => { const l = ((lists || {}).setlists || []).find(x => x.id === v);
+    return v === INSTRUMENT ? 'Sounds of the instrument' : l ? l.name || l.id : v && !lists ? '…' : v ? v + ' (missing)' : 'Keep the current list'; };
+  const nIn = cur2 ? inputChips.filter(c => inputOn(cur2, c.icon, c.key)).length : 0;
+  const nTools = cur2 ? TOOL_SVCS.filter(k => svcVal(cur2, k)).length : 0;
+  const nameOf = (opts, v) => (opts.find(o => o[0] === v) || [, v])[1];
+  const takeTag = m => ({ show: 'Show', gig: 'Gig' })[m.take_kind || (m.id === 'gig' ? 'gig' : 'rehearsal')] || 'Rehearsal';
+  const cardGone = m => m.card && patchSt.card && m.card !== patchSt.card;
+  const tiles = m => [
+    spaces.length ? ['space', 'Space', m.band ? spaceName(m.band) || 'Unknown space' : 'Any space', m.band && !spaceName(m.band)] : null,
+    ['card', 'Sound card', m.card ? m.card.replace(/^hw:/, '') + (cardGone(m) ? ' (not connected)' : '') : 'Any card', cardGone(m)],
+    ['inputs', 'Inputs', !inputChips.length ? 'None assigned' : !nIn ? 'None on' : nIn + ' of ' + inputChips.length + ' on', !nIn],
+    ['tools', 'Tools', nTools ? nTools + ' of ' + TOOL_SVCS.length + ' on' : 'None on'],
+    ['live-screen', 'Live screen', nameOf(LIVE_VIEWS, (m.ui || {}).live || 'pedalboard')],
+    ['foot-list', 'Foot list', footName(m.foot_list)],
+    ['click', 'Click', nameOf(CLICK_MODES, m.click_mode || 'manual')],
+    ['rec', 'Recording', !svcVal(m, 'perfrec') ? 'Off' : m.rec_scope === 'set' ? 'On, whole set' : 'On'],
+    ['arrangement', 'Arrangement', svcVal(m, 'arrangement') ? 'On' : 'Off'],
+  ].filter(Boolean);
+  // « un parmi N » : des lignes, un tap choisit et ferme ; la phrase dit ce que le choix change
+  const choice = (opts, now, onPick) => html`<div class=${cls('md-opts', opts.length > 5 && 'two')}>${opts.map(([v, lb, why]) => html`
+    <button class=${cls('ro-inert', v === now && 'on')} aria-pressed=${v === now} disabled=${busy}
+      onClick=${() => { if (v !== now) onPick(v); setPop(null); }}><b>${esc(lb)}</b>${why ? html`<small>${why}</small>` : ''}</button>`)}</div>`;
+  // « N interrupteurs indépendants » : on reste dans la fenêtre
+  const switches = rows => html`<div class=${cls('md-sws', rows.length > 5 && 'two')}>${rows.map(([k, lb, on, tap, small]) => html`
+    <button class="md-r ro-inert" role="switch" aria-checked=${on} disabled=${busy} onClick=${tap}>
+      <span>${lb}${small ? html` <small>${small}</small>` : ''}</span><i class=${cls('md-sw', on && 'on')}></i></button>`)}</div>`;
+  const popBody = m => ({
+    space: () => html`<${ModePop} title=${'Space in ' + m.name} sub="Where the takes recorded in this mode go." onClose=${() => setPop(null)}>
+      ${choice(spaceChoices.map(b => [b.id, b.label, b.id ? '' : 'keeps the space already chosen']), m.band || '', v => set('band', v))}<//>`,
+    card: () => html`<${ModePop} title=${'Sound card in ' + m.name} sub="Plugging the chosen card brings this mode back." onClose=${() => setPop(null)}>
+      ${choice(cardChoices.map(c => [c.id, c.label, c.id && c.id === patchSt.card ? 'connected' : '']), m.card || '', v => set('card', v))}
+      <button class="edit-only" onClick=${() => { setPop(null); setNewCard({ id: '', name: '', inputs: 8, outputs: 8 }); }}>Declare another card</button><//>`,
+    inputs: () => html`<${ModePop} title=${'Inputs in ' + m.name} sub=${inputChips.length ? 'The inputs this mode plays.' : 'No input has an instrument yet.'} onClose=${() => setPop(null)}>
+      ${switches(inputChips.map(it => [it.key, esc(it.label), inputOn(m, it.icon, it.key), () => toggleInput(m, it), inArm === it.key ? 'tap again: nothing would play' : it.person ? esc(it.person) : '']))}
+      ${ioCard ? html`<button class="edit-only" onClick=${() => { setPop(null); setIoOpen(true); }}>Name the inputs of ${esc(ioCard)}</button>` : ''}<//>`,
+    tools: () => html`<${ModePop} title=${'Tools in ' + m.name} onClose=${() => setPop(null)}>
+      ${switches(TOOL_SVCS.map(k => [k, SVC_LABELS[k], svcVal(m, k), () => toggleSvc(m, k)]))}<//>`,
+    'live-screen': () => html`<${ModePop} title=${'Live screen in ' + m.name} onClose=${() => setPop(null)}>
+      ${choice(LIVE_VIEWS, (m.ui || {}).live || 'pedalboard', v => set('live_view', v))}<//>`,
+    'foot-list': () => html`<${FootListPicker} lists=${lists} value=${m.foot_list || ''} modeName=${m.name}
+      onPick=${v => v !== (m.foot_list || '') && set('foot_list', v)} onClose=${() => setPop(null)} />`,
+    click: () => html`<${ModePop} title=${'Click in ' + m.name} onClose=${() => setPop(null)}>
+      ${choice(CLICK_MODES, m.click_mode || 'manual', v => set('click_mode', v))}<//>`,
+    rec: () => html`<${ModePop} title=${'Recording in ' + m.name} onClose=${() => setPop(null)}>
+      ${choice([[false, 'Off', 'the recorder cannot start here'], [true, 'On', 'takes are tagged ' + takeTag(m)]], !!svcVal(m, 'perfrec'), () => toggleSvc(m, 'perfrec'))}
+      <button class="edit-only" onClick=${() => { setPop(null); setRecOpen(true); }}>Recorder settings <small>${recSummary(recGlobal)}, every mode</small></button><//>`,
+    arrangement: () => html`<${ModePop} title=${'Arrangement in ' + m.name} onClose=${() => setPop(null)}>
+      ${choice([[false, 'Off', 'the sections do not play by themselves'], [true, 'On', "the loaded song's arrangement plays"]], !!svcVal(m, 'arrangement'), () => toggleSvc(m, 'arrangement'))}<//>`,
+  })[pop];
+  const lockedHere = cur.ui && cur.ui.locked;
 
   return html`<div class="pg-body mode-body">
-    ${err ? html`<p class="mode-err">✗ ${err}</p>` : ''}
-
-    ${view === 'compare' ? html`<${ModeCompare} modes=${modes} curId=${curId} spaceName=${spaceName} lists=${lists}
+    ${view === 'compare' ? html`${err ? html`<p class="mode-err">${err}</p>` : ''}<${ModeCompare} modes=${modes} curId=${curId} spaceName=${spaceName} lists=${lists}
         patchCard=${patchSt.card} onOpen=${id => { setSel(id); go('system/mode'); }} />` : html`<div class="mode-split">
-    ${/* LA LISTE (proposition C) : chaque mode se LIT — nom, ce qu'il fait, le point du mode actif, 🔒 d'un mode verrouillé.
-          Elle SÉLECTIONNE, elle n'active pas (règle du 2026-07-29) : l'activation reste « ⏻ Switch to » dans la fiche. */''}
-    <nav class="mode-side" data-doc="mode.list">
-      ${modes.map(m => html`<button class=${cls('ms-item', cur2 && m.id === cur2.id && 'ms-sel', m.id === curId && 'ms-live')}
-        data-doc=${'mode.item:' + m.id} title=${m.desc || m.name} onClick=${() => setSel(m.id)}>
+    ${/* la liste SÉLECTIONNE, elle n'active pas (règle du 2026-07-29) : lire Gig ne doit pas verrouiller l'écran */''}
+    <nav class=${cls('mode-side', modes.length > 6 && 'many')} data-doc="mode.list">
+      ${modes.map(m => html`<button class=${cls('ms-item', cur2 && m.id === cur2.id && 'ms-sel')} aria-current=${!!cur2 && m.id === cur2.id}
+        data-doc=${'mode.item:' + m.id} title=${m.desc || m.name} onClick=${() => { setSel(m.id); setErr(null); }}>
         <span class="ms-ico"><${ModeIcon} mode=${m} /></span>
-        <span class="ms-txt"><b>${m.name}${m.ui && m.ui.locked ? ' 🔒' : ''}</b><small>${(m.desc || '').split(/ — |\. /).slice(0, 2).join(' — ')}</small></span>
-      </button>`)}
-      ${/* LE SÉLECTEUR DE VUE (« un bouton switch quelque part », 2026-10-20) : en bas de la liste ici, en bas du tableau
-            dans la vue comparée — la barre du haut n'a pas la place (il y masquait Connect et About) */''}
-      <button class="ms-view" data-doc="mode.compare" onClick=${() => go('system/mode/compare')} title="every mode side by side">▦ All modes side by side</button>
-      <span class="ms-hint muted">The red dot is the mode the rig runs.</span>
+        <span class="ms-txt"><b>${esc(m.name)}</b><small>${esc(m.tagline || m.desc || '')}</small></span>
+        ${m.id === curId ? html`<em class="ms-on">Active</em>` : ''}</button>`)}
+      <button class="ms-view" data-doc="mode.compare" onClick=${() => go('system/mode/compare')}>Compare the modes</button>
     </nav>
-    ${cur2 ? html`<section class="mode-detail" data-doc="mode.detail">
-      <header class="mode-dh">
-        <span class="mode-ico"><${ModeIcon} mode=${cur2} /></span>
-        <div class="mode-dh-txt">
-          <b>${cur2.name}${cur2.ui && cur2.ui.locked ? html` <span title="locked UI — only Live is reachable">🔒</span>` : ''}
-            ${cur2._custom ? html` <em class="mode-flag">custom</em>` : cur2._modified ? html` <em class="mode-flag">edited</em>` : ''}
-            ${cur2.perf_boost && (!desktop || platform === 'win32') ? html` <em class="mode-flag" title="switching to this mode turns the CPU boost on (Dashboard) — other modes turn it off">⚡ CPU boost</em>` : ''}</b>
-          ${/* ce qu'une prise faite ici dira d'elle-même à golem.fm — Show / Gig / Rehearsal */''}
-          <span class="mode-desc"><em class="mode-flag rec-kind" title="recordings made in this mode carry this tag for golem.fm">REC · ${
-            ({ show: 'Show', gig: 'Gig' })[cur2.take_kind || (cur2.id === 'gig' ? 'gig' : cur2.id === 'show' ? 'show' : 'rehearsal')] || 'Rehearsal'}</em> ${cur2.desc}${cur2.card
-            ? html` · waits for ${esc(cur2.card.replace(/^hw:/, ''))}${patchSt.card && cur2.card !== patchSt.card
-                ? html` <em class="mode-flag">not connected</em>` : ''}`
-            : ''}${cur2.band
-            ? html` · records to ${spaceName(cur2.band)
-                ? esc(spaceName(cur2.band))
-                : html`<em class="mode-flag">space unknown</em>`}`
-            : ''}</span>
-        </div>
-        <span class="grow"></span>
-        ${cur2.id === curId
-          ? html`<span class="mode-live" data-doc="mode.state" title="this is the mode the rig is running">⏻ Active</span>`
-          : html`<button class="primary mode-switch edit-only" data-doc="mode.state" disabled=${busy}
-              title=${'switch the rig to ' + cur2.name + ' — the current mode turns off'}
-              onClick=${() => pick(cur2.id)}>⏻ Switch to ${cur2.name}</button>`}
-        ${cur2._modified ? html`<button class="mini edit-only" disabled=${busy} title="back to the shipped definition"
-          onClick=${() => reset(cur2)}>↺</button>` : ''}
-        ${cur2._custom ? html`<button class="mini danger edit-only" disabled=${busy || cur2.id === curId}
-          title=${cur2.id === curId ? 'switch mode first' : 'delete this custom mode'}
-          onClick=${() => { reset(cur2); setSel(null); }}>🗑</button>` : ''}
+    ${cur2 ? html`<section class="md" data-doc="mode.detail">
+      <header class="md-hd">
+        <div><h1>${esc(cur2.name)}${cur2._custom ? html` <em class="mode-flag">custom</em>` : cur2._modified ? html` <em class="mode-flag">edited</em>` : ''}
+            ${cur2.perf_boost && (!desktop || platform === 'win32') ? html` <em class="mode-flag" title="this mode turns the CPU boost on (Dashboard)">CPU boost</em>` : ''}</h1>
+          ${err ? html`<p class="bad" role="alert">${esc(err)}</p>`
+            : lockedHere ? html`<p class="bad">${esc(cur.name)} is locked. Hold the golem logo 2 seconds to leave it.</p>` : html`<p>${esc(cur2.desc || '')}</p>`}</div>
+        ${cur2._modified ? html`<button class="edit-only" disabled=${busy} title="back to the shipped definition" onClick=${() => reset(cur2)}>Reset</button>` : ''}
+        ${cur2._custom ? html`<button class="edit-only" disabled=${busy || cur2.id === curId} title=${cur2.id === curId ? 'switch mode first' : 'delete this custom mode'}
+          onClick=${() => { reset(cur2); setSel(null); }}>Delete</button>` : ''}
+        ${cur2.id === curId ? html`<span class="md-is" data-doc="mode.state">Active</span>`
+          : html`<button class="primary edit-only" data-doc="mode.state" disabled=${busy} title=${cur2.ui && cur2.ui.locked ? 'locks the screen on Live: hold the golem logo 2 seconds to leave' : ''}
+              onClick=${() => pick(cur2.id)}>Switch to ${esc(cur2.name)}</button>`}
       </header>
-
-      ${/* UNE COLONNE (retour 2026-09-08, après deux colonnes le 07) : les rangées dans l'ordre du mainteneur — Space,
-            Card, Inputs · Tools, Live screen, Foot list · Click, REC, Arrangement — en trois temps (2026-10-20). La liste
-            des modes à gauche a rendu la hauteur des tuiles : la fiche tient. */''}
-      <div class="mode-secs">
-      <div class="mode-grp" data-doc="mode.group.who">Who and where</div>
-      ${spaces.length ? segRow('Space',
-        spaceChoices.map(b => [b.id, b.label, b.id ? 'takes recorded in this mode go to ' + b.label
-                                                   : 'this mode declares no space — takes stay where the rig already sends them']),
-        cur2.band || '', v => api('/api/mode/update', { id: cur2.id, band: v })) : ''}
-      ${/* CARTE attendue par le mode : « Any » = le mode ne réclame rien et survit à un
-            changement d'interface ; un id = il attend CETTE carte. ＋ card déclare une carte
-            jamais branchée ici (le 8×8 du batteur) — c'est une action, donc hors du segment. */''}
-      ${segRow('Card',
-        cardChoices.map(c => [c.id, c.label,
-          c.id ? (c.id === patchSt.card ? c.id + ' — connected right now' : c.id + ' — this mode waits for that card')
-               : 'any card — this mode never gets swapped out']),
-        cur2.card || '', v => api('/api/mode/update', { id: cur2.id, card: v }),
-        html`<span class="mode-svc tog io-edit edit-only" title="declare a card that was never plugged here (the drummer's 8×8) — name it, count its inputs, then name them"
-          onClick=${() => setNewCard({ id: '', name: '', inputs: 8, outputs: 8 })}>＋ card</span>`)}
-      ${sectionRow('Inputs', html`
-        ${inputChips.map(it => html`<span class=${cls('mode-svc tog ro-inert', !inputOff(cur2, it.key) && 'on', inArm === it.key && 'arm')}
-          title=${it.label + (it.person ? ' · ' + it.person : '') + (inputOff(cur2, it.key) ? ' — off in this mode, tap to play it' : ' — played in this mode, tap to leave it out')}
-          onClick=${() => !busy && toggleInput(cur2, it.key)}><${Icon} id=${it.icon} /> ${inArm === it.key ? 'tap again — nothing would play in this mode' : esc(it.label)}</span>`)}
-        ${!inputChips.length ? html`<span class="mode-svc absent" title="no input patched — tap ✎ to assign instruments">— none patched</span>` : ''}
-        ${ioCard ? html`<span class="mode-svc tog io-edit edit-only" title=${'name and assign the inputs of ' + ioCard + (cur2.card ? '' : ' (the connected card — declare a card above to prepare another one)')}
-          onClick=${() => setIoOpen(true)}>✎ ${esc(ioCard)}</span>` : ''}`)}
-      <div class="mode-grp" data-doc="mode.group.stage">On stage</div>
-      ${sectionRow('Tools', TOOL_SVCS.map(k => toolChip(cur2, k)))}
-      ${/* TOOLS : des interrupteurs INDÉPENDANTS, d'où des pastilles et non un segmenté —
-            on peut allumer Backing sans éteindre Looper. Même grammaire pour Inputs. */''}
-      ${/* La page Live n'est pas la même selon la situation : au pied on veut le miroir du
-            pédalier, en Show on veut le pupitre (setlist, PLAY, position). C'est une DONNÉE du
-            mode — cf. docs/archive/show-mode.md §6. Sans ce réglage, Show affichait le pédalier et ne
-            servait à rien. */''}
-      ${segRow('Live screen', LIVE_VIEWS, (cur2.ui || {}).live || 'pedalboard',
-        v => api('/api/mode/update', { id: cur2.id, live_view: v }))}
-      ${/* LA LISTE AU PIED (patch-as-preset §7, 2026-09-30) : un DÉFAUT posé en entrant dans le mode —
-            « Keep » = le mode ne touche pas au pied ; le tap « On the foot » reste libre ensuite */''}
-      ${/* un BOUTON qui ouvre un modal, plus un segmenté : une case par setlist débordait dès la septième (2026-10-15) */''}
-      ${sectionRow('Foot list', html`<${FootListButton} lists=${lists} value=${cur2.foot_list || ''} onOpen=${() => setFootPick(true)} />`)}
-      ${footPick ? html`<${FootListPicker} lists=${lists} value=${cur2.foot_list || ''} modeName=${cur2.name}
-        onPick=${v => v !== (cur2.foot_list || '') && api('/api/mode/update', { id: cur2.id, foot_list: v })}
-        onClose=${() => setFootPick(false)} />` : ''}
-      <div class="mode-grp" data-doc="mode.group.time">Time and takes</div>
-      ${segRow('Click', CLICK_MODES, cur2.click_mode || 'manual',
-        v => api('/api/mode/update', { id: cur2.id, click_mode: v }))}
-      ${/* Off = le veto du service `perfrec` (l'enregistrement ne démarre pas ici, l'arrêt passe
-            toujours) ; On = ce mode enregistre, avec LA config globale ; ✎ ouvre son tiroir — le
-            même panneau que la feuille du bloc Rec du Designer, la même config, hors du segment
-            parce que c'est une action et pas un troisième choix. */''}
-      ${segRow('REC',
-        [[false, 'Off', "this mode never records — the recorder can't start here (stop always works)"],
-         [true, 'On', 'this mode records — with the recorder settings (✎), shared by every mode and preset']],
-        !!svcVal(cur2, 'perfrec'), () => toggleSvc(cur2, 'perfrec'),
-        html`<span class="mode-svc tog edit-only" title=${'recorder settings, shared by every mode and preset: ' + recSummary(recGlobal) + ' — tap to edit'}
-          onClick=${() => setRecOpen(true)}>✎</span>
-        <small class="mode-rec-sum" title=${recSummary(recGlobal)}>${recSummary(recGlobal)}</small>`)}
-
-      ${/* ARRANGEMENT (2026-09-08) : le service existait dans la donnée depuis le 30 juillet
-            mais aucune rangée ne le montrait — Off en Gig et Pedalboard sans que rien ne le dise.
-            Le mode dit si l'automation TOURNE ici ; le preset dit s'il en a une (docs/arrangement.md §7 bis). */''}
-      ${segRow('Arrangement',
-        [[false, 'Off', 'no automation in this mode — the block stays editable, it just does not fire'],
-         [true, 'On', 'the arrangement of the loaded song plays in this mode']],
-        !!svcVal(cur2, 'arrangement'), () => toggleSvc(cur2, 'arrangement'))}
+      <div class="md-bx">
+        <div class="md-q" data-doc="mode.group.sound">Who sets the sound?</div>
+        <div class="md-two">${SOUND_FROM.map(([v, lb, why]) => html`<button class=${cls('ro-inert', (cur2.sound || 'player') === v && 'on')} aria-pressed=${(cur2.sound || 'player') === v}
+          disabled=${busy} onClick=${() => (cur2.sound || 'player') !== v && set('sound', v)}><b>${lb}</b><small>${why}</small></button>`)}</div>
+        <div class="md-q" data-doc="mode.group.rules">What can a player do here?</div>
+        <div class="md-rl">${modeRules(cur2).map(([lb, yes, k, why]) => { const t = html`<span>${lb}${why ? html` <small>· ${why}</small>` : ''}</span>`;
+          return k ? html`<button class="md-r ro-inert" role="switch" aria-checked=${yes} disabled=${busy} onClick=${() => set(k, !yes)}>${t}<i class=${cls('md-sw', yes && 'on')}></i></button>`
+            : html`<div class="md-r">${t}<b class=${yes ? 'y' : 'n'}>${yes ? 'Yes' : 'No'}</b></div>`; })}</div>
       </div>
+      <div class="md-gr" data-doc="mode.group.settings">${tiles(cur2).map(([k, lb, v, warn]) => html`<button data-doc=${'mode.row.' + k} class=${cls(warn && 'warn')} onClick=${() => setPop(k)}>
+        <small>${lb}</small><b>${esc(v)}</b></button>`)}</div>
+      ${pop && popBody(cur2) ? popBody(cur2)() : ''}
       ${newCard ? html`<div class="detail" onClick=${e => e.target.classList.contains('detail') && setNewCard(null)}>
         <div class="detail-card sm">
           <button class="close" onClick=${() => setNewCard(null)}>×</button>
@@ -429,7 +390,7 @@ export function ModePanel({ rig, desktop, platform, view }) {
               </select>` : html`<span class="muted">—</span>`}
             </div>`; })}
           </div>`}
-          <div class="sbs-ft"><span class="muted io-hint">One person can hold several inputs. Which inputs a mode plays: the chips on the Inputs row.</span><span class="grow"></span><button class="primary" onClick=${() => setIoOpen(false)}>Done</button></div>
+          <div class="sbs-ft"><span class="muted io-hint">One person can hold several inputs. Which inputs a mode plays: its Inputs setting.</span><span class="grow"></span><button class="primary" onClick=${() => setIoOpen(false)}>Done</button></div>
         </div></div>` : ''}
       ${recOpen ? html`<div class="detail" onClick=${e => e.target.classList.contains('detail') && setRecOpen(false)}>
         <div class="detail-card rec-mode-card">
@@ -439,11 +400,6 @@ export function ModePanel({ rig, desktop, platform, view }) {
           <${RecPanel} svc=${{ recSrc: { ...recGlobal, rec_mode: recGlobal.mode }, onRecSrc: setRec, recInputs: (patchSt.inputs || []).filter(e => e.role && e.role !== 'none') }} />
           <div class="sbs-ft"><span class="grow"></span><button class="primary" onClick=${() => setRecOpen(false)}>Done</button></div>
         </div></div>` : ''}
-      <p class="muted mode-foot">
-        What's mounted and touchable. A joined bar is one choice · separate pills switch on and off.
-        <a class="mode-link" href="#/system/gear/sound">✎ Patch inputs on Soundcard →</a>
-        ${cur.ui && cur.ui.locked ? html` <b>Locked mode — hold the golem logo 2 s to exit.</b>` : ''}
-      </p>
     </section>` : ''}
     </div>`}
   </div>`;
@@ -466,8 +422,7 @@ function ModeCompare({ modes, curId, spaceName, lists, patchCard, onOpen }) {
     const d = maps[cardOf(m)];
     if (!d) return '…';
     const all = [...(d.inputs || []), ...((d.usb || []).filter(u => u.bound))].filter(e => e.role && e.role !== 'none' && e.nth != null);
-    const roleOn = r => r === 'keys-pads' ? (on(m, 'keys') || on(m, 'pads')) : on(m, r);
-    const played = all.filter(e => roleOn(e.role) && !((m.inputs_off || []).includes(e.role + '#' + e.nth)));
+    const played = all.filter(e => inputOn(m, e.role, e.role + '#' + e.nth));
     if (!all.length) return '—';
     return played.length === 1 && all.length > 1 ? played[0].name + ' only' : played.length + ' of ' + all.length;
   };
@@ -475,28 +430,28 @@ function ModeCompare({ modes, curId, spaceName, lists, patchCard, onOpen }) {
   const foot = m => { if (m.foot_list === '@instrument') return "instrument's bank";   // docs/modes.md §2
     const x = ((lists || {}).setlists || []).find(l => l.id === m.foot_list); return x ? x.name || x.id : m.foot_list ? m.foot_list : 'keep'; };
   const label = (opts, v) => (opts.find(o => o[0] === v) || [, v])[1];
+  const yes = i => m => modeRules(m)[i][1] ? 'Yes' : 'No';
   const ROWS = [
+    ['Who sets the sound', m => nameOfSound(m)],
+    ['Own patch and scene', yes(0)], ['Own stomps', yes(1)], ['Play without a preset', yes(2)], ['Change the structure', yes(3)],
     ['Space', m => spaceName(m.band) || '—'],
-    ['Card', m => m.card ? m.card.replace(/^hw:/, '') : 'Any'],
+    ['Sound card', m => m.card ? m.card.replace(/^hw:/, '') : 'Any'],
     ['Inputs', inputs],
     ['Tools', tools],
     ['Live screen', m => label(LIVE_VIEWS, (m.ui || {}).live || 'pedalboard')],
     ['Foot list', foot],
     ['Click', m => label(CLICK_MODES, m.click_mode || 'manual')],
-    ['REC', m => on(m, 'perfrec') ? 'On' : 'Off'],
+    ['Recording', m => on(m, 'perfrec') ? 'On' : 'Off'],
     ['Arrangement', m => on(m, 'arrangement') ? 'On' : 'Off'],
   ];
-  const tone = v => (v === 'Off' || v === '—' || v === 'keep' || v === 'Any') ? 'mc-no' : v === 'On' ? 'mc-on' : '';
-  const live = modes.find(m => m.id === curId);
+  const tone = v => (v === 'Off' || v === 'No' || v === '—' || v === 'keep' || v === 'Any') ? 'mc-no' : v === 'On' || v === 'Yes' ? 'mc-on' : '';
   return html`<section class="mode-cmp" data-doc="mode.table">
-    <div class="mode-cmp-h"><b>Modes side by side</b><span class="muted">tap a column to open that mode · the dot is the mode the rig runs</span></div>
     <table class="mode-mx"><thead><tr><th></th>${modes.map(m => html`<th class=${cls(m.id === curId && 'mx-live')} onClick=${() => onOpen(m.id)}>
-      <span class="mx-ico"><${ModeIcon} mode=${m} /></span>${m.name}${m.ui && m.ui.locked ? ' 🔒' : ''}${m.id === curId ? ' ●' : ''}</th>`)}</tr></thead>
+      <span class="mx-ico"><${ModeIcon} mode=${m} /></span>${esc(m.name)}${m.id === curId ? html` <em class="ms-on">Active</em>` : ''}</th>`)}</tr></thead>
     <tbody>${ROWS.map(([k, f]) => html`<tr><td class="mx-k">${k}</td>${modes.map(m => { const v = f(m);
       return html`<td class=${cls(tone(v), m.id === curId && 'mx-live')} onClick=${() => onOpen(m.id)}>${v}</td>`; })}</tr>`)}</tbody></table>
-    <div class="mode-cmp-f"><button class="ms-view" onClick=${() => go('system/mode')} title="back to one mode, every setting">▤ One mode</button>
-      <span class="muted">The inputs one by one and the six tools: open a mode.</span><span class="grow"></span>
-      ${live ? html`<button class="mode-live" onClick=${() => onOpen(live.id)}>⏻ Active: ${live.name}</button>` : ''}</div>
+    <div class="mode-cmp-f"><button class="ms-view" onClick=${() => go('system/mode')}>Back to one mode</button>
+      <span class="muted">Tap a column to open that mode.</span></div>
   </section>`;
 }
 

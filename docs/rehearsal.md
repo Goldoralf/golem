@@ -44,8 +44,8 @@ A pedalboard is a patch controller **or** a preset controller, never both at onc
   difference, and the pedalboard stays a preset controller. A player who takes their own sound detaches **their**
   lane only; the others stay on the preset.
 - **Who sets the sound is a field of the mode**, `sound`: `player` (open) or `preset` (closed). The rest of the table
-  follows from it. Two details are meant to stay adjustable per mode: own stomps when the preset decides, and editing
-  the structure (PROPOSED, mockup [`mockups/mode-rules.html`](../mockups/mode-rules.html)).
+  follows from it, except two switches: own stomps from a phone when the preset decides, and editing the structure of
+  a rehearsal when the players do ([modes.md](modes.md) §4.7; the page is Settings ▸ Mode).
 - Entering Gig or Show without a preset is refused, and the message says what to do: make the song first (§7).
 
 ## 4. One player, one patch

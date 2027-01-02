@@ -81,7 +81,7 @@ function SongTable({ R, v, rows, onBack }) {
       ${view.map(s => html`<div class="h"><b>${esc(s.name)}</b><small>${s.bars} bars</small></div>`)}
       ${rows.slice(rp * ROWS, rp * ROWS + ROWS).map(r => html`<div class="p"><em>${ROLE_TAG[r.role]}</em><span><b>${esc(r.patch_name)}</b><small>${esc(whoOf(r))}</small></span></div>
         ${view.map(s => { const c = s.cells[r.key]; return !c ? html`<span></span>` : html`<button class=${cls('c', c.mute && 'mute', c.check && 'check')} style=${'--c:' + colorOf(r, c.scene)}
-          onClick=${() => setCell({ sec: s.id, key: r.key })}><strong>${c.mute ? '–' : c.scene}</strong><span><b>${c.mute ? 'Silent' : esc(c.scene_name || 'Scene ' + c.scene)}</b><small>${c.mute ? '' : esc(stompsOf(c))}</small></span></button>`; })}`)}
+          disabled=${!v.can_edit} onClick=${() => setCell({ sec: s.id, key: r.key })}><strong>${c.mute ? '–' : c.scene}</strong><span><b>${c.mute ? 'Silent' : esc(c.scene_name || 'Scene ' + c.scene)}</b><small>${c.mute ? '' : esc(stompsOf(c))}</small></span></button>`; })}`)}
     </div>
     <div class="rh-tb out" style=${'--n:' + view.length}>
       <div class="p"><span><b>New preset</b><small class=${cls(over && 'bad')}>${v.scenes.length} of ${v.max_scenes} scenes</small></span></div>
@@ -127,14 +127,15 @@ export function RehearsalSession({ rig }) {
   const discard = async () => { if (await ask({ title: 'Discard this rehearsal?', body: 'The players’ choices and the sections are forgotten. Patches, songs and takes are kept.', ok: 'Discard', danger: true })) { await R.act('discard'); setSel(null); } };
   const shown = secs.slice(pg * COLS, pg * COLS + COLS);
   return html`<div class="rh">
-    <div class="rh-hd"><h1>Rehearsal</h1><em>${secs.length ? `${secs.length} section${secs.length > 1 ? 's' : ''} · ${secs.reduce((a, s) => a + s.bars, 0)} bars` : rows.length ? 'Play, then add the first section.' : 'Tap a player to choose a patch.'}</em>
+    <div class="rh-hd"><h1>Rehearsal</h1><em>${secs.length ? `${secs.length} section${secs.length > 1 ? 's' : ''} · ${secs.reduce((a, s) => a + s.bars, 0)} bars` : rows.length ? v.can_edit ? 'Play, then add the first section.' : 'The structure is fixed in this mode.' : 'Tap a player to choose a patch.'}</em>
       <span class="sp"></span><${Pages} at=${pg} n=${pages} set=${setPage} what="sections" />
-      <button onClick=${discard}>Discard</button><button disabled=${!v.can_undo} onClick=${() => S({ op: 'undo' })}>Undo</button>
+      <button onClick=${discard}>Discard</button>${v.can_edit ? html`<button disabled=${!v.can_undo} onClick=${() => S({ op: 'undo' })}>Undo</button>` : ''}
       <button class="primary" disabled=${!secs.length || !rows.length} onClick=${() => setTable(true)}>Make it a song</button></div>
     <div class="rh-secs">${shown.map((s, i) => html`<button class=${cls('rh-sec', cur && s.id === cur.id && 'on')} aria-pressed=${!!cur && s.id === cur.id} onClick=${() => setSel(s.id)}>
         <small>${pg * COLS + i + 1}</small><b>${esc(s.name)}</b><small>${s.bars} bars</small></button>`)}
-      ${shown.length < COLS ? html`<button class="rh-sec add" disabled=${!rows.length || R.busy} onClick=${() => setNames('add')}>+ Section<small>${rows.length ? 'keeps what you play now' : ''}</small></button>` : ''}</div>
-    ${cur ? html`<div class="rh-tool"><button class="nm" onClick=${() => setNames(cur.id)}>${esc(cur.name)} ▾</button>
+      ${shown.length < COLS && v.can_edit ? html`<button class="rh-sec add" disabled=${!rows.length || R.busy} onClick=${() => setNames('add')}>+ Section<small>${rows.length ? 'keeps what you play now' : ''}</small></button>` : ''}</div>
+    ${cur && !v.can_edit ? html`<div class="rh-tool"><b>${esc(cur.name)}</b><span class="rh-note">The structure is fixed in this mode.</span><span class="sp"></span>
+      <button onClick=${() => R.act('listen', { id: cur.id })}>Listen</button></div>` : cur ? html`<div class="rh-tool"><button class="nm" onClick=${() => setNames(cur.id)}>${esc(cur.name)} ▾</button>
       <button aria-label="fewer bars" disabled=${cur.bars <= 1} onClick=${() => S({ op: 'set', id: cur.id, bars: cur.bars - 1 })}>−</button><b>${cur.bars} bars</b>
       <button aria-label="more bars" onClick=${() => S({ op: 'set', id: cur.id, bars: cur.bars + 1 })}>+</button><span class="sp"></span>
       <button onClick=${() => R.act('listen', { id: cur.id })} title="everyone takes the sound of this section">Listen</button>

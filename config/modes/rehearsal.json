@@ -3,7 +3,11 @@
  "name": "Rehearsal",
  "icon": "🥁",
  "order": 4,
- "desc": "Rehearsal studio — your rig + band multitrack recorder",
+ "desc": "Each player explores. The song takes shape while you play.",
+ "tagline": "Explore, then build",
+ "sound": "player",
+ "own_stomps": true,
+ "edit_structure": true,
  "services": {
   "voice": true,
   "keys": true,

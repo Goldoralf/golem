@@ -74,7 +74,7 @@ def list_modes():
     factory, local = _read_dir(MODES_DIR), _read_dir(LOCAL_DIR)
     out = []
     for mid, m in {**factory, **local}.items():
-        m = dict(m)
+        m = filled(m, factory.get(mid))
         m["_factory"] = mid in factory
         m["_modified"] = mid in factory and mid in local
         m["_custom"] = mid not in factory
@@ -84,7 +84,56 @@ def list_modes():
 
 
 def factory_def(mode_id):
-    return _read_dir(MODES_DIR).get(mode_id)
+    m = _read_dir(MODES_DIR).get(mode_id)
+    return filled(m, m) if m else None
+
+
+# ── QUI DÉCIDE DU SON, ET CE QU'UN JOUEUR PEUT FAIRE (docs/rehearsal.md §3, docs/modes.md §4.7) ──────────────────
+# sound : « player » = chaque joueur son patch, sa scène, ses stomps ; « preset » = un preset pour tout le groupe.
+# Le reste en DÉCOULE, sauf un réglage par cas : `own_stomps` (le preset décide : les stomps depuis un téléphone)
+# et `edit_structure` (les joueurs explorent : la structure de la répète).
+SOUND_FROM = ("player", "preset")
+RULES = {"sound": "player", "own_stomps": True, "edit_structure": True}
+# le DÉBUT des descriptions livrées jusqu'au 2027-01-02 : une surcharge locale en garde une copie que personne n'a écrite
+OLD_DESC = ("One-instrument rig — the mode where", "Everything on — the full rig", "Play along — backing tracks",
+            "Rehearsal studio — your rig + band multitrack", "On stage — locked UI, nothing touchable")
+
+
+def filled(m, factory=None):
+    """Le mode avec ses règles explicites. Une surcharge locale écrite avant ces champs ne les porte pas : la définition
+    LIVRÉE répond, sinon un Gig personnalisé deviendrait un mode ouvert."""
+    f = factory or {}
+    m = dict(m)
+    for k, dflt in RULES.items():
+        ok = (lambda v: v in SOUND_FROM) if k == "sound" else (lambda v: isinstance(v, bool))
+        if not ok(m.get(k)):
+            m[k] = f[k] if ok(f.get(k)) else dflt
+    if f.get("desc") and str(m.get("desc") or "").startswith(OLD_DESC):
+        m["desc"] = f["desc"]
+    if f.get("tagline") and not m.get("tagline"):
+        m["tagline"] = f["tagline"]
+    return m
+
+
+def rules(mode=None):
+    """{sound, own_stomps, edit_structure} d'un mode (le courant par défaut), champs manquants comblés."""
+    m = mode if mode is not None else current()
+    m = filled(m or {}, _read_dir(MODES_DIR).get((m or {}).get("id")))
+    return {k: m[k] for k in RULES}
+
+
+def players_lead(mode=None):
+    """Les joueurs explorent-ils dans ce mode ?"""
+    return rules(mode)["sound"] == "player"
+
+
+def sound_refusal(m, body):
+    """Passer le mode ACTIF à « The preset » pendant une répète la laisserait jouer dans un mode qui la refuse."""
+    from . import store
+    from .state import state
+    if (body or {}).get("sound") == "preset" and (state.mode or {}).get("id") == m.get("id") and state.preset_id == store.REHEARSAL_ID:
+        return "a rehearsal is playing: make it a song first, or load a song"
+    return None
 
 
 def save_local(mode):
@@ -105,7 +154,9 @@ EDITABLE = ("name", "icon", "desc", "services", "click_mode", "inputs_off", "car
             # d'une setlist de morceaux ou d'une bank de sons ; null / "" = le mode ne touche pas au pied
             "foot_list",
             # les widgets des pages de /live (docs/live-pages.md §5) : {page: {slot: widget | null}}
-            "widgets")
+            "widgets",
+            # qui décide du son, et ce qu'un joueur peut faire (docs/modes.md §4.7)
+            "sound", "own_stomps", "edit_structure")
 # ce qui ne s'édite JAMAIS à distance ni par ce chemin : le verrou et la forme du kiosk (`ui.locked`,
 # `ui.pages`, `ui.boot` — un verrou posé du web enferme l'écran), `perf_boost`, `perfrec_mode`, `take_kind`
 NEVER_REMOTE = ("ui", "locked", "pages", "boot", "perf_boost", "perfrec_mode", "take_kind", "order", "id")
@@ -135,6 +186,11 @@ def validate_update(body, known_cards=None, known_bands=None):
         out.append(("click_mode", f"one of {', '.join(CLICK_MODES)}"))
     if "live_view" in body and body["live_view"] not in LIVE_VIEWS:
         out.append(("live_view", f"one of {', '.join(LIVE_VIEWS)}"))
+    if "sound" in body and body["sound"] not in SOUND_FROM:
+        out.append(("sound", f"one of {', '.join(SOUND_FROM)}"))
+    for k in ("own_stomps", "edit_structure"):
+        if k in body and not isinstance(body[k], bool):
+            out.append((k, "true or false"))
     if "widgets" in body:
         wg = body["widgets"]
         if not isinstance(wg, dict):
@@ -188,6 +244,11 @@ def apply_update(m, body):
             m[k] = body[k].strip()[:80]
     if body.get("click_mode") in CLICK_MODES:
         m["click_mode"] = body["click_mode"]
+    if body.get("sound") in SOUND_FROM:
+        m["sound"] = body["sound"]
+    for k in ("own_stomps", "edit_structure"):
+        if isinstance(body.get(k), bool):
+            m[k] = body[k]
     if body.get("live_view") in LIVE_VIEWS:                        # la vue de /live (ui.live) — enfin écrite
         ui = dict(m.get("ui") or {})
         ui["live"] = body["live_view"]
@@ -241,12 +302,13 @@ def doc(m):
             "live_view": live_view(m), "click_mode": click_mode(m),
             "perfrec": m.get("perfrec_mode") or None, "perfrec_mode": m.get("perfrec_mode") or None,
             "take_kind": take_kind(m), "locked": bool(ui.get("locked")), "perf_boost": bool(m.get("perf_boost")),
-            "foot_list": m.get("foot_list") or None, "widgets": widgets(m)}
+            "foot_list": m.get("foot_list") or None, "widgets": widgets(m), **rules(m)}
 
 
 def vocab():
     """Les vocabulaires que le widget ne doit pas coder en dur."""
     return {"services": list(SERVICES), "click_modes": list(CLICK_MODES), "live_views": dict(LIVE_VIEWS),
+            "sound": list(SOUND_FROM),
             "widget_slots": WIDGET_SLOTS, "widget_sizes": {k: list(v) for k, v in WIDGET_SIZES.items()},
             "editable": list(EDITABLE)}
 
@@ -315,20 +377,6 @@ def card_of(mode):
     Un mode sans carte n'est jamais invalidé par un changement d'interface."""
     c = (mode or {}).get("card")
     return c.strip() if isinstance(c, str) and c.strip() else None
-
-
-# ── sound : QUI DÉCIDE DU SON (docs/rehearsal.md §3) ─────────────────────────────────────────────
-# « player » : chaque joueur son patch, sa scène, ses stomps ; on joue sans preset. « preset » : un preset pour tout le
-# groupe, ses sections posent la scène de chacun.
-SOUND_FROM = ("player", "preset")
-
-
-def players_lead(mode=None):
-    """Les joueurs explorent-ils dans ce mode ? Une surcharge locale écrite avant ce champ ne le porte pas : c'est alors
-    la définition LIVRÉE du mode qui répond — sinon un Gig personnalisé deviendrait un mode ouvert."""
-    m = mode if mode is not None else current()
-    v = (m or {}).get("sound") or (factory_def((m or {}).get("id")) or {}).get("sound")
-    return (v if v in SOUND_FROM else "player") == "player"
 
 
 TAKE_KINDS = ("rehearsal", "gig", "show")

@@ -37,10 +37,10 @@ overrides, take tags); the `name` is what the UI shows.
 
 | id | Displayed name | Situation (`desc`) | Tools off | `ui.pages` | `ui.live` | `click_mode` | `perfrec_mode` | `take_kind` | Other |
 |---|---|---|---|---|---|---|---|---|---|
-| `pedalboard` | **Pedalboard** 🎸 | One-instrument rig — "the mode where nothing can go wrong" | **all** services `false` (voice, keys, pads, looper, backing, perfrec, sample, arrangement, standard, drummachine, compo, drums) | all | — (→ `pedalboard`) | `off` | — | `rehearsal` | |
-| `studio` | **Home** 🏠 | Everything on — the full rig at home (default) | none | all | `pedalboard` | `manual` | `manual` | `rehearsal` | `DEFAULT_ID` |
-| `accompaniment` | **Jam** 🔁 | Play along: backing, standards, drum machine drive the session | `looper` | all | `timeline` | `preset` | `manual` | `rehearsal` | |
-| `rehearsal` | **Rehearsal** 🥁 | Rehearsal studio — your rig + band recorder | — | all | `rehearsal` | `manual` | `auto` | `rehearsal` | |
+| `pedalboard` | **Pedalboard** 🎸 | One instrument, nothing else running | **all** services `false` (voice, keys, pads, looper, backing, perfrec, sample, arrangement, standard, drummachine, compo, drums) | all | — (→ `pedalboard`) | `off` | — | `rehearsal` | |
+| `studio` | **Home** 🏠 | The full rig at home, every tool available (default) | none | all | `pedalboard` | `manual` | `manual` | `rehearsal` | `DEFAULT_ID` |
+| `accompaniment` | **Jam** 🔁 | Play along with a backing track, a chart or the drum machine | `looper` | all | `timeline` | `preset` | `manual` | `rehearsal` | |
+| `rehearsal` | **Rehearsal** 🥁 | Each player explores; the song takes shape while playing | — | all | `rehearsal` | `manual` | `auto` | `rehearsal` | |
 | `gig` | **Gig** 🎤 | On stage — locked UI, the take covers the whole set | `compo` | `["live"]` | `timeline` | `preset` | `manual` | `gig` | `ui.locked: true`, `rec_scope: "set"`, `perf_boost: true` |
 
 **Rehearsal keeps the arrangement on** (2026-10-21). Its Live screen is the Rehearsal page, whose gestures
@@ -129,7 +129,7 @@ nothing would play in this mode"); a second tap within three seconds applies it.
 | `ui.widgets` | widgets of the Live pages, `{page: {slot: widget \| null}}` | `widgets()`, [live-pages.md](live-pages.md) |
 | `click_mode` | `off` \| `preset` \| `manual` (§4.3) | `click_mode()` |
 | `perfrec_mode` | `manual` (REC button on /live) \| `auto` (records as soon as /live is open) | `app/page-live.js`, `app/live-stageboard.js` |
-| `sound` | `player` (default: each player their own patch) \| `preset` (one preset for the band; Gig). A rehearsal cannot enter a `preset` mode ([rehearsal.md](rehearsal.md) §3). Not editable yet | `players_lead()` |
+| `sound`, `own_stomps`, `edit_structure` | who sets the sound, and what a player can do (§4.7) | `rules()`, `players_lead()` |
 | `rec_scope` | `song` (default) \| `set` (§4.4) | `rec_scope()` |
 | `take_kind` | what a take recorded in this mode says about itself (§4.5) | `take_kind()` |
 | `perf_boost` | CPU governor `performance` while in this mode — and always while the Golem Engine runs, whatever the mode (2026-11-13) | `routes_system.wants_boost()` / `apply_perf_for_mode()` |
@@ -198,6 +198,25 @@ A mode may declare `card`. When a card is **adopted** (`POST /api/cards/adopt`, 
   (Pedalboard with the factory set);
 - a mode with no card never triggers anything; a **locked** mode is never left.
 
+### 4.7 Who sets the sound
+
+`sound` is the one question of a mode ([rehearsal.md](rehearsal.md) §3). `player`: each player has their own patch,
+scene and stomps, and plays without a preset. `preset`: one preset for the whole band, whose sections set everyone's
+scene. What a player can do follows from it, with **one switch per case** — a switch that would change nothing is not
+offered:
+
+| | `sound: "player"` | `sound: "preset"` |
+|---|---|---|
+| Own patch and scene | yes | no |
+| Own stomps | yes | `own_stomps` (default `true`): stomps **from a phone**. The pedalboard always keeps its switches |
+| Play without a preset | yes | no: a rehearsal that plays must become a song first (409 `needs_song`) |
+| Change the structure | `edit_structure` (default `true`, Pedalboard `false`): the sections of a rehearsal | only in the Designer |
+
+Making the **active** mode `preset` while a rehearsal plays is refused the same way, from the page and from golem.fm.
+A local overlay written before these fields takes the shipped values (`modes.filled`); a custom mode defaults to
+`player`. All three are in `EDITABLE`, so `mode-set` accepts them. `tagline` is the short line of the shipped modes in
+the list.
+
 ## 5. Creating and editing modes
 
 - At most **8 modes** (`modes.MAX_MODES`, published as `max` by `GET /api/modes`; checked server-side too).
@@ -219,7 +238,7 @@ Endpoints (`bridge/routes_modes.py`):
 `/api/mode/update`, `/new` and `/reset` are admin writes (`bridge/auth.py`).
 
 `modes.EDITABLE` = `name, icon, desc, services, click_mode, inputs_off, card, band, live_view, foot_list,
-widgets`. `apply_update()` is the single edit path for the rack sheet **and** the golem.fm job: services are
+widgets, sound, own_stomps, edit_structure`. `apply_update()` is the single edit path for the rack sheet **and** the golem.fm job: services are
 filtered to known keys as booleans, texts are trimmed to 80 characters, `card`/`band`/`foot_list` set to
 `""`/`null` **remove** the field (never an empty string stored).
 

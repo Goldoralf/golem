@@ -509,6 +509,9 @@ def _bars(v):
 def edit_section(body):
     """op = add {name, bars, after} | copy {id} | set {id, name?, bars?} | move {id, by} | remove {id} | capture {id}
     | cell {id, player, scene?, stomp?, on?, mute?, all?, previous?} | undo."""
+    from . import modes
+    if not modes.rules(state.mode)["edit_structure"]:
+        raise Refused(f"the song structure is fixed in {(state.mode or {}).get('name') or 'this mode'}: change it in Settings ▸ Mode")
     with _lock():
         d = _need()
         op, secs = body.get("op"), d["sections"]
@@ -669,7 +672,8 @@ def view(only=None):
                        colors=src.get("colors"), scenes=[{"id": s["id"], "name": s.get("name")} for s in src["scenes"]],
                        blocks=board(src, sc["id"], st))
         rows.append(row)
-    out = {"open": d is not None, "allowed": modes.players_lead(state.mode), "players": rows, "playing": state.preset_id == store.REHEARSAL_ID,
+    out = {"open": d is not None, "allowed": modes.players_lead(state.mode),
+           "can_edit": modes.rules(state.mode)["edit_structure"], "players": rows, "playing": state.preset_id == store.REHEARSAL_ID,
            "max_scenes": len(SCENE_IDS), "rev": (d or {}).get("rev"), "error": state.rig_error}
     if d is None:
         return out

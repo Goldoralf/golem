@@ -239,8 +239,8 @@ Anchors carried today:
 | `tab.<id>` | a tab of a hub (`tab.tones`, `tab.gear`…) | `lib.js` (`HubPage`) |
 | `songs.patch:<patch id>` | a patch card of Songs ▸ Patches | `page-patches.js` |
 | `designer.sheet` | an open block drawer | `designer-sheets.js` |
-| `mode.list`, `mode.item:<id>`, `mode.compare`, `mode.detail`, `mode.state` | Settings ▸ Mode: the list, one mode, ▦ All modes side by side, the open sheet, ⏻ Active / ⏻ Switch to (the latter hidden in `?shell=ro`) | `page-system.js` |
-| `mode.group.<who\|stage\|time>`, `mode.row.<space\|card\|inputs\|tools\|live-screen\|foot-list\|click\|rec\|arrangement>`, `mode.table` | the three parts of a mode's sheet, one row, the comparison table | `page-system.js` |
+| `mode.list`, `mode.item:<id>`, `mode.compare`, `mode.detail`, `mode.state` | Settings ▸ Mode: the list, one mode, Compare the modes, the open sheet, Active / Switch to (the latter hidden in `?shell=ro`) | `page-system.js` |
+| `mode.group.<sound\|rules\|settings>`, `mode.row.<space\|card\|inputs\|tools\|live-screen\|foot-list\|click\|rec\|arrangement>`, `mode.table` | the two questions and the settings of a mode, one setting's tile, the comparison table | `page-system.js` |
 | `setlists.card:<list id>`, `setlists.kind`, `setlists.lines`, `setlists.line.<n>`, `setlists.banks`, `setlists.detail`, `setlists.grid` | Songs ▸ Banks & Setlists: a list's card, the open list's kind, its lines, one line (1-based), ⇅ Banks, the right side, the bank grid | `page-setlist-groups.js` |
 | `setlists.facts`, `setlists.players`, `setlists.edit-song` | an open line: Preset · Tempo · Tuning · Capo, the players of its preset, ✎ Edit the song | `page-setlist-groups.js` |
 | `live.setlists` | the open "What the pedalboard plays" picker | `live-bankbar.js` |

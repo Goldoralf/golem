@@ -3,7 +3,11 @@
  "name": "Jam",
  "icon": "🔁",
  "order": 3,
- "desc": "Play along — backing tracks, standards, the drum machine and the looper drive the session · recordings tagged Rehearsal",
+ "desc": "Play along with a backing track, a chart or the drum machine.",
+ "tagline": "Play along",
+ "sound": "player",
+ "own_stomps": true,
+ "edit_structure": true,
  "services": {
   "voice": true,
   "keys": true,

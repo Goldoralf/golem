@@ -3,7 +3,11 @@
  "name": "Home",
  "icon": "🏠",
  "order": 2,
- "desc": "Everything on — the full rig at home (default)",
+ "desc": "The full rig at home, every tool available.",
+ "tagline": "The full rig",
+ "sound": "player",
+ "own_stomps": true,
+ "edit_structure": true,
  "services": {
   "voice": true,
   "keys": true,

@@ -222,6 +222,9 @@ async def update_mode(body: dict):
     guard = _guard_locked_active(mid)
     if guard:
         return guard
+    why = modes_mod.sound_refusal(m, body)
+    if why:
+        return JSONResponse({"error": why, "needs_song": True}, status_code=409)
     # UN chemin pour la feuille et le job `mode-set` de golem.fm (modes.apply_update / commit — addendum
     # 2026-09-26 de docs/modes.md) : c'est là que `live_view` est enfin écrit.
     modes_mod.apply_update(m, body)
@@ -337,6 +340,7 @@ async def new_mode(body: dict):
         new["icon"] = b["icon"].strip()[:24]
     if isinstance(b.get("desc"), str) and b["desc"].strip():
         new["desc"] = b["desc"].strip()[:160]
+    new.pop("tagline", None)                                  # le sous-titre livré parle du mode d'origine
     new["order"] = max((x.get("order", 0) for x in existing), default=0) + 1
     saved = modes_mod.save_local(new)
     return {"ok": True, "mode": saved}

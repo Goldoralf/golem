@@ -200,7 +200,7 @@ def settings(t):
     """Settings : chaque onglet ; changer de mode et revenir (Gig : verrouillé, et en SORTIR) ; Health ▸ Run ;
     Content ; Connect sans réseau ; About."""
     t.step("Settings ▸ Mode", t.goto("#/system/mode"))
-    t.step("mode Rehearsal", t.tap(title="Rehearsal studio"), settle=2000)
+    t.step("mode Rehearsal", t.tap(title="Each player explores"), settle=2000)
     t.step("confirm if asked", lambda p: t.find("Switch", exact=False).click(timeout=2000))
     t.step("mode Jam", t.tap(title="Play along"), settle=2000)
     t.step("confirm if asked", lambda p: t.find("Switch", exact=False).click(timeout=2000))
@@ -210,7 +210,7 @@ def settings(t):
     t.step("Designer in Gig (hidden: lands on Live)", t.goto("#/designer"), settle=1000)
     t.step("leave Gig: hold the logo 2 s", t.hold(".tb-brand"), settle=1500)
     t.step("Settings after Gig", t.goto("#/system/mode"), settle=1500)
-    t.step("back to Home", t.tap(title="Everything on"), settle=2000)
+    t.step("back to Home", t.tap(title="The full rig at home"), settle=2000)
     t.step("confirm if asked", lambda p: t.find("Switch", exact=False).click(timeout=2000))
     t.step("every mode side by side", t.tap(title="every mode side by side"))
     t.step("Settings ▸ System", t.goto("#/system/sys"))

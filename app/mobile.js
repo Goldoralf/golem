@@ -245,6 +245,8 @@ function MinePage({ st, c, onTuner }) {
   const myTarget = c.person && (((st.compo || {}).targets) || {})[c.person];
   const tap = async b => { setErr(''); const r = await post('/api/lane/stomp', { block: b.id, on: !b.on }).catch(e => e.body || null);
     if (!r || r.ok === false) setErr((r && r.error) || 'the rack did not answer'); };
+  // le preset décide et ce mode garde les stomps (docs/modes.md §4.7) : l'état se lit, il ne se touche pas
+  const fixed = (st.mode || {}).sound === 'preset' && (st.mode || {}).own_stomps === false;
   const cur = L.midi ? (L.instruments || []).find(x => x.scene === st.scene_id) : null;
   return html`<div class="c-page">
     ${myTarget ? html`<div class="c-card c-compo" title="armed from golem.fm (Follow Golem): your next Riff tap writes into this song">
@@ -261,9 +263,10 @@ function MinePage({ st, c, onTuner }) {
       <div class="c-card"><span class="c-lbl">By scene</span><div class="c-list">${(L.instruments || []).map(x => html`<div class=${cls('c-row', x.muted && 'dim', x.scene === st.scene_id && 'cur')}>
         <span class="n">${x.scene}</span>${x.muted ? 'muted' : x.name}<small>${x.scene_name || ''}${x.scene === st.scene_id ? ' · now' : ''}</small></div>`)}</div></div>`
     : html`<div class="c-card slim"><span class="c-lbl">Scene ${st.scene_id || '—'}</span><div class="c-mid">${L.mute ? 'muted in this scene' : (L.state && !L.implicit ? L.state : 'this scene’s own settings')} <span class="c-sub">· ${L.input}</span></div></div>`}
-    ${L.blocks.length ? html`<div class="c-pedals">${L.blocks.map(b => html`<button class=${cls('c-pd', b.on && 'on', b.live && 'live')} onClick=${() => tap(b)}>
-      <span class="g">${ICON[b.type] || '•'}</span><b>${shortBlockName(b)}</b><small>${b.foot ? '#' + b.foot : 'TAP'} · ${b.on ? 'ON' : 'OFF'}</small></button>`)}</div>`
+    ${L.blocks.length ? html`<div class="c-pedals">${L.blocks.map(b => html`<button class=${cls('c-pd', b.on && 'on', b.live && 'live')} disabled=${fixed} onClick=${() => tap(b)}>
+      <span class="g">${ICON[b.type] || '•'}</span><b>${shortBlockName(b)}</b><small>${b.foot ? '#' + b.foot : fixed ? '' : 'TAP'} · ${b.on ? 'ON' : 'OFF'}</small></button>`)}</div>`
       : !L.capture_modules ? html`<p class="c-sub pad">No pedal to switch on this line.</p>` : ''}
+    ${fixed && L.blocks.length ? html`<p class="c-sub pad">In ${st.mode.name}, the preset switches the pedals.</p>` : ''}
     ${err ? html`<p class="c-err">${err}</p>` : ''}
     <${PhoneCaptures} preset=${st.preset_id} scene=${st.scene_id} lane=${L.id} />
     <div class="c-card slim row"><span class="c-lbl">Scene level</span><b class="right">${L.mute ? 'muted' : dbTxt(L.level)}</b></div>

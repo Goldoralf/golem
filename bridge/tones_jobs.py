@@ -1598,7 +1598,7 @@ def _mode_set(job):
     if refused:
         raise RuntimeError("refused, nothing written: " + "; ".join(f"{k}: {why}" for k, why in refused))
     if (state.mode or {}).get("id") == mid:
-        why = _active_mode_busy()
+        why = _active_mode_busy() or _modes.sound_refusal(m, fields)
         if why:
             raise RuntimeError(f"refused: {mid} is the active mode and {why}")
     _modes.apply_update(m, fields)

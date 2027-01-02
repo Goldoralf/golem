@@ -320,7 +320,7 @@ def _songtempo_lua(tmp_path):
     a = src.index("SONGTEMPO = {")
     b = src.index("\nend\n", src.index("local function set_tempo (bpm, song)")) + 5
     c = src.index("SONGTEMPO.push = function")
-    d = src.index("local function write_livemap ()")
+    d = src.index("local function write_livemap (")
     lua = lupa.LuaRuntime(unpack_returned_tuples=True)
     lua.execute("""
       LOG, MAP, PUSHED, ARP = {}, 120, {}, {}

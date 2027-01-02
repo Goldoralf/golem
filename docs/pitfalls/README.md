@@ -63,6 +63,7 @@ of a subsystem before changing it.
 - Same preset sounds different per OS, A2 capture plays dry → configure VST3 like LV2; read capture architecture → [plugins.md](plugins.md#same-plugin-family-different-sound-per-os)
 - "Installed" plugin crashes or stalls → test alone + stall test before offering; quarantine as data → [plugins.md](plugins.md#installed-is-not-validated-quarantine-is-data)
 - Echo with every delay off → IR file contains a late impulse; `check-irs.py` → [plugins.md](plugins.md#ir-files-can-contain-an-echo)
+- Golem Engine: every knob and pedal dead after a Dexed/Vital is replaced → a JUCE VST3 must die on the thread that made it: `GRAVE` in `golem_watch.lua` → [plugins.md](plugins.md#a-juce-vst3-destroyed-on-another-thread-waits-forever)
 
 ## MIDI
 

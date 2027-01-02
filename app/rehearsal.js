@@ -145,7 +145,7 @@ export function RehearsalSession({ rig }) {
     <div class=${cls('rh-pls', v.players.length > 8 && 'many')}>${v.players.map(p => html`<${PlayerCard} row=${p} foot=${v.foot === p.key} onOpen=${() => setOpen(p.key)} />`)}</div>
     ${!v.playing && rows.length ? html`<div class="rh-tool"><span class="rh-note">${esc(st.preset_name || 'Another sound')} is playing, not this rehearsal.</span><span class="sp"></span>
       <button class="primary" disabled=${R.busy} onClick=${() => R.act('start')}>Play the rehearsal</button></div>` : ''}
-    <div class="rh-ft">${R.err || v.error ? html`<span class="rh-err" role="alert">${esc(R.err || v.error)}</span>` : html`<span>Each player changes only their own sound. Loading another patch cuts the whole band for a moment: best done between two songs.</span>`}</div>
+    <div class="rh-ft">${R.err || v.error ? html`<span class="rh-err" role="alert">${esc(R.err || v.error)}</span>` : html`<span>${v.alone ? 'Each player changes only their own sound, patch included: the others keep playing.' : 'Each player changes only their own sound. Loading another patch cuts the whole band for a moment: best done between two songs.'}</span>`}</div>
     ${row ? html`<${PlayerSheet} R=${R} row=${row} foot=${v.foot === row.key} onClose=${() => setOpen(null)} />` : ''}
     ${names ? html`<${Overlay} title=${names === 'add' ? 'New section' : 'Rename the section'} onClose=${() => setNames(null)}>
       <div class="rh-names">${NAMES.map(n => html`<button onClick=${() => pickName(n)}>${n}</button>`)}</div>

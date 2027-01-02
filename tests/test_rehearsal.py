@@ -245,3 +245,173 @@ def test_gig_refuse_une_repete_et_le_telephone_d_un_autre(rack, client, monkeypa
     assert client.post("/api/rehearsal/player/guitar-1", json={"scene": "B"}).status_code == 403
     assert client.post("/api/rehearsal/section", json={"op": "add", "name": "X"}).status_code == 403
     assert client.post("/api/rehearsal/player/bass-1", json={"scene": "A"}).status_code == 200
+
+
+# ── §9 : le patch d'UN joueur change, le moteur garde les pistes des autres ───────────────────
+def _sigs():
+    """Les signatures des pistes de la session, par le vrai compilateur et le vrai plan du Golem Engine."""
+    from bridge import compile_rig
+    from bridge.engine import ardour, ardour_plan
+    p = store.migrate_config(RH.live_preset(overlay=True))
+    store.ensure_volume(p)
+    plan = ardour_plan.build(compile_rig.plan_preset(scene_bake.to_paths_preset(p, state.scene_id or p["scenes"][0]["id"], union=True)))
+    ardour.sign_tracks(plan)
+    return {t["name"]: t["sig"] for t in plan["tracks"]}
+
+
+def test_swapping_one_player_keeps_every_other_track(rack):
+    RH.start()
+    for key, pid in {"guitar-1": "factory-guitar-jazz-box", "guitar-2": "factory-guitar-funk-drive", "bass-1": "factory-bass-fingers-pocket",
+                     "voice-1": "factory-voice-clean-lead"}.items():
+        if not P.get_patch(pid):
+            role = key.split("-")[0]
+            pid = next(x["id"] for x in P.list_patches() if x.get("role") == role)
+        RH.set_patch(key, pid)
+    foot = RH.read()["foot"]
+    mine = lambda k, n: k in n
+    a = _sigs()
+    assert len(a) >= 4
+    for key in ("guitar-2", "bass-1", foot):
+        role = key.split("-")[0]
+        now = RH.read()["players"][key]["patch"]
+        other = next(x["id"] for x in P.list_patches() if x.get("role") == role and x["id"] != now)
+        RH.set_patch(key, other)
+        b = _sigs()
+        assert {n: s for n, s in a.items() if not mine(key, n)} == {n: s for n, s in b.items() if not mine(key, n)}, key
+        assert {n: s for n, s in a.items() if mine(key, n)} != {n: s for n, s in b.items() if mine(key, n)}, key
+        a = b
+
+
+def test_scene_and_stomp_never_change_a_signature(rack):
+    RH.start()
+    RH.set_patch("guitar-1", "factory-guitar-jazz-box")
+    RH.set_patch("guitar-2", "factory-guitar-funk-drive")
+    a = _sigs()
+    v = next(r for r in RH.view()["players"] if r["key"] == "guitar-2")
+    for sc in v["scenes"]:
+        RH.set_scene("guitar-2", sc["id"])
+        assert _sigs() == a, sc
+    for b in v["blocks"]:
+        RH.set_stomp("guitar-2", b["id"])
+        assert _sigs() == a, b["id"]
+
+
+def test_recall_of_the_rehearsal_asks_for_a_swap_and_others_do_not(rack):
+    RH.start()
+    RH.set_patch("guitar-1", "factory-guitar-jazz-box")
+    RH.set_patch("guitar-2", "factory-guitar-funk-drive")
+    assert [c.get("swap") for c in rack if c.get("action") == "rig_recall"] == [True, True]
+    rack.clear()
+    R.emit_sandbox_preset(store.migrate_config(P.as_preset(P.get_patch("factory-guitar-jazz-box"), imap=IMAP)), "A")
+    assert [c.get("swap") for c in rack if c.get("action") == "rig_recall"] == [None]
+
+
+@pytest.fixture
+def swapping(rack, monkeypatch):
+    """Deux guitaristes posés, et un moteur qui numérote ses commandes."""
+    n = [0]
+
+    def send(cmd):
+        rack.append(cmd)
+        n[0] += 1
+        return n[0]
+    monkeypatch.setattr(R, "write_command", send)
+    monkeypatch.setitem(R._LAST_EMIT, "swap_seq", 0)
+    RH._undo.clear()
+    RH.start()
+    RH.set_patch("guitar-1", "factory-guitar-jazz-box")
+    RH.set_patch("guitar-2", "factory-guitar-funk-drive")
+    RH.swap_done(RH._swap_seq())
+    yield rack
+    RH._undo.clear()
+
+
+def _patch(key):
+    return (RH.read()["players"].get(key) or {}).get("patch")
+
+
+HERO = next(f[:-5] for f in sorted(os.listdir(FACTORY)) if f.startswith("factory-guitar-") and "hero" in f)
+
+
+def test_a_patch_the_engine_could_not_load_gives_the_old_one_back(swapping):
+    RH.set_patch("guitar-2", HERO)
+    why = RH.swap_failed(RH._swap_seq(), "no plugin")
+    assert "previous sound is kept" in why and "Guitar 2" in why and RH.view()["error"] == why
+    assert _patch("guitar-2") == "factory-guitar-funk-drive" and _patch("guitar-1") == "factory-guitar-jazz-box"
+
+
+def test_an_unrelated_failure_reverts_nobody(swapping):
+    RH.set_patch("guitar-2", HERO)
+    RH.swap_done(RH._swap_seq())                               # confirmé : plus rien à défaire
+    why = RH.swap_failed(RH._swap_seq() + 5, "sound card gone")
+    assert "The last change could not be loaded" in why and _patch("guitar-2") == HERO
+
+
+def test_two_players_change_and_the_first_fails(swapping):
+    RH.set_patch("guitar-1", HERO)
+    first = RH._swap_seq()
+    RH.set_patch("guitar-2", "factory-guitar-jazz-box")
+    second = RH._swap_seq()
+    assert "Guitar 1" in RH.swap_failed(first, "boom")
+    assert _patch("guitar-1") == "factory-guitar-jazz-box" and _patch("guitar-2") == "factory-guitar-jazz-box"
+    RH.swap_failed(second, "boom")                             # son plan portait le patch fautif : il repart dans la reprise
+    assert _patch("guitar-2") == "factory-guitar-jazz-box"
+
+
+def test_one_player_changes_twice_and_both_fail(swapping):
+    """Retour au son d'AVANT les deux, pas au premier patch déjà connu pour ne pas se monter."""
+    RH.set_patch("guitar-2", HERO)
+    first = RH._swap_seq()
+    RH.set_patch("guitar-2", "factory-guitar-jazz-box")
+    second = RH._swap_seq()
+    RH.swap_failed(first, "boom")
+    assert _patch("guitar-2") == "factory-guitar-jazz-box"
+    RH.swap_failed(second, "boom")
+    assert _patch("guitar-2") == "factory-guitar-funk-drive"
+
+
+def test_only_the_last_failure_is_seen(swapping):
+    """Le témoin est un seul fichier : l'échec du premier peut être écrasé par celui du second. Les deux reviennent."""
+    RH.set_patch("guitar-1", HERO)
+    RH.set_patch("guitar-2", "factory-guitar-jazz-box")
+    RH.swap_failed(RH._swap_seq(), "boom")
+    assert _patch("guitar-1") == "factory-guitar-jazz-box" and _patch("guitar-2") == "factory-guitar-funk-drive"
+
+
+def test_the_engine_witness_is_read_once(rack, monkeypatch):
+    from bridge import monitors
+    f, seen, done = os.path.join(C.PRESETS_DIR, ".swap.json"), [], []
+    monkeypatch.setitem(monitors._SWAP, "seq", None)
+    monkeypatch.setattr(RH, "swap_failed", lambda seq, why, silent=False: seen.append((seq, why)) or "said")
+    monkeypatch.setattr(RH, "swap_done", done.append)
+
+    def write(**d):
+        with open(f, "w", encoding="utf-8") as h:
+            json.dump(d, h)
+    write(seq=4, ok=False, error="old")
+    assert monitors._swap_tick() is False and not seen         # celui d'avant le démarrage
+    write(seq=5, ok=False, error="boom")
+    assert monitors._swap_tick() is True and monitors._swap_tick() is False and seen == [(5, "boom")]
+    write(seq=6, ok=True, added=1, kept=3, ms=400, skipped=0)
+    assert monitors._swap_tick() is False and done == [6]
+
+
+def test_knobs_wait_while_strips_are_renumbered(rack, monkeypatch):
+    import time
+    from bridge.engine.ardour import ArdourEngine
+    a, sent = ArdourEngine(), []
+    link = type("L", (), {"send": staticmethod(lambda p, v: sent.append((p, v)) or True)})()
+    monkeypatch.setattr(ArdourEngine, "link", link)
+    f = os.path.join(C.PRESETS_DIR, ".livemap.json")
+    with open(f, "w", encoding="utf-8") as h:
+        json.dump({"blocks": {}, "hold_ms": 250, "hold_from": 3}, h)
+    a.set_track_mute(2, True)                                  # devant les pistes retirées (le looper) : tout de suite
+    assert sent.pop() == ("/strip/mute", [2, 1])
+    a.set_track_volume(3, 0.2)
+    a.set_track_volume(3, 0.6)
+    a.set_track_mute(4, True)
+    assert sent == []
+    time.sleep(0.4)
+    assert sent == [("/strip/fader", [3, 0.2]), ("/strip/fader", [3, 0.6]), ("/strip/mute", [4, 1])]
+    a.set_track_volume(3, 0.7)
+    assert sent[-1] == ("/strip/fader", [3, 0.7])

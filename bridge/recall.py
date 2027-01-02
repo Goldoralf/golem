@@ -981,6 +981,8 @@ def emit_sandbox_preset(preset, scene, action="rig_recall"):
         preset_changed = _LAST_EMIT["pid"] != pid
         _LAST_EMIT.update(pid=pid, shape=shape, gen=state.reaper_gen)
         cmd = {"action": action, "preset": pid, "scene": scene, "_route": "rig_recall"}
+        if action == "rig_recall" and pid == store.REHEARSAL_ID:
+            cmd["swap"] = True      # un joueur a changé de patch : le moteur garde les pistes des autres (docs/rehearsal.md §9)
         # tempo de la LIGNE de setlist (docs/setlists.md §9.3) : joint à la commande quand le
         # rappel vient d'une ligne de CE preset — jamais écrit dans le preset
         song = getattr(state, "song", None) or {}
@@ -997,7 +999,9 @@ def emit_sandbox_preset(preset, scene, action="rig_recall"):
             with contextlib.suppress(Exception):
                 from . import mixer as _mixer
                 _mixer.write_stage()
-        write_command(cmd)
+        seq = write_command(cmd)
+        if cmd.get("swap"):
+            _LAST_EMIT["swap_seq"] = seq or 0          # ce que le moteur redira dans presets/.swap.json
         if action == "rig_recall" and (state.tuner or {}).get("on"):
             # un rebuild REAPER relit config/mixer.json : l'accordeur armé doit rester silencieux (2026-11-28)
             with contextlib.suppress(Exception):

@@ -94,6 +94,7 @@ and every deferred verification pass.
   | File | Written by | Read by |
   |---|---|---|
   | `.livemap.json` | golem_rig | `rig_is_live`, `_apply_exp` |
+  | `.swap.json` | golem_watch (Golem Engine) | `monitors._poll_swap`: one player's patch replaced, or not ([rehearsal.md](rehearsal.md) §9) |
   | `.rig-check.json` | golem_rig `verify_files` | `_monitor_audio` → `state.rig_check` (FX FILE chip) |
   | `.clock.json` | golem_clock (REAPER), golem_watch (Golem Engine, + `bpm`) | `_audio_alive` (audio-thread witness), `_tempo_from_witness` |
   | `.tuner.json`, `.looper.json`, `.backing.json`, `.perf.json`, `.click.json`, `.drums.json`, `.sample.json`, `.standard.json`, `.midi.json` | one per loop | the matching `_poll_*` task (`.midi.json`: `_read_midi_health`) |

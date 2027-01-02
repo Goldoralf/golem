@@ -129,26 +129,41 @@ preset.
 
 ## 9. Replacing one patch without cutting the others
 
-Changing scene inside a patch loads nothing and makes no gap. Changing **patch** rebuilds the whole rig today: the
-whole band is silent for about 0.3 s. A lane must become replaceable on its own.
+> **Status: CODED on the Golem Engine** (2027-01-02), bench-tested on Linux with the dummy card; not yet measured on a
+> real card with the final engine. Needs an engine that announces `swap`; an older engine and REAPER rebuild the whole rig.
 
-Measured on 2027-01-01, 96 samples at 48 kHz:
+Changing scene inside a patch loads nothing and makes no gap. Changing **patch** used to rebuild the whole rig: the whole
+band was silent for about 0.3 s. In a rehearsal only that player's tracks are replaced now.
 
-| | What the other players lose |
+What the other players lose, at 96 samples:
+
+| | |
 |---|---|
-| Whole rig rebuilt (today) | everything, about 0.3 s |
-| One lane replaced, unmodified engine, on the rack's real card | 8 to 21 skipped cycles of 2 ms per change |
-| One lane replaced, **prototype engine**, on the rack's real card | 4 skipped cycles in 15 changes; nothing lost in most of them, 10 ms at worst |
+| Whole rig rebuilt (REAPER, older engine) | everything, about 0.3 s |
+| One player replaced, engine without the "built aside" work, dummy card | 37 skipped cycles in 15 changes |
+| One player replaced, **final engine**, dummy card | **0 skipped cycles in 200 changes** (guitars, organ and electric piano) |
+| One player replaced, *prototype* engine, on a real card (2027-01-01) | 4 skipped cycles in 15 changes, 10 ms at worst |
 
-- The prototype builds the new lane aside, lets it run silently, then plugs it in. Two plugin faults found on the way
-  are fixed: the **cab plugin** (x42 zeroconvo) could destroy the impulse response it had just loaded, and bypassed
-  **golem-fx** pedals kept computing (fixed in 0.8.7).
-- Not tried yet: during a take, with MIDI lanes, the looper or the output stage.
-- **Until the engine is ready**, a patch change cuts everyone for a moment, and the screen says it is best done between two songs.
-  The rest of this contract does not depend on it.
-- golem does not reserve a core per player: the engine spreads the lanes over the cores. Lanes are what must be
-  independent.
-- On REAPER, replacing a single lane has not been studied.
+How it works:
+
+1. The bridge signs each track of the plan (`sign_tracks`, `bridge/engine/ardour.py`): same signature, same sound chain.
+   The command carries `swap: true` for the rehearsal only.
+2. The watcher compares with what is playing (`SWAP.diff`). Anything it cannot replace alone is a full rebuild, as before.
+3. The new tracks are built inactive, run silently for 0.1 s, then open while the old ones are muted, unplugged and
+   removed. About 0.45 s from the tap to the new sound; the old one plays until then.
+4. **If the new patch cannot be loaded, the old sound goes on.** The watcher says so in `presets/.swap.json`; the bridge
+   (`rehearsal.swap_failed`) puts the session back on the patch that is heard and the screen says which player and why.
+5. During a take the old tracks are only removed when the take ends. The take is not paused.
+
+Removing tracks renumbers the OSC strips behind them. The livemap announces it (`hold_ms`, `hold_from`) and the bridge
+holds the writes aimed at those strips until the surface has followed, so a pedal never lands on a neighbour.
+
+Limits:
+
+- golem reads no other command during the 0.45 s: a stomp pressed in that window acts right after it.
+- golem does not reserve a core per player: the engine spreads the lanes over the cores.
+- On REAPER, replacing a single lane has not been studied. On Windows it comes with the next published engine.
+- Loading another **preset** still rebuilds everything.
 
 ## 10. Build order
 
@@ -179,6 +194,7 @@ before buying any pedalboard.
 | One function assembles the patches into a preset, live and for the song | `rehearsal.compose` |
 | Routes | `bridge/routes_rehearsal.py` (`/api/rehearsal…`) |
 | The golem's screen | `app/rehearsal.js`: `#/rehearsal`, and `/live` in a mode whose live screen is Rehearsal when no structured song is loaded |
+| Replacing one player's patch alone (§9) | `bridge/engine/ardour.py` `sign_tracks`, `bridge/rehearsal.py` `swap_failed`, the engine's `golem_watch.lua` (`SWAP`) |
 | The phone | `Mine` in the Companion while a rehearsal is open (`app/mobile.js` `MySound`) |
 
 How it holds together:
@@ -196,5 +212,5 @@ How it holds together:
 
 Not coded yet: Controlled by (§5), playing the structure and REC during the exploration, filling the table from a take
 (§7.2), dated copies (§6.4), updating an existing song (§7.7), detaching one lane from a loaded preset (§3), several
-pedalboards (§4.8). Loading another patch still rebuilds the whole rig (§9). Only the pedalboard player's looper,
+pedalboards (§4.8). Only the pedalboard player's looper,
 backing and expression pedals are mounted.

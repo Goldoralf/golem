@@ -398,6 +398,7 @@ def set_patch(key, pid, scene=None):
         if not (d["players"].get(old_foot) or {}).get("patch"):
             d["foot"] = key if pid else next(iter(_rows(d)), None)
         write(d)
+        seq0 = _swap_seq()
         try:
             _play(d, foot_changed=key in (d["foot"], old_foot) or d["foot"] != old_foot)
         except Refused:
@@ -408,7 +409,84 @@ def set_patch(key, pid, scene=None):
                 except Refused as e:
                     log.warning(f"retour à l'état d'avant refusé : {e}")
             raise
+        if _swap_seq() != seq0:                        # le moteur a un échange à faire : de quoi le défaire s'il échoue
+            _undo.append({"seq": _swap_seq(), "key": key, "player": deepcopy(before["players"].get(key)), "foot": old_foot,
+                          "foot_set": d["foot"], "patch": pid})
+            del _undo[:-16]
         return d
+
+
+def _swap_seq():
+    from . import recall as R
+    return R._LAST_EMIT.get("swap_seq") or 0
+
+
+# les changements de patch que le moteur n'a pas encore confirmés, du plus ancien au plus récent : {seq, joueur, ce qu'il
+# jouait avant}. Le plan d'un changement contient les précédents : sa réussite les confirme tous, son échec les rend tous.
+_undo = []
+
+
+def swap_done(seq):
+    with _lock():
+        _undo[:] = [u for u in _undo if u["seq"] > seq]
+
+
+def swap_failed(seq, why, silent=False):
+    """Le moteur n'a pas pu monter le patch d'un joueur (presets/.swap.json, lu par monitors) : l'ancien son joue encore.
+    La session redit ce qu'on entend, et l'écran dit pourquoi. Rend la phrase affichée, None si la répète est fermée.
+    `silent` : le rig entier est tombé (échec passé le point de non-retour) — plus personne ne sonne, on ne le cache pas."""
+    from . import recall as R
+    with _lock():
+        late, _undo[:] = [u for u in _undo if u["seq"] <= seq], [u for u in _undo if u["seq"] > seq]
+        d = read()
+        if d is None or state.preset_id != store.REHEARSAL_ID:
+            return None
+        names, foot = [], None
+        for u in reversed(late):
+            if (d["players"].get(u["key"]) or {}).get("patch") != u["patch"]:
+                # il a encore changé depuis : son dernier choix n'est pas celui-ci, et s'il échoue aussi, c'est au son
+                # d'AVANT les deux qu'il faut revenir, pas à ce patch déjà connu pour ne pas se monter
+                nxt = next((x for x in _undo if x["key"] == u["key"]), None)
+                if nxt:
+                    nxt.update(player=u["player"], foot=u["foot"])
+                continue
+            if u["player"]:
+                d["players"][u["key"]] = u["player"]
+            else:
+                d["players"].pop(u["key"], None)
+            if d.get("foot") == u["foot_set"]:         # le pédalier, sauf si quelqu'un l'a déplacé depuis
+                foot = u["foot"]
+            names.append(next((x["name"] for x in players() if x["key"] == u["key"]), u["key"]))
+        log.warning(f"patch non monté par le moteur ({why}) — retour au précédent : {', '.join(names) or 'personne'}")
+        # le dernier plan émis n'est pas celui qui joue : la prochaine émission ne peut pas être une simple bascule
+        R._LAST_EMIT.update(shape=None)
+        if names:
+            if foot in d["players"] or not (d["players"].get(d.get("foot")) or {}).get("patch"):
+                d["foot"] = foot if (d["players"].get(foot) or {}).get("patch") else next(iter(_rows(d)), None)
+            write(d)
+            if _rows(d):
+                try:
+                    _play(d, foot_changed=True)
+                    for u in _undo:                    # les suivants repartent dans CETTE émission, sans le patch fautif
+                        u["seq"] = _swap_seq()
+                except Refused as e:
+                    log.warning(f"retour au patch précédent refusé : {e}")
+        said = f"{' and '.join(reversed(names))}: this patch could not be loaded." if names else "The last change could not be loaded."
+        if silent:
+            said += " Going back to the previous sound." if names else " Load a patch again to get the sound back."
+        elif not names and "could not be loaded" in (state.rig_error or ""):
+            return state.rig_error                     # l'écran nomme déjà le joueur : ne pas le remplacer par plus vague
+        else:
+            said += " The previous sound is kept."
+        state.rig_error = said
+        state.touch()
+        return state.rig_error
+
+
+def _alone():
+    """Le moteur sait-il changer le patch d'un joueur sans couper les autres ? (docs/rehearsal.md §9) — il le publie."""
+    from . import engine
+    return engine.active().id == "ardour" and bool((store._read_json(os.path.join(C.PRESETS_DIR, ".engine-status.json"), {}) or {}).get("swap"))
 
 
 def set_scene(key, scene):
@@ -674,7 +752,7 @@ def view(only=None):
         rows.append(row)
     out = {"open": d is not None, "allowed": modes.players_lead(state.mode),
            "can_edit": modes.rules(state.mode)["edit_structure"], "players": rows, "playing": state.preset_id == store.REHEARSAL_ID,
-           "max_scenes": len(SCENE_IDS), "rev": (d or {}).get("rev"), "error": state.rig_error}
+           "max_scenes": len(SCENE_IDS), "alone": _alone(), "rev": (d or {}).get("rev"), "error": state.rig_error}
     if d is None:
         return out
     specs, of = combos(d)

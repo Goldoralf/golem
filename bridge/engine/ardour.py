@@ -21,6 +21,7 @@ from pathlib import Path
 import signal
 import subprocess
 import sys
+import threading
 import time
 
 from .. import config as C
@@ -579,6 +580,32 @@ def _console_python():
     return exe
 
 
+# ce qu'une bascule d'état pose sur une piste déjà montée (golem_watch.lua, apply_state) : hors de sa signature
+_TRACK_STATE = frozenset({"mute", "gain_db", "trim_db", "sig"})
+_BLOCK_STATE = frozenset({"params", "enabled", "midi", "bpm", "known"})
+
+
+def sign_tracks(plan):
+    """Signe chaque piste du plan : tout ce qui EXIGE de la refaire (ses plugins, leurs fichiers, son câblage), jamais
+    ses réglages. Le moteur compare avec ce qui joue et garde les pistes inchangées quand la commande porte `swap`
+    (docs/rehearsal.md §9). Un fichier compte par son contenu : sa date et sa taille, une capture peut être réécrite
+    sous le même nom."""
+    import hashlib
+
+    def stamp(path):
+        try:
+            st = os.stat(path)
+            return [path, st.st_mtime_ns, st.st_size]
+        except (OSError, TypeError, ValueError):
+            return [str(path), None, None]
+    for tr in plan.get("tracks") or []:
+        doc = {k: v for k, v in tr.items() if k not in _TRACK_STATE and k != "blocks"}
+        doc["blocks"] = [{**{k: v for k, v in b.items() if k not in _BLOCK_STATE},
+                          "files": {k: stamp(p) for k, p in (b.get("files") or {}).items()}}
+                         for b in tr.get("blocks") or []]
+        tr["sig"] = hashlib.sha1(json.dumps(doc, sort_keys=True, default=str).encode()).hexdigest()[:16]
+
+
 class ArdourEngine(EngineAdapter):
     id = "ardour"
     actions = frozenset({"ping", "status", "rig_recall", "scene_apply", "stomp", "rig_verify", "dump", "audio_set",
@@ -594,6 +621,7 @@ class ArdourEngine(EngineAdapter):
     def __init__(self, link=None):
         self._link = link
         self._on_message = None
+        self._held, self._held_lock = [], threading.Lock()
         self._ranges = {}            # (track, fx, param) -> (lower, upper, logarithmic)
         self._said_range = set()
         self._looper_addr = {}
@@ -644,6 +672,7 @@ class ArdourEngine(EngineAdapter):
             write_captures(plan)
             write_host_states(plan)
             write_content(plan, cmd.get("preset"))
+            sign_tracks(plan)
             cmd = {**cmd, "plan": plan}
         if cmd.get("action") == "drums" and cmd.get("op") in ("play", "load"):
             cmd = drums_play(cmd)                        # `load` : le kit seul (le rendu d'un bloc) — la banque est vide
@@ -745,7 +774,7 @@ class ArdourEngine(EngineAdapter):
         self._ranges = {(r["track"], r["fx"], r["param"]): (float(r["lower"]), float(r["upper"]), bool(r.get("log")))
                         for r in ranges or [] if {"track", "fx", "param", "lower", "upper"} <= set(r)}
 
-    _lm = {"mtime": None, "ranges": {}}
+    _lm = {"mtime": None, "ranges": {}, "hold": 0.0, "from": 0}
 
     def _livemap_ranges(self):
         """(track, fx, p) -> (pmin, pmax, False), relu quand le livemap change (le moteur le réécrit à chaque rebuild)."""
@@ -755,17 +784,50 @@ class ArdourEngine(EngineAdapter):
         except OSError:
             return {}
         if m != self._lm["mtime"]:
-            rng = {}
+            rng, hold, frm = {}, self._lm["hold"], self._lm["from"]   # une retenue en cours ne s'abrège que par une autre
             try:
                 with open(path, encoding="utf-8") as f:
                     lm = json.load(f) or {}
+                if lm.get("hold_ms"):
+                    hold, frm = m / 1e9 + float(lm["hold_ms"]) / 1000, int(lm.get("hold_from") or 0)
                 for b in (lm.get("blocks") or {}).values():
                     for pm in (b.get("params") or {}).values():
                         rng[(b.get("track"), b.get("fx"), pm.get("p"))] = (float(pm["pmin"]), float(pm["pmax"]), False)
             except (OSError, ValueError, KeyError, TypeError):
                 rng = {}
-            self._lm = {"mtime": m, "ranges": rng}
+            self._lm = {"mtime": m, "ranges": rng, "hold": hold, "from": frm}
         return self._lm["ranges"]
+
+    def _strip_send(self, path, args):
+        """Une écriture adressée par numéro de strip. Quand un musicien vient de changer de son, le moteur retire ses
+        anciennes pistes et les numéros de celles qui suivent glissent : le livemap les annonce d'avance (`hold_ms`, à partir
+        du strip `hold_from`), et on garde ces écritures, dans l'ordre, jusqu'à ce que la surface OSC ait suivi — jamais sur
+        la piste d'un autre. Les strips d'avant (le looper, les pistes gardées devant) ne bougent pas : rien ne les retarde."""
+        self._livemap_ranges()
+        with self._held_lock:
+            if args[0] < self._lm["from"] or (self._hold_left() <= 0 and not self._held):
+                return self.link.send(path, args)
+            self._held.append((path, args))
+            if len(self._held) == 1:
+                self._flush_later()
+        return True
+
+    def _hold_left(self):
+        return min(self._lm["hold"] - time.time(), 1.5)
+
+    def _flush_later(self):
+        t = threading.Timer(max(self._hold_left(), 0.02), self._flush_held)
+        t.daemon = True
+        t.start()
+
+    def _flush_held(self):
+        self._livemap_ranges()
+        with self._held_lock:
+            if self._hold_left() > 0.005:                  # prolongée entre-temps (un autre changement)
+                return self._flush_later()
+            held, self._held = self._held, []
+            for path, args in held:
+                self.link.send(path, args)
 
     # les paramètres du looper, dans l'ordre des sliders de golem_super8 (bridge/looper.py les adresse par décalage
     # depuis « GoleM Cmd ») : commande, tempo, mode, niveau des quatre boucles, niveau de toutes
@@ -807,19 +869,18 @@ class ArdourEngine(EngineAdapter):
                 log.warning(f"ardour : plage inconnue pour piste {track} fx {fx} param {param} — écriture refusée")
             return False
         # surface d'Ardour : strip (1-based, = piste du livemap), plugin et paramètre 1-based, valeur brute
-        return self.link.send("/strip/plugin/parameter", [int(track), int(fx) + 1, int(param) + 1, float(raw)])
+        return self._strip_send("/strip/plugin/parameter", [int(track), int(fx) + 1, int(param) + 1, float(raw)])
 
     def set_track_volume(self, track, value):
-        return self.link.send("/strip/fader", [int(track), max(0.0, min(1.0, float(value)))])
+        return self._strip_send("/strip/fader", [int(track), max(0.0, min(1.0, float(value)))])
 
     def set_track_mute(self, track, muted):
-        return self.link.send("/strip/mute", [int(track), 1 if muted else 0])
+        return self._strip_send("/strip/mute", [int(track), 1 if muted else 0])
 
     def transport(self, op):
         """Lecture, pause, arrêt, retour au début. Le bridge enchaîne « stop » puis « start » (retour au début) d'un seul
         geste : le transport d'Ardour REFUSE un déplacement pendant qu'il s'arrête (mesuré 2026-11-17 : la position
         restait où elle était). Le retour au début qui suit un arrêt de moins de 0,4 s est donc envoyé un peu après."""
-        import threading
         now = time.monotonic()
         if op in ("stop", "pause"):
             self._stopped_at = now

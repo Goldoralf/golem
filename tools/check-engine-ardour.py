@@ -35,13 +35,16 @@ def main():
     ap.add_argument("--keep", action="store_true", help="garder la racine jetable")
     ap.add_argument("--only", help="ne jouer que ces sections, séparées par des virgules (rig, rec, click, clock, drums, "
                                    "standard, tuner, backing, preview, sample, looper, host, riff, trial, miditake, "
-                                   "capture, keys, outstage) — le démarrage (relance, ping, inventaire, transport) tourne toujours ; "
+                                   "capture, keys, outstage, swap, swapcard, swaprun) — le démarrage (relance, ping, inventaire, transport) tourne toujours ; "
                                    "« start » : le démarrage seul")
     ap.add_argument("--device", help="une VRAIE carte (2026-11-20) : son nom, tel que golem la règle (Windows : le pilote "
                                      "ASIO de Settings ▸ Audio, joué par PortAudio/ASIO ; Linux : ALSA). Sans elle : la "
                                      "carte factice. Les niveaux du banc supposent le sinus factice : avec une vraie carte, "
                                      "commencer par --only start")
+    ap.add_argument("--buffer", type=int, help="la taille du buffer (96 : celui d'un rack réglé au plus court) ; sans elle, celle du moteur")
+    ap.add_argument("--swaps", type=int, default=30, help="section swaprun : combien d'échanges à la suite")
     a = ap.parse_args()
+    os.environ["SWAP_RUNS"] = str(a.swaps)
     os.environ["GOLEM_ENGINE_DIR"] = a.engine_dir
     # SON port OSC, jamais le 3819 : un rack qui tourne sur le Golem Engine l'occupe — le moteur du banc prenait 3820 en
     # silence et l'adaptateur du banc parlait au moteur du RACK (2026-11-17 : il a lancé son transport)
@@ -70,7 +73,7 @@ def main():
     # la branche muette ENDORMIE (2026-11-13) : allumée ici pour l'éprouver ; éteinte par défaut sur un rack
     os.makedirs(os.path.join(work, "config"))
     with open(os.path.join(work, "config", "golem-engine.json"), "w", encoding="utf-8") as f:
-        json.dump({"sleep_muted_branches": True}, f)
+        json.dump({"sleep_muted_branches": True, **({"buffer": a.buffer, "periods": 2} if a.buffer else {})}, f)
     src, dst = os.path.join(ROOT, "library", "catalog"), os.path.join(work, "library", "catalog")   # lu, jamais écrit
     if sys.platform == "win32":
         # un lien symbolique demande un privilège sous Windows (WinError 1314) : une JONCTION de dossier, non
@@ -192,7 +195,8 @@ def main():
                     ("backing", backing_bench), ("preview", preview_bench), ("sample", sample_bench),
                     ("looper", looper_bench), ("host", host_bench), ("riff", riff_bench), ("trial", None),
                     ("miditake", miditake_bench), ("capture", capture_bench), ("keys", keys_bench),
-                    ("outstage", outstage_bench)]
+                    ("outstage", outstage_bench), ("swap", swap_bench), ("swapcard", lambda *x: swap_bench(*x, chain="card")),
+                    ("swaprun", lambda *x: swap_bench(*x, chain=True))]
         only = {s.strip() for s in (a.only or "").split(",") if s.strip()}
         unknown = only - {n for n, _ in sections} - {"start"}
         if unknown:
@@ -270,6 +274,276 @@ def bench_rig(scene):
              "blocks": [{"id": "amp-b", "type": "amp", "file": NAM2, "bypass": a,
                          "params": {"input": 0.0 if a else 4.0, "output": 0.7}},
                         {"id": "gate-b", "type": "gate"}]}]}]}
+
+
+# ── LE SON D'UN SEUL MUSICIEN CHANGE (docs/rehearsal.md §9) : les pistes des autres restent ────────────────────────────
+SWAP_ID = "rehearsal-bench"
+
+
+def swap_rig(one="split", two="plain", level=0.0, keys=None, looper=False):
+    """Deux guitaristes, entrées 1 et 2. `one`/`two` : « split » (deux branches), « plain », « other » (un autre ampli),
+    « broken » (un fichier absent ne casse rien : un plugin qui n'existe pas) ou None (sans patch)."""
+    def lane(name, n, kind):
+        pre, bid = f"GoleM:{name}", lambda x: f"{name}.{kind}-{x}"
+        out = {"id": name, "name": name, "input": n}
+        if kind == "split":
+            p = bench_rig("A")["paths"][0]
+            doc = json.loads(json.dumps(p["tracks"]).replace("GoleM:bench", pre))
+            for t in doc:
+                t["input"] = n if t["role"] == "pre" else None
+                for b in t["blocks"]:
+                    b["id"] = bid(b["id"])
+            return {**out, "tracks": doc}
+        return {**out, "tracks": [{"role": "main", "name": pre, "input": n, "out": 1, "level": level, "out_sel": "1-2", "blocks": [
+            {"id": bid("amp"), "type": "amp-nam", "file": NAM if kind == "plain" else NAM2, "params": {"output": 1.5}},
+            {"id": bid("cab"), "type": "cab", "file": IR},
+            {"id": bid("dly"), "type": "delay", "bypass": True, "params": {"feedback": 40, "mix": 30}}]}]}
+    paths = [lane(f"guitar-{i}", i, k) for i, k in ((1, one), (2, two)) if k]
+    if keys:                                              # un claviériste : une piste MIDI et son synthé (moteurs golem)
+        paths.append({"id": "keys-1", "name": "keys-1", "input": 3, "tracks": [
+            {"role": "main", "name": "GoleM:keys-1", "input": 3, "midi": True, "midi_in": None, "midi_role": "keys", "midi_ch": {"keys": 1},
+             "out": 1, "level": 0, "out_sel": "1-2", "blocks": [{"id": f"keys-1.{keys}", "type": keys, "params": {}}]}]})
+    return {"id": SWAP_ID, "mono_fallback": {"on": False, "gain": -3}, "paths": paths,
+            "looper": {"enabled": True, "loops": [{"sw": 1, "src": "guitar-1"}]} if looper else None}
+
+
+def swap_bench(eng, check, wait, acked, chain=False):
+    from bridge import config as C
+    from bridge.engine import ardour_plan
+    rig_file = ardour_plan.rig_path(SWAP_ID)
+    os.makedirs(os.path.dirname(rig_file), exist_ok=True)
+
+    def read(name):
+        try:
+            return json.load(open(os.path.join(C.PRESETS_DIR, name), encoding="utf-8"))
+        except (OSError, ValueError):
+            return None
+
+    def recall(swap=True, **kw):
+        with open(rig_file, "w", encoding="utf-8") as f:
+            json.dump(swap_rig(**kw), f)
+        s = eng.send({"action": "rig_recall", "preset": SWAP_ID, "scene": "A", **({"swap": True} if swap else {})})
+        wait(lambda: acked(s), 30)
+        r = wait(lambda: (read(".swap.json") or {}).get("seq") == s and read(".swap.json"), 15 if swap else 3)
+        time.sleep(0.3)
+        return r
+
+    def dump():
+        p = os.path.join(C.PRESETS_DIR, ".engine-dump.json")
+        if os.path.exists(p):
+            os.remove(p)
+        s = eng.send({"action": "dump"})
+        return wait(lambda: acked(s) and read(".engine-dump.json"), 5) or {}
+
+    def knob(block, norm=0.75):
+        """Un potard PAR LE LIVEMAP : la preuve que les numéros de strip suivent."""
+        b = ((read(".livemap.json") or {}).get("blocks") or {}).get(block) or {}
+        pm = (b.get("params") or {}).get("output") or {}
+        eng.set_fx_param(b.get("track"), b.get("fx"), pm.get("p"), norm)
+        time.sleep(0.3)
+        return (((dump().get("blocks") or {}).get(block) or {}).get("params") or {}).get("Output Lvl")
+
+    def levels():
+        s = eng.send({"action": "peaks", "clear": True})
+        wait(lambda: acked(s), 3)
+        time.sleep(0.6)
+        p = os.path.join(C.PRESETS_DIR, ".peaks.json")
+        os.remove(p)
+        s = eng.send({"action": "peaks", "clear": False})
+        wait(lambda: acked(s) and os.path.exists(p), 3)
+        return {r["track"].split(" ", 1)[1]: r for r in read(".peaks.json") or []}
+
+    def sounding(label, *names):
+        pk = levels()
+        rig = {n: r for n, r in pk.items() if r.get("rig")}
+        outs = {n for n, r in rig.items() if r.get("hw_sends")}
+        check(f"{label} : chacun sonne, rien d'autre n'est relié à la carte",
+              outs == set(names) and all(rig[n]["max"] > -60 for n in names if "keys" not in n),      # un clavier ne sonne qu'à la note
+              ", ".join(f"{n} {r['max']:.0f} dB ({r['hw_sends']})" for n, r in rig.items()))
+
+    def chained(runs):
+        """Des échanges à la suite, deux guitaristes et un claviériste : le moteur tient, et ce que les autres perdent est dit."""
+        lost, n = [], 0
+        recall(swap=False, one="split", two="other", keys="organ")
+        for i in range(runs):
+            r = recall(one="split", two=("plain", "other")[(i // 2) % 2], keys=("organ", "ep")[((i + 1) // 2) % 2]) or {}
+            n += bool(r.get("ok")) and r.get("kept") == 5
+            lost.append((r.get("skipped"), r.get("lost_ms"), r.get("ms")))
+        good = [x for x in lost if x[0] is not None]
+        check(f"{runs} échanges à la suite, cinq pistes gardées à chaque fois", n == runs and len(dump().get("tracks") or []) == 6, f"{n}/{runs}")
+        if good:
+            print(f"        cycles sautés {sum(x[0] for x in good)} en {len(good)} échanges, perdu (médiane) "
+                  f"{sorted(x[1] for x in good)[len(good) // 2]} ms, pire {max(x[1] for x in good)} ms, durée médiane "
+                  f"{sorted(x[2] for x in good)[len(good) // 2]} ms")
+        v = knob("guitar-1.split-amp-a", 0.9)
+        check("les potards répondent encore", v is not None and abs(v - knob("guitar-1.split-amp-a", 0.2)) > 3, str(v))
+
+    def drift(seconds=5.0):
+        """Le retard que la carte factice prend toute seule, par seconde : ce qu'il faut retirer du « perdu »."""
+        a = read(".clock.json") or {}
+        time.sleep(seconds)
+        b = read(".clock.json") or {}
+        sr = (read(".engine-status.json") or {}).get("sample_rate") or 48000
+        return ((b["t"] - a["t"]) - (b["ticks"] - a["ticks"]) / sr) * 1000 / max(b["t"] - a["t"], 0.1)
+
+    if chain == "card":
+        # LA CARTE CHANGE DE BUFFER juste après un échange : le calcul des latences est encore en route (gel trouvé en relecture)
+        recall(swap=False, one="split", two="other")
+        was = (read(".engine-status.json") or {}).get("buffer") or 1024
+        for i, buf in enumerate((was * 2, was, was * 2, was)):
+            recall(one="split", two=("plain", "other")[i % 2])
+            s = eng.send({"action": "audio_set", "buffer": buf})
+            wait(lambda: acked(s), 15)
+        got = (read(".engine-status.json") or {}).get("buffer")
+        time.sleep(1.0)
+        sounding(f"quatre changements de buffer entre les échanges ({got})", "GoleM:guitar-1#merge", "GoleM:guitar-2")
+        return
+    if chain:
+        recall(swap=False)
+        print(f"        au repos, la carte factice prend {drift():.1f} ms de retard par seconde")
+        return chained(int(os.environ.get("SWAP_RUNS") or 30))
+    recall(swap=False)
+    r = recall(one="split", two="other")
+    check("un musicien change : l'autre garde ses 4 pistes", bool(r) and r.get("ok") and r.get("kept") == 4 and r.get("added") == 1, json.dumps(r))
+    d = dump()
+    check("5 pistes, aucune de trop", len(d.get("tracks") or []) == 5, ", ".join(t["name"] for t in d.get("tracks") or []))
+    blocks = set((read(".livemap.json") or {}).get("blocks") or {})
+    check("le livemap suit : ses nouveaux blocs, plus les anciens", "guitar-2.other-amp" in blocks and "guitar-2.plain-amp" not in blocks
+          and "guitar-1.split-amp-a" in blocks, str(sorted(blocks)))
+    sounding("après l'échange", "GoleM:guitar-1#merge", "GoleM:guitar-2")
+    v = knob("guitar-2.other-amp")
+    w = knob("guitar-1.split-amp-a")
+    check("les potards des DEUX tombent sur les bons plugins", v is not None and v > 5 and w is not None and w > 5, f"{v} / {w}")
+
+    r = recall(one="plain", two="other")
+    check("le premier perd ses branches : 3 pistes de moins, l'autre reste", bool(r) and r.get("ok") and r.get("kept") == 1, json.dumps(r))
+    check("2 pistes", len(dump().get("tracks") or []) == 2)
+    v = knob("guitar-2.other-amp", 0.6)
+    check("le potard de celui qui n'a pas bougé suit son strip", v is not None and abs(v - knob("guitar-1.plain-amp", 0.9)) > 3, str(v))
+    sounding("branches retirées", "GoleM:guitar-1", "GoleM:guitar-2")
+
+    r = recall(one="plain", two="other", level=-6.0)
+    d = {t["name"]: t for t in dump().get("tracks") or []}
+    check("un niveau seul ne remonte aucune piste", bool(r) and r.get("added") == 0
+          and abs((d.get("GoleM:guitar-2") or {}).get("gain_db", 0) + 6) < 0.05, json.dumps(r))
+    r = recall(one=None, two="other")
+    check("un musicien s'en va", bool(r) and r.get("ok") and [t["name"] for t in dump().get("tracks") or []] == ["GoleM:guitar-2"], json.dumps(r))
+    r = recall(one="split", two="other")
+    check("un musicien arrive", bool(r) and r.get("ok") and r.get("kept") == 1 and len(dump().get("tracks") or []) == 5, json.dumps(r))
+    sounding("arrivée", "GoleM:guitar-1#merge", "GoleM:guitar-2")
+
+    # UN MONTAGE QUI ÉCHOUE : rien ne change pour personne, et le moteur le dit
+    from bridge.engine import ardour as A
+    real = A.sign_tracks
+
+    def broken(plan):
+        real(plan)
+        for t in plan["tracks"]:
+            if t["name"] == "GoleM:guitar-2":
+                t.update(kind="midi", midi={"channel": "x"}, sig="broken")
+    A.sign_tracks = broken
+    r = recall(one="split", two="plain")
+    A.sign_tracks = real
+    blocks = set((read(".livemap.json") or {}).get("blocks") or {})
+    check("un montage qui échoue est dit, l'ancien son reste", bool(r) and r.get("ok") is False and bool(r.get("error"))
+          and "guitar-2.other-amp" in blocks and len(dump().get("tracks") or []) == 5, json.dumps(r))
+    sounding("après l'échec", "GoleM:guitar-1#merge", "GoleM:guitar-2")
+    r = recall(one="split", two="other")
+    check("le patch d'avant repris : rien à remonter", bool(r) and r.get("ok") and r.get("added") == 0, json.dumps(r))
+
+    # PENDANT UNE PRISE : elle continue, l'ancienne piste n'est retirée qu'à la fin
+    with open(os.path.join(C.PRESETS_DIR, ".perfsrc.json"), "w", encoding="utf-8") as f:
+        json.dump({"mode": "mix"}, f)
+    s = eng.send({"action": "perf_rec", "on": True})
+    wait(lambda: acked(s) and (read(".perf.json") or {}).get("recording"), 10)
+    time.sleep(1.0)
+    r = recall(one="split", two="plain")
+    check("pendant une prise : l'échange passe", bool(r) and r.get("ok") and r.get("kept") == 4, json.dumps(r))
+    sounding("pendant la prise", "GoleM:guitar-1#merge", "GoleM:guitar-2")
+    st = read(".perf.json") or {}
+    check("la prise continue", st.get("recording") is True, json.dumps(st))
+    time.sleep(1.0)
+    s = eng.send({"action": "perf_rec", "on": False})
+    wait(lambda: acked(s) and (read(".perf.json") or {}).get("recording") is False, 20)
+    log_ = open(os.path.join(C.PRESETS_DIR, ".watch.log"), encoding="utf-8").read() if os.path.exists(os.path.join(C.PRESETS_DIR, ".watch.log")) else ""
+    seg = re.findall(r"prise : Mix = (\d+) segment", log_)
+    st = read(".perf.json") or {}
+    check("une seule prise, d'un seul tenant", bool(st.get("file")) and not st.get("error") and (not seg or seg[-1] == "1"), f"{json.dumps(st)} {seg}")
+    n = wait(lambda: len(dump().get("tracks") or []) == 5 and 5, 8)
+    check("l'ancienne piste est partie après la prise", n == 5, str([t["name"] for t in dump().get("tracks") or []]))
+    sounding("après la prise", "GoleM:guitar-1#merge", "GoleM:guitar-2")
+
+    # UN CLAVIÉRISTE et LE LOOPER : ni l'un ni l'autre ne doit sentir l'échange d'un guitariste
+    def note(ch=0):
+        levels()
+        s = eng.send({"action": "midi_send", "route": "GoleM:keys-1", "msgs": [[0x90 | ch, 60, 110]]})
+        wait(lambda: acked(s), 3)
+        pk = levels()
+        s = eng.send({"action": "midi_send", "route": "GoleM:keys-1", "msgs": [[0x80 | ch, 60, 0]]})
+        wait(lambda: acked(s), 3)
+        return (pk.get("GoleM:keys-1") or {}).get("max", -150)
+
+    r = recall(one="split", two="plain", keys="organ")
+    check("un claviériste arrive : les guitares restent", bool(r) and r.get("ok") and r.get("added") == 1 and r.get("kept") == 5, json.dumps(r))
+    time.sleep(1.5)
+    v = note()
+    check("son clavier sonne", v > -60, f"{v:.0f} dBFS")
+    r = recall(one="split", two="other", keys="organ")
+    check("un guitariste change : le clavier reste", bool(r) and r.get("ok") and r.get("added") == 1 and r.get("kept") == 5, json.dumps(r))
+    v = note()
+    check("et il sonne encore", v > -60, f"{v:.0f} dBFS")
+    r = recall(one="split", two="other", keys="ep")
+    check("le claviériste change de son : les guitares restent", bool(r) and r.get("ok") and r.get("added") == 1 and r.get("kept") == 5, json.dumps(r))
+    time.sleep(1.5)
+    v = note()
+    check("son nouveau son sonne", v > -60, f"{v:.0f} dBFS")
+    sounding("avec un clavier", "GoleM:guitar-1#merge", "GoleM:guitar-2", "GoleM:keys-1")
+
+    recall(swap=False, one="split", two="other", looper=True)
+    lp = lambda: read(os.path.basename(C.LOOPER_FILE)) or {}
+    wait(lambda: lp().get("present"), 10)
+    time.sleep(1.0)
+    n = [0]
+
+    def foot(code):
+        st = lp()
+        n[0] = n[0] % 127 + 1
+        eng.set_fx_param(st.get("track"), st.get("fx"), st.get("cmd_param"), (n[0] * 128 + code) / 16383.0)
+
+    slot = lambda: (lp().get("slots") or [{}])[0]
+    foot(36)
+    wait(lambda: slot().get("st") == 2, 3)
+    time.sleep(1.2)
+    foot(37)
+    wait(lambda: slot().get("st") == 1, 3)
+    check("looper : une boucle enregistrée", slot().get("has") is True, json.dumps(lp())[:200])
+    for two in ("plain", "other", "plain"):
+        r = recall(one="split", two=two, looper=True)
+    check("looper : un guitariste change pendant que la boucle joue", bool(r) and r.get("ok") and r.get("added") == 1, json.dumps(r))
+    lv = (levels().get("golem:looper") or {}).get("max", -150)
+    check("looper : la boucle joue toujours", slot().get("has") is True and slot().get("st") == 1 and lv > -60, f"{lv:.0f} dBFS {json.dumps(slot())}")
+    foot(38)
+    wait(lambda: not slot().get("has"), 3)
+    recall(swap=False, one="split", two="other")
+
+    # L'ÉTAGE DE SORTIE : les guitares passent par le bus de la paire ; il reste en place, le neuf y entre
+    BENCH_DESTS[:] = [{"pair": "1-2", "key": OS_KEY, "label": "OUT 1-2", "role": "", "console": False}]
+    r = recall(one="split", two="other")
+    check("l'étage de sortie apparaît : rig entier, pas d'échange", not r or r.get("ok"), json.dumps(r))
+    recall(swap=False, one="split", two="other")
+    r = recall(one="split", two="plain")
+    check("étage de sortie : l'échange passe", bool(r) and r.get("ok") and r.get("added") == 1 and r.get("kept") == 4, json.dumps(r))
+    d = dump()
+    outs = {t["name"]: t.get("output") or [] for t in d.get("tracks") or []}
+    check("étage de sortie : le neuf entre dans le bus, comme les autres", "golem:out:1-2" in ((d.get("outstage") or {}).get("routes") or {})
+          and all(any("golem-out-1-2" in c for c in outs.get(n) or []) for n in ("GoleM:guitar-2", "GoleM:guitar-1#merge")),
+          f"{outs.get('GoleM:guitar-2')} {outs.get('GoleM:guitar-1#merge')}")
+    lv = (levels().get("GoleM:guitar-2") or {}).get("max", -150)
+    check("étage de sortie : il sonne", lv > -60, f"{lv:.0f} dBFS")
+    BENCH_DESTS[:] = []
+    recall(swap=False, one="split", two="other")
+
+    chained(3)
 
 
 def rig_bench(eng, check, wait, acked):
@@ -722,6 +996,7 @@ def rec_bench(eng, check, wait, acked):
         return bool(ok), bool(done), perf()
 
     # le rig du banc, scène A, remonté propre (le mixer du banc tient la sortie à -9 dB)
+    os.makedirs(os.path.dirname(ardour_plan.rig_path(BENCH_ID)), exist_ok=True)      # `--only rec`
     with open(ardour_plan.rig_path(BENCH_ID), "w", encoding="utf-8") as f:
         json.dump(bench_rig("A"), f)
     s = eng.send({"action": "rig_recall", "preset": BENCH_ID, "scene": "A"})

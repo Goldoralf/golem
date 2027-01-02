@@ -241,3 +241,19 @@ preset: the `level` knob is the musician's. An `ir-fx` block keeps its file unto
 
 **Code.** `bridge/compile_rig.py` (`ir_gain_db`, `_ir_levelled`, `_safe_asset`). A preset balanced by ear on the old
 level keeps it with `tools/keep-nam-levels.py --cabs`.
+
+## A JUCE VST3 destroyed on another thread waits forever
+
+**Symptom.** On the Golem Engine, after a patch with a Dexed or Vital is replaced, no knob, pedal or transport command
+works until the engine restarts. The sound goes on.
+
+**Cause.** A JUCE plugin waits, when destroyed, for the thread that created it (`MessageManagerLock`). Ardour's OSC
+surface keeps its strips until its next refresh, so it could drop the last reference: the plugin was destroyed on the OSC
+thread, which never came back (2027-01-02, gdb).
+
+**Rule.** The engine's watcher keeps a reference to every removed VST3 (`GRAVE` in `golem_watch.lua`) and drops it 60 s
+later, on its own thread. It keeps the **plugin**, never the processor around it: that one still points at its
+destroyed route, and reopening the card crashed. Loop on `get_count ()`: `plugin (n)` past the end returns the first
+plugin, not nil, and a loop "until nil" fills the memory of the whole machine.
+
+**Detection.** `tools/check-engine-ardour.py --only swap` turns a knob after each replacement; `--only rig` reopens the card.

@@ -897,6 +897,42 @@ def _read_rig_check():
         return None
 
 
+_SWAP = {"seq": None}
+
+
+def _swap_tick():
+    """presets/.swap.json — le moteur a changé le son d'UN musicien (docs/rehearsal.md §9). Un échec laisse l'ancien son :
+    la répète y revient et le dit. Le témoin trouvé au démarrage est celui d'avant : vu, jamais rejoué."""
+    try:
+        with open(os.path.join(C.PRESETS_DIR, ".swap.json"), encoding="utf-8") as f:
+            d = json.load(f)
+    except (OSError, ValueError):
+        d = {}
+    seq, before = d.get("seq") or 0, _SWAP["seq"]
+    _SWAP["seq"] = seq
+    if before is None or seq == before:
+        return False
+    from . import rehearsal
+    if d.get("ok"):
+        rehearsal.swap_done(seq)
+        log_midi.info("rig de la répète refait en entier" if d.get("whole") else f"patch d'un joueur changé : {d.get('added')} piste(s) montée(s), {d.get('kept')} gardée(s), "
+                      f"{d.get('ms')} ms, {d.get('skipped')} cycle(s) sauté(s)")
+        return False
+    return rehearsal.swap_failed(seq, str(d.get("error") or "")[:300], silent=bool(d.get("silent"))) is not None
+
+
+async def _poll_swap():
+    """Le témoin de l'échange, deux fois par seconde : tant qu'un échec n'est pas lu, la session ment sur ce qu'on entend."""
+    loop = asyncio.get_running_loop()
+    while True:
+        try:
+            if await loop.run_in_executor(None, _swap_tick):
+                await _broadcast()
+        except Exception as e:                          # noqa: BLE001 — une veille ne meurt pas
+            log_midi.warning(f"témoin d'échange : {e}")
+        await asyncio.sleep(0.5)
+
+
 RIG_CHECK_HIST = os.path.join(C.PRESETS_DIR, ".rig-check.history.json")
 RIG_CHECK_KEEP = 20
 

@@ -929,6 +929,7 @@ async def _startup():
     asyncio.create_task(monitors._monitor_reaper())
     asyncio.create_task(monitors._monitor_audio())
     asyncio.create_task(monitors._poll_tuner())
+    asyncio.create_task(monitors._poll_swap())
     asyncio.create_task(monitors._poll_looper())
     asyncio.create_task(monitors._poll_backing())
     asyncio.create_task(monitors._poll_perf())

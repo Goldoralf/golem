@@ -380,11 +380,19 @@ def read_factory(ctx):
     fx = _const(ctx.read("provision", "golem_fx.py"), "VERSION")
     r_cat, r_fx = head.get("catalog_version"), head.get("golem_fx_version")
     if r_cat or r_fx:
-        ok = str(r_cat) == str(cat) and norm(r_fx) == norm(fx)
-        rows.append(row("Rendered with", f"golem-fx {r_fx} · catalogue {r_cat}", "ok" if ok else "bad",
-                        note="" if ok else f"golem now pins golem-fx {fx} and catalogue {cat}: the blocks added since have no demo",
-                        fix="" if ok else "render a new factory release on the rack (tools/pack-factory-demos.py, about an "
-                                          "hour, nobody playing), publish it, send the tag to golem.fm"))
+        # Le CATALOGUE dit quels blocs existent : lui seul, en bougeant, laisse des blocs sans démo (rouge). golem-fx seul
+        # (2027-01-02, la 0.8.7 : même catalogue, des pédales éteintes qui ne coûtent plus rien) : chaque bloc a sa démo,
+        # jouée avec la version d'avant — orange, à refaire si un son a changé.
+        if str(r_cat) != str(cat):
+            st, note, fix = ("bad", f"golem now has catalogue {cat}: the blocks added since have no demo",
+                             "render a new factory release (tools/pack-factory-demos.py, about an hour, nobody playing on "
+                             "that machine), publish it, send the tag to golem.fm")
+        elif norm(r_fx) != norm(fx):
+            st, note, fix = ("warn", f"golem now pins golem-fx {fx}, with the same blocks: every demo is there, played with {r_fx}",
+                             f"only if the golem-fx {fx} changelog changes a sound: render a new factory release")
+        else:
+            st, note, fix = "ok", "", ""
+        rows.append(row("Rendered with", f"golem-fx {r_fx} · catalogue {r_cat}", st, note=note, fix=fix))
     else:
         rows.append(row("Rendered with", None))
     # LES DOCUMENTS DU LOT SONT-ILS CEUX DU DÉPÔT (2027-01-01) : une capture remplacée dans un patch ne touche ni le
@@ -539,6 +547,19 @@ def read_third_party(ctx):
     return entity("third", "Third-party plugins", "what the installers pin (pinned / upstream latest)", rows)
 
 
+# CE QUI BLOQUE UNE RELEASE (2027-01-02) : un ROUGE, sur une entité que tools/release.py contrôle avant de publier (ses étapes
+# pins.*, factory, rig.versions, publish.ci). La coquille, golem-site et golem.fm se mettent à jour APRÈS. Un orange ne
+# bloque jamais. Une entité que cette liste ne connaît pas ne bloque pas.
+GATES = ("golem", "engine", "fx", "reaper", "binaries", "third", "factory")
+
+
+def release_of(ent):
+    """« blocked » | « ok » | « na » (rien de lu : on ne promet rien) — cette entité laisse-t-elle publier ?"""
+    if ent["status"] == "bad" and ent["id"] in GATES:
+        return "blocked"
+    return "na" if ent["status"] == "na" else "ok"
+
+
 READERS = [read_golem, read_engine, read_fx, read_reaper, read_factory, read_shell, read_fm, read_site, read_binaries,
            read_third_party]
 
@@ -552,6 +573,8 @@ def collect(ctx=None):
             ents.append(reader(ctx))
         except Exception as e:                           # un lecteur cassé ne cache pas les autres
             ents.append(entity(reader.__name__[5:], reader.__name__[5:], "", [row("Reader", f"failed: {e}", "bad")]))
+    for e in ents:
+        e["release"] = release_of(e)
     counts = {s: sum(1 for e in ents for r in e["rows"] if r["status"] == s) for s in ORDER}
     todo = [{"entity": e["name"], "label": r["label"], "fix": r["fix"]} for e in ents for r in e["rows"]
             if r["status"] == "bad" and r["fix"]]

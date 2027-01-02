@@ -120,6 +120,12 @@ pin), and a status: ✅ aligned · 🟠 behind on purpose (with the reason) · �
 | **REAPER** | installed on this rack | reaper.fm latest | three pins |
 | **Third-party plugins** | installed | upstream latest | each pin |
 
+**OK to release, or not** (2027-01-02): an entity that is not aligned also says whether it stops a release — a green
+"✓ OK to release" or a red "Blocks the release", on its panel and on its block in the graph — and the top of the page
+gives the verdict. One rule, `golem_inventory.release_of`: a red line of an entity `tools/release.py` checks before
+publishing (`GATES`). Orange never blocks; the shell, golem-site and golem.fm are updated after. It speaks of versions
+only: the suite, CI on the commit and the rig stay with `release.py`.
+
 A header line says "next release: vX.Y.Z — N red, M orange", and each red line names the step of §2 that fixes it.
 
 **Refreshed from the page** (2026-11-28): `tools/snapshot.py --serve` serves the page on `127.0.0.1:8779` (`--port`,

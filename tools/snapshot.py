@@ -30,6 +30,25 @@ import golem_inventory as inv                                            # noqa:
 ROOT = Path(__file__).resolve().parent.parent
 PILL = {"ok": "aligned", "warn": "to watch", "bad": "behind", "info": "for information", "na": "not read"}
 PORT = 8779
+
+
+def gate(ent):
+    """(classe, texte) de la pastille de publication, ou None. La règle est celle de l'inventaire (release_of) ; dite
+    seulement quand l'état pourrait inquiéter : une entité alignée n'en a pas besoin."""
+    rel = ent.get("release") or inv.release_of(ent)
+    if rel == "blocked":
+        return "no", "Blocks the release"
+    return ("go", "✓ OK to release") if rel == "ok" and ent["status"] in ("warn", "bad") else None
+
+
+def verdict(data):
+    """Le verdict du haut de page : (classe, texte)."""
+    no = [e["name"] for e in data["entities"] if (e.get("release") or inv.release_of(e)) == "blocked"]
+    if no:
+        return "no", "Blocks the release: " + ", ".join(no)
+    unread = data.get("offline") or any(e["id"] in inv.GATES and e["status"] == "na" for e in data["entities"])
+    return ("na", "Published versions not read: no verdict") if unread else ("go", "✓ OK to release: no version blocks it")
+
 HEADER = "X-Golem-Snapshot"          # en-tête maison : un autre site ne peut pas l'envoyer sans pré-vol CORS, auquel on ne répond pas
 
 # les couleurs de l'app (app/style.css) : la page est un outil du rack
@@ -68,6 +87,12 @@ header.top{display:flex;flex-wrap:wrap;gap:18px 32px;align-items:flex-end;justif
 .pill{flex:none;font:600 11px var(--ui);letter-spacing:.04em;text-transform:uppercase;border-radius:999px;padding:3px 9px;white-space:nowrap}
 .pill.ok{background:rgba(46,204,113,.16);color:var(--ok)}.pill.warn{background:rgba(255,159,67,.16);color:var(--warn)}
 .pill.bad{background:rgba(255,77,77,.18);color:var(--bad)}.pill.na{background:rgba(93,102,117,.25);color:var(--muted)}.pill.info{background:rgba(93,102,117,.25);color:var(--muted)}
+.pills{display:flex;flex-direction:column;align-items:flex-end;gap:5px;flex:none}
+.gate{font:600 12px var(--ui);border-radius:999px;padding:3px 10px;white-space:nowrap}
+.gate.go{background:var(--ok);color:#06210f}.gate.no{background:var(--bad);color:#fff}.gate.na{background:var(--panel2);color:var(--muted);border:1px solid var(--line)}
+.target .gate{display:inline-block;white-space:normal;font-size:13px;padding:5px 13px;margin:0 0 9px}
+.graph .badge circle{fill:var(--ok);stroke:var(--panel);stroke-width:3}.graph .badge.no circle{fill:var(--bad)}
+.graph .badge text{font:800 14px var(--ui);fill:#06210f}.graph .badge.no text{fill:#fff}
 .tbl{overflow-x:auto;padding:0 14px}
 table{width:100%;border-collapse:collapse;font-size:13px}
 td{text-align:left;padding:5px 6px;border-top:1px solid var(--line);vertical-align:top}
@@ -180,8 +205,11 @@ def card(ent):
         '<div class="todo none">Nothing to do.</div>'
     howto = (f'<a class="howto" href="{DOC_URL}#{HOWTO[ent["id"]]}" target="_blank" rel="noopener">How to update ›</a>'
              if ent["id"] in HOWTO else "")
+    g = gate(ent)
+    pill = (f'<span class="pills"><span class="pill {ent["status"]}">{PILL[ent["status"]]}</span>'
+            + (f'<span class="gate {g[0]}">{g[1]}</span>' if g else "") + "</span>")
     return (f'<article class="card s-{ent["status"]}" id="{_e(ent["id"])}"><div class="ch"><div><h3>{_e(ent["name"])}</h3>'
-            f'<span class="role">{_e(ent["role"])}</span></div><span class="pill {ent["status"]}">{PILL[ent["status"]]}</span></div>'
+            f'<span class="role">{_e(ent["role"])}</span></div>{pill}</div>'
             f'<div class="tbl"><table>{rows}</table></div>{todo}{howto}</article>')
 
 
@@ -192,7 +220,7 @@ def card(ent):
 TIERS = [
     ("core", "golem", "the rack: what is released", ["golem"]),
     ("required", "What golem installs", "required: a red line here blocks a release", ["engine", "reaper", "fx", "binaries"]),
-    ("companions", "What comes with it", "watched; it rarely blocks a release", ["factory", "shell", "site", "third"]),
+    ("companions", "What comes with it", "watched; an orange line never blocks a release", ["factory", "shell", "site", "third"]),
     ("apart", "Apart", "golem.fm: its own product and its own cycle", ["fm"]),
 ]
 
@@ -314,11 +342,15 @@ def graph_svg(data):
         if not e:
             continue
         core = " core" if nid == "golem" else ""
+        g = gate(e)
+        bx, by2 = x + NODE_W / 2 - 4, y - NODE_H / 2 + 4
+        badge = (f'<g class="badge {g[0]}"><title>{g[1]}</title><circle cx="{bx:.0f}" cy="{by2:.0f}" r="13"/>'
+                 f'<text x="{bx:.0f}" y="{by2 + 5:.0f}" text-anchor="middle">{"✓" if g[0] == "go" else "!"}</text></g>') if g else ""
         parts.append(f'<a href="#{_e(nid)}" data-ent="{_e(nid)}"><g class="node s-{e["status"]}{core}">'
                      f'<title>{_e(e["role"])}</title>'
                      f'<rect x="{x - NODE_W / 2:.0f}" y="{y - NODE_H / 2:.0f}" width="{NODE_W}" height="{NODE_H}" rx="10"/>'
                      f'<text x="{x}" y="{y - 3}" text-anchor="middle">{_e(e["name"])}</text>'
-                     f'<text class="st" x="{x}" y="{y + 15}" text-anchor="middle">{_e(PILL[e["status"]])}</text></g></a>')
+                     f'<text class="st" x="{x}" y="{y + 15}" text-anchor="middle">{_e(PILL[e["status"]])}</text></g>{badge}</a>')
     parts.append("</svg>")
     return "".join(parts)
 
@@ -331,6 +363,7 @@ def render(data):
         target = "<ol>" + "".join(f'<li><b>{_e(t["entity"])}</b> · {_e(t["fix"])}</li>' for t in todo) + "</ol>"
     else:
         target = "<p>Nothing is behind.</p>"
+    vc, vt = verdict(data)
     off = " · offline: published versions not read" if data.get("offline") else ""
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -342,15 +375,16 @@ def render(data):
 <div class="kpi ok"><b>{c["ok"]}</b><span>aligned</span></div></div>
 <div class="refresh" id="refresh"><button id="rf" type="button">↻ Refresh</button>
 <label><input type="checkbox" id="rf-off"{" checked" if data.get("offline") else ""}> offline</label><span id="rf-s"></span></div></header>
-<section class="target"><h2>Before the next release</h2>{target}</section>
+<section class="target"><h2>Before the next release</h2><span class="gate {vc}">{_e(vt)}</span>{target}</section>
 <nav class="tabs"><a href="#levels" data-v="levels" class="on">By level</a><a href="#graph" data-v="graph">Dependencies</a></nav>
 <div class="view on" id="v-levels">{"".join(band_html(*b) for b in bands(data))}</div>
 <div class="view" id="v-graph"><div class="graph">{graph_svg(data)}</div>
 <p class="gnote">An arrow A → B: A depends on B; on the arrow, what flows between them, as the inventory reads it.
-Green: aligned · orange: to watch, or behind on purpose · red: behind · grey dashes: not read. Click a block to open its panel.</p></div>
+Green: aligned · orange: to watch, or behind on purpose · red: behind · grey dashes: not read.
+A green ✓ on a block: not aligned, but you can release. A red !: it blocks the release. Click a block to open its panel.</p></div>
 <div class="foot"><div class="legend"><span><span class="dot ok"></span>aligned</span>
 <span><span class="dot warn"></span>to watch, or behind on purpose</span>
-<span><span class="dot bad"></span>behind: fix before the release</span><span><span class="dot na"></span>not read, or not applicable</span></div>
+<span><span class="dot bad"></span>behind</span><span><span class="gate go">✓ OK to release</span> not aligned, but does not block</span><span><span class="dot na"></span>not read, or not applicable</span></div>
 <span>tools/snapshot.py · read-only · a delay kept on purpose is written in provision/pins-held.json</span></div>
 </div><script>{JS}</script></body></html>
 """

@@ -380,3 +380,45 @@ def test_un_document_d_usine_change_depuis_le_lot_se_voit(tmp_path):
     (root / "library" / "factory" / "patches" / "b.json").write_text("retouché")
     (root / "library" / "factory" / "patches" / "c.json").write_text("nouveau")
     assert row()["status"] == "bad" and row()["note"] == "b, c" and "golem.fm" in row()["fix"]
+
+
+def _factory_ctx(tmp_path, cat, fx):
+    root = tmp_path / "golem"
+    for d in ("bridge", "provision", "library/catalog"):
+        (root / d).mkdir(parents=True, exist_ok=True)
+    (root / "bridge" / "factory_demos.py").write_text('TAG = "factory-demos-v10"\n')
+    (root / "provision" / "golem_fx.py").write_text('VERSION = "%s"\n' % fx)
+    (root / "library" / "catalog" / "effects.json").write_text(json.dumps({"catalog_version": cat}))
+    index = json.dumps({"catalog_version": 55, "golem_fx_version": "0.8.6"})
+    return inv.Ctx(root=root, home=tmp_path, sh=lambda c, cwd=None: index if "download" in c else None, http=lambda u: None)
+
+
+def test_des_demos_sans_bloc_manquant_sont_orange_pas_rouges(tmp_path):
+    """2027-01-02 : golem-fx 0.8.7 sans nouveau bloc rendait le contenu d'usine rouge, avec un message faux."""
+    got = lambda cat, fx: {r["label"]: r for r in inv.read_factory(_factory_ctx(tmp_path, cat, fx))["rows"]}["Rendered with"]
+    assert got(55, "0.8.6")["status"] == "ok"
+    r = got(55, "0.8.7")
+    assert r["status"] == "warn" and "every demo is there" in r["note"]
+    r = got(56, "0.8.7")
+    assert r["status"] == "bad" and "have no demo" in r["note"]
+
+
+def test_la_pastille_de_publication():
+    E = lambda i, st: _ent(i, i, st)
+    assert snap.gate(E("factory", "warn")) == ("go", "✓ OK to release") == snap.gate(E("fm", "bad"))
+    assert snap.gate(E("fx", "bad"))[0] == "no" and snap.gate(E("golem", "ok")) is None and snap.gate(E("fx", "na")) is None
+    v = lambda *ents, **k: snap.verdict({"entities": list(ents), **k})
+    assert v(E("golem", "ok"), E("factory", "warn"), E("shell", "bad"))[0] == "go"
+    assert v(E("golem", "ok"), E("fx", "bad")) == ("no", "Blocks the release: fx")
+    assert v(E("golem", "ok"), E("fx", "na"))[0] == "na" and v(E("golem", "ok"), offline=True)[0] == "na"
+    svg = snap.graph_svg({"entities": [E("factory", "warn"), E("fx", "bad"), E("golem", "ok")]})
+    assert svg.count('class="badge go"') == 1 and svg.count('class="badge no"') == 1
+
+
+def test_la_pastille_dit_la_regle_de_l_outil_de_publication():
+    """Chaque entité contrôlée par tools/release.py AVANT de publier est dans GATES, et réciproquement (golem : sa CI)."""
+    import re
+    src = open(os.path.join(ROOT, "tools", "release.py"), encoding="utf-8").read()
+    src = src[:src.index('@step("after.')]                                       # la coquille : une étape d'APRÈS la publication
+    read = {x for g in re.findall(r"_rows\(r, \[([^\]]+)\]", src) for x in re.findall(r'"(\w+)"', g)}
+    assert read | {"golem"} == set(inv.GATES)

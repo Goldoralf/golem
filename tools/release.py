@@ -333,6 +333,9 @@ def factory(r):
     bad = [row for row in rows.values() if row["status"] == "bad"]
     if bad:
         return fail("; ".join("%s: %s (%s)" % (b["label"], b["value"], b["note"]) for b in bad), *[b["fix"] for b in bad if b["fix"]])
+    held = [row for row in rows.values() if row["status"] == "warn"]
+    if held:
+        return warn("; ".join("%s: %s (%s)" % (h["label"], h["value"], h["note"]) for h in held))
     return ok("; ".join("%s %s" % (k, v["value"]) for k, v in rows.items()))
 
 

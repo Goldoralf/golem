@@ -111,8 +111,9 @@ its workflow, and each workflow's header says how to run it.
 
 The factory patches' demos (`factory-demos-vN`), shared with golem.fm.
 
-- **When.** The pinned golem-fx or the catalogue version moved since the demos were rendered (the snapshot compares
-  them).
+- **When.** The **catalogue** version moved since the demos were rendered: some blocks have no demo (red in the
+  snapshot, blocks a release). When only golem-fx moved, every block has its demo, played with the version before
+  (orange, does not block): render again if its changelog changes a sound.
 - **Steps.** [release-checklist.md](release-checklist.md#factory-content): render on the rack
   (`tools/pack-factory-demos.py`, about an hour, nobody playing), publish, `tools/bump.py factory-demos
   factory-demos-vN`, then send the tag to golem.fm, which serves the same release.
